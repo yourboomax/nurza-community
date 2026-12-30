@@ -41,6 +41,8 @@ pre {margin:0; padding:8px 10px; white-space:pre-wrap; tab-size:4; unicode-bidi:
 .bad, .problem {color:var(--vscode-errorForeground,#a32227)}
 .ask {border:1px solid var(--vscode-focusBorder,#4683ec); border-radius:6px; padding:9px 10px}
 .ask p {margin:0 0 8px; font-weight:600}
+.code {font:600 1.5em/1.6 var(--vscode-editor-font-family,monospace); letter-spacing:.1em; text-align:center; user-select:all}
+.ask .actions {margin-top:8px}
 ol.plan {list-style:none; margin:0; padding:0 10px 8px}
 .actions {display:flex; flex-wrap:wrap; gap:6px; align-items:center}
 button, select {font:inherit; min-height:28px; border-radius:4px; padding:3px 11px; border:1px solid var(--vscode-button-border,transparent);
@@ -221,6 +223,18 @@ textarea {display:block; width:100%; min-height:62px; max-height:32vh; resize:ve
         e.append(node("p", "", "Hubungkan akun NURZA untuk memakai agen."));
         const actions = node("div", "actions");
         actions.append(button("Masuk", () => { host.postMessage({type:"login"}); endAsk("Menunggu persetujuan di browser"); }, true));
+        e.append(actions);
+        add(e);
+      },
+      code(m) {
+        endAsk("Menunggu persetujuan di browser");
+        const e = asking = node("div", "ask");
+        e.append(node("p", "", "Cocokkan kode ini di browser, lalu pilih Izinkan."));
+        e.append(node("div", "code", m.code));
+        e.append(node("div", "muted", "Berlaku 5 menit. Jangan bagikan kepada siapa pun."));
+        const actions = node("div", "actions");
+        const copy = button("Salin kode", () => { host.postMessage({type:"copy"}); copy.textContent = "Tersalin"; });
+        actions.append(button("Buka browser", () => host.postMessage({type:"browser"}), true), copy);
         e.append(actions);
         add(e);
       },

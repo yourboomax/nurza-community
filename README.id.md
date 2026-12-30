@@ -25,26 +25,26 @@
 | --- | --- | --- |
 | [Web](src/) | Melanjutkan pertanyaan, menelusuri rujukan, membaca dokumen dan mengelola preferensi. | [Buka web](https://nurza.ai.id/chat) · [Panduan pengembangan](docs/development.md) |
 | [Desktop](desktop/) | Membuka NURZA di jendela tersendiri dengan menu bawaan dan pintasan papan ketik. | [Bangun dengan Rust dan Tauri](desktop/README.md) |
-| [Terminal](cli/) | Minta agen mengubah berkas dan menjalankan tes di proyekmu, atau ajukan pertanyaan lewat terminal. | [Pasang CLI Rust](cli/README.md) |
+| [Terminal](cli/) | Minta agen mengubah berkas dan menjalankan tes di proyekmu, atau ajukan pertanyaan lewat terminal. | [Pasang CLI](cli/README.md#install) |
 | [VS Code](extensions/vscode/) | Beri tugas ke agen di panel samping, tinjau perubahannya dan batalkan dengan Undo. Bisa juga untuk satu potongan kode. | [Bangun ekstensi](extensions/vscode/README.md) |
 
-Web sudah dapat digunakan. Desktop, CLI dan VS Code masih berupa pratinjau kode sumber. Desktop sudah diuji di Mac dengan Apple Silicon. **Permintaan AI di VS Code dan CLI wajib memakai akun NURZA terdaftar** dan memerlukan layanan penyambungan akun yang sesuai.
+Web sudah dapat digunakan. CLI dan ekstensi VS Code tersedia sebagai [rilis pratinjau](https://github.com/yourboomax/nurza-community/releases). Desktop masih berupa pratinjau kode sumber yang diuji di Mac dengan Apple Silicon. **Permintaan AI di VS Code dan CLI wajib memakai akun NURZA terdaftar.**
 
 ## Dari terminal
 
-Jalankan di direktori utama repo dengan Rust terpasang. Pratinjau ini tidak mengirim data.
+**macOS dan Linux**
 
 ```sh
-cargo install --locked --path cli
-nurza ask --preview "Jelaskan fungsi ini"
+curl -fsSL https://nurza.ai.id/install.sh | sh
 ```
 
-Setelah `nurza login`, beri tugas dari folder proyek. Agen menampilkan setiap perubahan, meminta izin sebelum menerapkannya, dan bisa dibatalkan. [Mode dan batas akses](cli/README.md#let-the-agent-work-on-a-project).
+**Windows PowerShell**
 
-```sh
-nurza agent "Perbaiki tes yang gagal"
-nurza undo
+```powershell
+irm https://nurza.ai.id/install.ps1 | iex
 ```
+
+Buka folder proyek lalu ketik `nurza`. Saat pertama kali, browser terbuka untuk masuk. Agen menampilkan setiap perubahan, meminta izin sebelum menerapkannya, dan bisa dibatalkan dengan `nurza undo`. [Mode dan batas akses](cli/README.md#let-the-agent-work-on-a-project).
 
 Pasang ekstensi lalu sorot kode di VS Code. Jalankan `nurza edit` dari terminal atau pilih **NURZA: Ubah kode pilihan** di editor. Tulis instruksi di VS Code. Periksa perbandingan lalu klik **Terapkan**. Gunakan Undo bila ingin kembali.
 

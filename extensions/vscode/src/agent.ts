@@ -1,7 +1,7 @@
 import * as vscode from "vscode";
 import { relative } from "node:path";
 import { agentHtml } from "./agentPanel";
-import { community, home, userMessage } from "./client";
+import { community, origin, userMessage } from "./client";
 import type { comparisons } from "./editor";
 import {
   locate,
@@ -31,6 +31,7 @@ export function agentView(
     starting = false;
   let mode: Mode = "ask";
   let waiting: string | undefined;
+  let code: string | undefined;
   let question: { id: number; always: boolean } | undefined;
   let pair: ReturnType<typeof comparison> | undefined;
   let count = 0;
@@ -55,7 +56,7 @@ export function agentView(
   function reset() {
     process = undefined;
     ready = busy = starting = false;
-    waiting = undefined;
+    waiting = code = undefined;
     question = undefined;
     show({ type: "closed" });
     state();
@@ -194,12 +195,15 @@ export function agentView(
       case "ready":
         ready = true;
         busy = false;
+        code = undefined;
         next();
         break;
       case "signin":
         break;
       case "code":
-        void approveCode(String(event.code));
+        if (!pairing.test(String(event.code))) return stop();
+        code = String(event.code);
+        void approve();
         break;
       case "ask":
         question = { id: Number(event.id), always: !!event.always };
@@ -247,23 +251,11 @@ export function agentView(
     show(event);
     state();
   }
-  async function approveCode(code: string) {
-    const current = process;
-    if (!/^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/.test(code)) return stop();
-    const action = "Buka NURZA";
-    const choice = await vscode.window.showInformationMessage(
-      "Hubungkan agen NURZA · " + code,
-      {
-        modal: true,
-        detail:
-          "Masuk melalui browser, lalu masukkan kode ini di Pengaturan → VS Code dan CLI. Pilih Terminal (CLI). Kode berlaku 5 menit. Jangan bagikan kepada siapa pun.",
-      },
-      action,
-    );
-    if (process !== current) return;
-    if (choice === action)
-      await vscode.env.openExternal(vscode.Uri.parse(home + "#cli"));
-    else stop();
+  const pairing = /^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/;
+  /** The code stays in the panel while the user compares it in the browser. */
+  async function approve() {
+    if (code)
+      await vscode.env.openExternal(vscode.Uri.parse(`${origin}/cli/${code}`));
   }
 
   async function undo() {
@@ -336,6 +328,11 @@ export function agentView(
         return state();
       case "login":
         process?.send({ type: "login" });
+        return;
+      case "browser":
+        return approve();
+      case "copy":
+        if (code) await vscode.env.clipboard.writeText(code);
         return;
       case "new":
         if (busy) return;

@@ -165,7 +165,7 @@ impl Api {
         Err(status_message(410))
     }
     pub fn wait() {
-        sleep(Duration::from_secs(5))
+        sleep(Duration::from_secs(2))
     }
     pub fn logout(&self, token: &str) -> Outcome<()> {
         let data = self.json("session", Some(token), Some(json!({})), true)?;

@@ -185,7 +185,8 @@ impl Project {
         let home_real = home
             .canonicalize()
             .map_err(failed("Membuka folder pengguna"))?;
-        if home_real.starts_with(&root) {
+        // A second Windows drive does not contain the home folder.
+        if root.parent().is_none() || home_real.starts_with(&root) {
             return Err("Buka folder proyek, bukan folder pengguna atau folder sistem.".into());
         }
         if private(root.strip_prefix(&home_real).unwrap_or(&root)) {
@@ -707,9 +708,10 @@ impl Project {
     pub fn context(&self) -> String {
         let files = self.files();
         let mut out = format!(
-            "Folder: {}\nSistem: {}\nBerkas ({}):\n{}\n",
+            "Folder: {}\nSistem: {} (perintah dijalankan {})\nBerkas ({}):\n{}\n",
             self.root.file_name().unwrap_or_default().to_string_lossy(),
             std::env::consts::OS,
+            if cfg!(windows) { "cmd.exe" } else { "sh" },
             files.len(),
             files
                 .iter()

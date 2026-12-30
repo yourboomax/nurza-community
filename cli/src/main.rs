@@ -1,133 +1,189 @@
 mod agent_cli;
 mod api;
+mod screen;
+mod store;
 use api::{Api, Link};
-use keyring::{Entry, Error as VaultError};
-use nurza_cli::{CONFIRM, LOGIN, Outcome, SIZE, opaque, prompt};
+use nurza_cli::{CONFIRM, LOGIN, Outcome, SIZE, prompt};
+use screen::{attended, show, tell, visible};
 use std::{
     env,
     fs::File,
     io::{self, BufRead, BufReader, IsTerminal, Read, Write},
-    process::ExitCode,
+    process::{Command, ExitCode},
 };
 
-const HELP: &str = "NURZA · Terminal 0.3.0
-Universitas Nurdin Hamzah · Inisiatif UNH IT Center
+const HELP: &str = concat!(
+    "NURZA ",
+    env!("CARGO_PKG_VERSION"),
+    " · Agen pemrograman di terminal
+Inisiatif UNH IT Center, Universitas Nurdin Hamzah
 
-  nurza                         Sesi interaktif, setiap pertanyaan berdiri sendiri
-  nurza login [--open]          Hubungkan akun terdaftar melalui browser
-  nurza status                  Periksa sambungan dan tanggal kedaluwarsa
-  nurza ask \"pertanyaan\"       Kirim pertanyaan Coding sementara
-  cat contoh.rs | nurza ask \"jelaskan fungsi ini\"
-  nurza ask --preview \"cek fungsi ini\" < contoh.rs
-  nurza agent                   Agen di folder ini, bertanya sebelum mengubah
-  nurza agent \"tugas\"           Kerjakan satu tugas lalu selesai
-  nurza agent --auto \"tugas\"    Edit otomatis, perintah di salinan uji (macOS)
-  nurza agent --edit | --plan   Edit otomatis saja, atau hanya buat rencana
-  nurza undo                    Kembalikan perubahan sesi agen terakhir
-  nurza edit                    Ubah kode yang disorot di VS Code melalui ekstensi
-  nurza logout                  Cabut sambungan dan hapus akses lokal
-  nurza --version               Versi CLI
+  nurza                      Buka agen di folder ini
+  nurza \"tugas\"              Kerjakan satu tugas
+  nurza --auto \"tugas\"       Edit otomatis, perintah di salinan uji (macOS)
+  nurza --edit | --plan      Edit otomatis saja, atau hanya buat rencana
+  nurza undo                 Kembalikan perubahan sesi agen terakhir
 
-Cuplikan dari stdin selalu ditinjau sebelum dikirim. Gunakan --yes hanya
-jika sudah diperiksa. --preview tidak membutuhkan akun dan tidak mengirim
-data. Hindari rahasia. Hanya 'nurza agent' yang membaca folder, mengubah berkas
-atau menjalankan perintah, setelah folder dan mode dipilih.";
-const VAULT: &str = "Penyimpanan kredensial sistem tidak tersedia. Periksa akses pengguna.";
+  nurza chat                 Tanya jawab tanpa membaca folder
+  nurza ask \"pertanyaan\"     Satu pertanyaan. Bisa menerima teks dari pipa
+  nurza ask --preview \"…\"    Lihat teks yang akan dikirim
+  nurza edit                 Ubah kode yang disorot di VS Code
+
+  nurza login                Masuk lewat browser (--no-browser untuk SSH)
+  nurza status               Periksa sambungan
+  nurza logout               Keluar dan cabut akses perangkat ini
+  nurza update               Pasang versi terbaru
+  nurza --version
+
+Agen membaca folder, mengubah berkas dan menjalankan perintah setelah kamu
+menyetujui folder dan sesuai mode. Bagian kode yang dibaca dikirim ke NURZA
+dan penyedia modelnya. https://github.com/yourboomax/nurza-community"
+);
 const OUTPUT: &str = "Keluaran terminal tidak tersedia.";
 const CANCEL: &str = "Dibatalkan. Tidak ada teks yang dikirim.";
-fn vault() -> Outcome<Entry> {
-    Entry::new("id.ai.nurza.cli", "device").map_err(|_| VAULT)
-}
-fn stored(v: &Entry) -> Outcome<Option<String>> {
-    match v.get_password() {
-        Ok(t) if opaque(&t) => Ok(Some(t)),
-        Err(VaultError::NoEntry) => Ok(None),
-        Ok(_) => Err(LOGIN),
-        _ => Err(VAULT),
-    }
-}
-fn erase(v: &Entry, token: &str) -> Outcome<()> {
-    if stored(v)?.as_deref() == Some(token) {
-        match v.delete_credential() {
-            Ok(()) | Err(VaultError::NoEntry) => {}
-            Err(_) => return Err(VAULT),
-        }
-    }
-    Ok(())
-}
-fn info(link: Link) {
+fn info(link: &Link) {
     println!(
         "NURZA CLI · {} · Terhubung hingga {}",
         &link.id[..6],
         link.expires
     )
 }
-fn account(command: &str, browser: bool) -> Outcome<()> {
-    let api = Api::new()?;
-    let key = vault()?;
-    let prior = stored(&key)?;
-    if command == "logout" {
-        if let Some(token) = prior {
-            let revoked = api.logout(&token);
-            erase(&key, &token)?;
-            if let Err(message) = revoked
-                && message != LOGIN
-            {
-                return Err(
-                    "Akses lokal dihapus. Cabut sambungan CLI di Pengaturan NURZA melalui web.",
-                );
-            }
+/// The saved sign-in, checked with the service. Removes one that has ended.
+fn current(api: &Api) -> Outcome<Option<(String, Link)>> {
+    let Some(token) = store::load()? else {
+        return Ok(None);
+    };
+    match api.session(&token) {
+        Ok(link) => Ok(Some((token, link))),
+        Err(LOGIN) => {
+            store::erase(&token)?;
+            Ok(None)
         }
-        println!("NURZA CLI telah keluar.");
-        return Ok(());
+        Err(message) => Err(message),
     }
-    if let Some(token) = prior {
-        match api.session(&token) {
-            Ok(link) => {
-                info(link);
-                return Ok(());
-            }
-            Err(message) if message == LOGIN => erase(&key, &token)?,
-            Err(message) => return Err(message),
-        }
-    }
-    if command == "status" {
-        return Err(LOGIN);
-    }
-    if !io::stderr().is_terminal() {
-        return Err("Gunakan terminal interaktif untuk login.");
-    }
-    info(connect(&api, &key, |code| {
-        eprintln!(
-            "Buka {CONFIRM}\nMasuk dan konfirmasi kode terminal {code} dalam 5 menit.\nJangan bagikan kode ini. Tekan Ctrl+C untuk batal."
-        );
-        if browser && open::that_detached(CONFIRM).is_err() {
-            eprintln!("Buka alamat di atas melalui browser.")
-        }
-    })?);
-    Ok(())
 }
 /// Pair this device and keep the grant in the system credential store.
-fn connect(api: &Api, key: &Entry, show: impl FnOnce(&str)) -> Outcome<Link> {
+fn connect(api: &Api, show: impl FnOnce(&str)) -> Outcome<(String, Link)> {
     let token = api.login(show, Api::wait)?;
     let finish = || -> Outcome<Link> {
         let link = api.session(&token)?;
-        if stored(key)?.is_some() {
+        if store::load()?.is_some() {
             return Err("Sambungan lain sudah aktif. Periksa 'nurza status'.");
         }
-        key.set_password(&token).map_err(|_| VAULT)?;
+        store::save(&token)?;
         Ok(link)
     };
-    finish().inspect_err(|_| {
-        let _ = api.logout(&token);
-    })
+    match finish() {
+        Ok(link) => Ok((token, link)),
+        Err(error) => {
+            let _ = api.logout(&token);
+            Err(error)
+        }
+    }
+}
+/// A browser on this computer that the user can see.
+fn has_browser() -> bool {
+    let set = |name: &str| env::var_os(name).is_some_and(|v| !v.is_empty());
+    if set("SSH_CONNECTION") || set("SSH_TTY") {
+        return false;
+    }
+    cfg!(any(windows, target_os = "macos")) || set("DISPLAY") || set("WAYLAND_DISPLAY")
+}
+fn sign_in(api: &Api, browser: bool) -> Outcome<(String, Link)> {
+    if !visible() {
+        return Err("Login butuh terminal. Jalankan 'nurza login' langsung di terminal.");
+    }
+    let result = connect(api, |code| {
+        // The code is only filled in. The user still compares and approves it.
+        let address = format!("{CONFIRM}/{code}");
+        let opened = browser && has_browser() && open::that_detached(&address).is_ok();
+        tell(&format!(
+            "\nMasuk ke NURZA\n\n  {}\n  {address}\n\n  Kode  {code}\n\nCocokkan kodenya di browser, lalu klik Izinkan. Berlaku 5 menit.\nJangan bagikan kode ini. Ctrl+C untuk batal.\n",
+            if opened {
+                "Browser dibuka. Jika tidak muncul, buka:"
+            } else {
+                "Buka alamat ini di browser:"
+            }
+        ));
+    })?;
+    tell(&format!("Berhasil masuk · {}\n", &result.1.id[..6]));
+    Ok(result)
+}
+/// Continue with the saved sign-in, or start one right away.
+fn signed_in(api: &Api) -> Outcome<String> {
+    if let Some((token, _)) = current(api)? {
+        return Ok(token);
+    }
+    if !attended() {
+        return Err(LOGIN);
+    }
+    Ok(sign_in(api, true)?.0)
+}
+fn login(browser: bool) -> Outcome<()> {
+    let api = Api::new()?;
+    match current(&api)? {
+        Some((_, link)) => {
+            info(&link);
+            println!("Sudah masuk. Jalankan 'nurza logout' untuk mengganti akun.");
+        }
+        None => {
+            sign_in(&api, browser)?;
+        }
+    }
+    Ok(())
+}
+fn status() -> Outcome<()> {
+    let (_, link) = current(&Api::new()?)?.ok_or(LOGIN)?;
+    info(&link);
+    Ok(())
+}
+fn logout() -> Outcome<()> {
+    if let Some(token) = store::load()? {
+        let revoked = Api::new()?.logout(&token);
+        store::erase(&token)?;
+        if let Err(message) = revoked
+            && message != LOGIN
+        {
+            return Err(
+                "Akses lokal dihapus. Cabut sambungan CLI di Pengaturan NURZA melalui web.",
+            );
+        }
+    }
+    println!("NURZA CLI telah keluar.");
+    Ok(())
+}
+/// Run the published installer again. It verifies the download itself.
+fn update() -> Outcome<()> {
+    let mut installer = if cfg!(windows) {
+        let mut c = Command::new("powershell");
+        c.args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command"]);
+        c.arg("irm https://nurza.ai.id/install.ps1 | iex");
+        c
+    } else {
+        let mut c = Command::new("/bin/sh");
+        c.arg("-c");
+        c.arg("set -e; s=$(curl -fsSL https://nurza.ai.id/install.sh); printf '%s\\n' \"$s\" | sh");
+        c
+    };
+    // Replace the copy that is running, wherever it was installed.
+    if let Some(folder) = env::current_exe()
+        .and_then(|p| p.canonicalize())
+        .ok()
+        .and_then(|p| p.parent().map(|d| d.to_owned()))
+    {
+        let folder = folder.to_string_lossy().into_owned();
+        installer.env("NURZA_INSTALL_DIR", folder.trim_start_matches(r"\\?\"));
+    }
+    match installer.status() {
+        Ok(status) if status.success() => Ok(()),
+        _ => Err("Pembaruan gagal. Versi lama tetap terpasang."),
+    }
 }
 fn confirm() -> Outcome<()> {
-    if !io::stderr().is_terminal() {
+    if !visible() {
         return Err("Tinjau dengan --preview. Gunakan --yes untuk mengonfirmasi stdin.");
     }
-    eprint!("Kirim cuplikan di atas ke NURZA? [y/N] ");
-    io::stderr().flush().map_err(|_| OUTPUT)?;
+    show("Kirim cuplikan di atas ke NURZA? [y/N] ");
     let path = if cfg!(windows) { "CONIN$" } else { "/dev/tty" };
     let tty = File::open(path).map_err(|_| CANCEL)?;
     consent(BufReader::new(tty))
@@ -161,16 +217,15 @@ fn edit(args: &[String], launch: impl FnOnce(&str) -> io::Result<()>) -> Outcome
     launch(EDIT).map_err(
         |_| "Tidak bisa membuka VS Code. Gunakan perintah 'NURZA: Ubah kode pilihan' di editor.",
     )?;
-    eprintln!(
-        "Lanjutkan di VS Code dengan ekstensi NURZA. Jika tidak muncul, pilih kode lalu jalankan 'NURZA: Ubah kode pilihan'."
+    tell(
+        "Lanjutkan di VS Code dengan ekstensi NURZA. Jika tidak muncul, pilih kode lalu jalankan 'NURZA: Ubah kode pilihan'.",
     );
     Ok(())
 }
 
 fn send(value: &str) -> Outcome<()> {
     let api = Api::new()?;
-    let v = vault()?;
-    let token = stored(&v)?.ok_or(LOGIN)?;
+    let token = signed_in(&api)?;
     let mut out = io::stdout().lock();
     let result = api.ask(&token, value, |s| {
         write!(out, "{s}")
@@ -179,7 +234,7 @@ fn send(value: &str) -> Outcome<()> {
     });
     writeln!(out).map_err(|_| OUTPUT)?;
     if result == Err(LOGIN) {
-        erase(&v, &token)?
+        store::erase(&token)?
     }
     result
 }
@@ -215,20 +270,19 @@ fn ask(args: &[String]) -> Outcome<()> {
         return Ok(());
     }
     if input.is_some() && !yes {
-        eprintln!("── Pratinjau ──\n{value}\n───────────────");
+        tell(&format!("── Pratinjau ──\n{value}\n───────────────"));
         confirm()?
     }
     send(&value)
 }
-fn interactive() -> Outcome<()> {
-    if !io::stdin().is_terminal() {
+fn chat() -> Outcome<()> {
+    if !attended() {
         return Err("Gunakan 'nurza ask' dengan pertanyaan untuk menerima stdin.");
     }
-    account("status", false)?;
-    eprintln!("Setiap pertanyaan memakai chat sementara baru. Ketik /exit untuk keluar.");
+    signed_in(&Api::new()?)?;
+    tell("Setiap pertanyaan memakai chat sementara baru. Ketik /exit untuk keluar.");
     loop {
-        eprint!("nurza › ");
-        io::stderr().flush().map_err(|_| OUTPUT)?;
+        show("nurza › ");
         let mut s = String::new();
         if io::stdin().read_line(&mut s).map_err(|_| CANCEL)? == 0 || s.trim() == "/exit" {
             return Ok(());
@@ -238,15 +292,22 @@ fn interactive() -> Outcome<()> {
         }
         match prompt(s.trim(), None).and_then(|q| send(&q)) {
             Err(err) if err == LOGIN => return Err(err),
-            Err(err) => eprintln!("{err}"),
+            Err(err) => tell(err),
             Ok(()) => {}
         }
     }
 }
 fn run() -> Outcome<()> {
     let a: Vec<_> = env::args().skip(1).collect();
+    let rest = a.get(1..).unwrap_or_default();
     match a.first().map(String::as_str) {
-        None => interactive(),
+        None if attended() && agent_cli::at_home() => {
+            tell(
+                "Ini bukan folder proyek, jadi NURZA membuka tanya jawab. Untuk agen, jalankan 'nurza' di folder proyek.",
+            );
+            chat()
+        }
+        None => agent_cli::agent(&[]),
         Some("-h" | "help" | "--help") => {
             println!("{HELP}");
             Ok(())
@@ -255,22 +316,35 @@ fn run() -> Outcome<()> {
             println!("nurza {}", env!("CARGO_PKG_VERSION"));
             Ok(())
         }
-        Some("login") if a.len() == 1 || (a.len() == 2 && a[1] == "--open") => {
-            account("login", a.len() == 2)
+        Some("login") => match rest {
+            [] => login(true),
+            [one] if one == "--open" => login(true),
+            [one] if one == "--no-browser" => login(false),
+            _ => Err("Gunakan 'nurza login' atau 'nurza login --no-browser'."),
+        },
+        Some("status") if rest.is_empty() => status(),
+        Some("logout") if rest.is_empty() => logout(),
+        Some("update") if rest.is_empty() => update(),
+        Some("chat") if rest.is_empty() => chat(),
+        Some("ask") => ask(rest),
+        Some("agent") => agent_cli::agent(rest),
+        Some("undo") => agent_cli::undo(rest),
+        Some("edit") => edit(rest, |url| open::that(url)),
+        // A mode or a sentence starts the agent. A single unknown word is more
+        // likely a mistyped command.
+        Some(first) if first.starts_with("--") || first.trim().contains(' ') => {
+            agent_cli::agent(&a)
         }
-        Some("status" | "logout") if a.len() == 1 => account(&a[0], false),
-        Some("ask") => ask(&a[1..]),
-        Some("agent") => agent_cli::agent(&a[1..]),
-        Some("undo") => agent_cli::undo(&a[1..]),
-        Some("edit") => edit(&a[1..], |url| open::that(url)),
         _ => Err("Perintah tidak dikenal. Lihat 'nurza --help'."),
     }
 }
 fn main() -> ExitCode {
+    #[cfg(windows)]
+    let _ = enable_ansi_support::enable_ansi_support();
     match run() {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
-            eprintln!("NURZA · {e}");
+            tell(&format!("NURZA · {e}"));
             ExitCode::FAILURE
         }
     }

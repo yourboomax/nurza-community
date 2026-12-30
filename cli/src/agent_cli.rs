@@ -1,5 +1,10 @@
 //! `nurza agent` and `nurza undo`. Connects the agent to the signed-in account.
-use crate::{api::Api, connect, erase, stored, vault};
+use crate::{
+    api::Api,
+    connect, current,
+    screen::{attended, tell},
+    signed_in,
+};
 use nurza_cli::{
     CONFIRM, LOGIN, Outcome,
     agent::{
@@ -65,8 +70,14 @@ fn home() -> Outcome<PathBuf> {
         .ok_or("Folder pengguna tidak ditemukan.")
 }
 fn show(error: String) -> &'static str {
-    eprintln!("{error}");
+    tell(&error);
     "Agen tidak dijalankan."
+}
+/// The user's own folder is not a project.
+pub fn at_home() -> bool {
+    let real = |p: PathBuf| p.canonicalize().ok();
+    let folder = std::env::current_dir().ok().and_then(real);
+    folder.is_some() && folder == home().ok().and_then(real)
 }
 fn open() -> Outcome<Project> {
     let folder = std::env::current_dir().map_err(|_| "Folder kerja tidak tersedia.")?;
@@ -82,7 +93,7 @@ fn signals(notice: &'static str) -> Outcome<()> {
         if !WORKING.load(Ordering::SeqCst) || STOP.swap(true, Ordering::SeqCst) {
             std::process::exit(130);
         }
-        eprintln!("{notice}");
+        tell(notice);
     })
     .map_err(|_| "Ctrl+C tidak dapat disiapkan.")
 }
@@ -105,27 +116,23 @@ fn attached(panel: &mut Panel<io::Stdout>) -> Outcome<()> {
     let folder = std::env::current_dir().map_err(|_| "Folder kerja tidak tersedia.")?;
     let project = Project::open(&folder, &home()?).map_err(|e| refuse(panel, e))?;
     let api = Arc::new(Api::new()?);
-    let key = vault()?;
-    let token = loop {
-        if let Some(token) = stored(&key)? {
-            match api.session(&token) {
-                Ok(_) => break token,
-                Err(LOGIN) => erase(&key, &token)?,
-                Err(error) => return Err(error),
+    let token = match current(&api)? {
+        Some((token, _)) => token,
+        None => {
+            panel.emit(json!({"type":"signin","version":VERSION}));
+            loop {
+                match panel.wait() {
+                    Message::Login => break,
+                    Message::Close => return Ok(()),
+                    _ => {}
+                }
             }
+            // The editor ends this process to cancel a pending code.
+            connect(&api, |code| {
+                panel.emit(json!({"type":"code","code":code,"url":CONFIRM}))
+            })?
+            .0
         }
-        panel.emit(json!({"type":"signin","version":VERSION}));
-        loop {
-            match panel.wait() {
-                Message::Login => break,
-                Message::Close => return Ok(()),
-                _ => {}
-            }
-        }
-        // The editor ends this process to cancel a pending code.
-        connect(&api, &key, |code| {
-            panel.emit(json!({"type":"code","code":code,"url":CONFIRM}))
-        })?;
     };
     trust(&project, false, panel)?;
     let shell = Shell::new(&project.root, &home()?).map_err(|e| refuse(panel, e))?;
@@ -154,16 +161,15 @@ pub fn agent(args: &[String]) -> Outcome<()> {
         }
     }
     let task = words.join(" ");
-    let interactive = io::stdin().is_terminal() && io::stdout().is_terminal();
+    let interactive = attended() && io::stdout().is_terminal();
     if !interactive && (task.trim().is_empty() || !yes || mode == Mode::Ask) {
         return Err("Tanpa terminal interaktif, pakai: nurza agent --auto --yes \"tugas\".");
     }
     let project = open()?;
-    let token = stored(&vault()?)?.ok_or(LOGIN)?;
+    let api = Arc::new(Api::new()?);
+    let token = signed_in(&api)?;
     let mut screen = Terminal::default();
     trust(&project, yes, &mut screen)?;
-    let api = Arc::new(Api::new()?);
-    api.session(&token)?;
     let shell = Shell::new(&project.root, &home()?).map_err(show)?;
     println!(
         "{} · {}\nMode {}",

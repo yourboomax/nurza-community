@@ -43,6 +43,9 @@ export function locate(
     ? [configured]
     : [
         join(home, ".local", "bin", name),
+        ...(windows
+          ? [join(home, "AppData", "Local", "Programs", "nurza", name)]
+          : []),
         join(home, ".cargo", "bin", name),
         ...(windows ? [] : ["/opt/homebrew/bin/nurza", "/usr/local/bin/nurza"]),
       ];

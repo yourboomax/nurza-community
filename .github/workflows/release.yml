@@ -1,0 +1,163 @@
+# A tag builds every platform and publishes a prerelease. The public install
+# commands are then tried on each system. Only if all of them pass does the
+# release become "latest", which is what the installers download by default.
+name: Release
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+permissions:
+  contents: read
+concurrency:
+  group: release
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - { os: macos-15, target: aarch64-apple-darwin }
+          - { os: macos-15-intel, target: x86_64-apple-darwin }
+          - { os: ubuntu-24.04, target: x86_64-unknown-linux-musl }
+          - { os: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl }
+          - { os: windows-2025, target: x86_64-pc-windows-msvc }
+          - { os: windows-11-arm, target: aarch64-pc-windows-msvc }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults: { run: { shell: bash } }
+    env:
+      TARGET: ${{ matrix.target }}
+      RUSTFLAGS: ${{ contains(matrix.target, 'windows') && '-C target-feature=+crt-static' || '' }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
+      - name: Match the tag with the version
+        run: grep -qx "version = \"${GITHUB_REF_NAME#v}\"" cli/Cargo.toml
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -qy musl-tools
+      - run: rustup toolchain install stable --profile minimal && rustup default stable && rustup target add "$TARGET"
+      - run: cargo test --manifest-path cli/Cargo.toml --locked --release --target "$TARGET"
+      - run: cargo build --manifest-path cli/Cargo.toml --locked --release --target "$TARGET"
+      - name: Package
+        run: |
+          mkdir -p out files && cp LICENSE files/LICENSE
+          if [ "$RUNNER_OS" = Windows ]; then
+            cp "cli/target/$TARGET/release/nurza.exe" files/
+            (cd files && 7z a -bso0 "../out/nurza-$TARGET.zip" nurza.exe LICENSE)
+          else
+            cp "cli/target/$TARGET/release/nurza" files/
+            tar -czf "out/nurza-$TARGET.tar.gz" -C files nurza LICENSE
+          fi
+      - if: runner.os == 'Linux'
+        run: "! ldd files/nurza 2>/dev/null | grep -q '=>'"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: { name: "cli-${{ matrix.target }}", path: out/*, if-no-files-found: error }
+  extension:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults: { run: { working-directory: extensions/vscode } }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: 24 }
+      - run: npm ci --ignore-scripts && npm test && npm run package
+      - run: mkdir out-release && cp ../../artifacts/NURZA.vsix out-release/nurza-vscode.vsix
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: { name: extension, path: extensions/vscode/out-release/*, if-no-files-found: error }
+  prerelease:
+    needs: [build, extension]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions: { contents: write, id-token: write, attestations: write }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with: { path: dist-release, merge-multiple: true }
+      - run: cp public/install.sh public/install.ps1 dist-release/ && cd dist-release && sha256sum * > SHA256SUMS && cat SHA256SUMS
+      - uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
+        with: { subject-path: "dist-release/*" }
+      - env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+        run: |
+          notes="docs/releases/$GITHUB_REF_NAME.md"
+          gh release create "$GITHUB_REF_NAME" dist-release/* --verify-tag --prerelease --title "NURZA ${GITHUB_REF_NAME#v}" --notes-file "$notes"
+  try:
+    needs: prerelease
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel, ubuntu-24.04, ubuntu-24.04-arm, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    env: { NURZA_VERSION: "${{ github.ref_name }}" }
+    steps:
+      - name: Install twice with the published command, then use it from a new shell
+        run: |
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/$NURZA_VERSION/install.sh"
+          for n in 1 2; do curl -fsSL "$url" | env SHELL=/bin/bash PATH=/usr/bin:/bin:/usr/sbin:/sbin sh; done
+          profile="$HOME/.bashrc"; [ "$RUNNER_OS" = macOS ] && profile="$HOME/.bash_profile"
+          test "$(grep -c 'NURZA CLI' "$profile")" = 1
+          env -i HOME="$HOME" PATH=/usr/bin:/bin bash -c '. "$0"; command -v nurza; nurza --version' "$profile" | tee result
+          grep -qx "nurza ${NURZA_VERSION#v}" result
+          mkdir project && cd project
+          "$HOME/.local/bin/nurza" status 2>&1 | grep -q "nurza login"
+          "$HOME/.local/bin/nurza" ask --preview "Contoh?" | grep -qx "Contoh?"
+      - name: The address in the guides serves this installer
+        run: |
+          curl -fsSL https://nurza.ai.id/install.sh | cmp - <(curl -fsSL "https://github.com/$GITHUB_REPOSITORY/releases/download/$NURZA_VERSION/install.sh")
+          curl -fsSL https://nurza.ai.id/install.ps1 | cmp - <(curl -fsSL "https://github.com/$GITHUB_REPOSITORY/releases/download/$NURZA_VERSION/install.ps1")
+  try-containers:
+    needs: prerelease
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["debian:11-slim", "alpine:3", "fedora:latest"]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env: { NURZA_VERSION: "${{ github.ref_name }}" }
+    steps:
+      - run: |
+          docker run --rm -e NURZA_VERSION "${{ matrix.image }}" sh -ec '
+            if command -v apt-get >/dev/null; then apt-get update -q && apt-get install -qy curl ca-certificates; fi
+            if command -v apk >/dev/null; then apk add -q curl ca-certificates; fi
+            if command -v dnf >/dev/null; then dnf install -qy tar gzip gawk; fi
+            curl -fsSL "https://github.com/'"$GITHUB_REPOSITORY"'/releases/download/$NURZA_VERSION/install.sh" | sh
+            cd /tmp && ~/.local/bin/nurza --version && ~/.local/bin/nurza status 2>&1 | grep "nurza login"'
+  try-windows:
+    needs: prerelease
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-2025, shell: powershell }
+          - { os: windows-2025, shell: pwsh }
+          - { os: windows-2022, shell: powershell }
+          - { os: windows-11-arm, shell: powershell }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    defaults: { run: { shell: "${{ matrix.shell }}" } }
+    env: { NURZA_VERSION: "${{ github.ref_name }}" }
+    steps:
+      - name: Install twice with the published command
+        run: |
+          $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:NURZA_VERSION/install.ps1"
+          irm $url | iex
+          irm https://nurza.ai.id/install.ps1 | iex
+          if ((nurza --version) -ne "nurza $($env:NURZA_VERSION.TrimStart('v'))") { throw 'Wrong version' }
+      - name: Use it from a new process
+        run: |
+          $user = [Environment]::GetEnvironmentVariable('Path', 'User')
+          if (($user -split ';' | Where-Object { $_ -like '*Programs\nurza' }).Count -ne 1) { throw "PATH: $user" }
+          $env:Path = "$user;$env:Path"
+          New-Item -ItemType Directory project | Out-Null; Set-Location project
+          if ((nurza ask --preview 'Contoh?') -ne 'Contoh?') { throw 'Preview failed' }
+          cmd /c "nurza status 2>&1" | Tee-Object -Variable text
+          if ("$text" -notlike '*nurza login*') { throw 'Status failed' }
+          exit 0
+  publish:
+    needs: [try, try-containers, try-windows]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: { contents: write }
+    steps:
+      - env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+        run: gh release edit "$GITHUB_REF_NAME" --prerelease=false --latest

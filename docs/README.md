@@ -59,7 +59,7 @@ With the extension installed, select code and run `nurza edit` from a local term
 
 ## Use the CLI
 
-[Install the terminal client](../cli/README.md), then use `nurza login` to link your own account. Choose **Terminal (CLI)** in the approval form. Use `nurza ask --preview` to check text locally before sending it.
+[Install the terminal client](../cli/README.md), then run `nurza` in a project folder. Compare the code in your browser and choose **Izinkan**. Use `nurza ask --preview` to check text locally before sending it.
 
 Run `nurza agent` in a project folder to [work through a task](../cli/README.md#let-the-agent-work-on-a-project). It asks before each change unless you choose another mode. `nurza undo` restores the latest session.
 
