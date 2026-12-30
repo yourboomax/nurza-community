@@ -1,0 +1,33 @@
+# Menggunakan NURZA
+
+[English](README.md) · **Bahasa Indonesia** · [Buka NURZA](https://nurza.ai.id/chat) · [Berkontribusi](kontribusi.md)
+
+## Memulai percakapan
+
+Buka **Obrolan baru** dan jelaskan hasil yang kamu inginkan. Sebutkan tanggal, versi atau batas panjang jika perlu. Lanjutkan topik yang sama di percakapan itu. Mulai chat baru untuk topik lain.
+
+Pilih **Otomatis** untuk pertanyaan sehari-hari, **Coding** untuk membahas kode, **Reasoning** untuk soal bertahap, dan **Riset** untuk menelusuri rujukan. Fitur **Buat gambar** tersedia bila diaktifkan.
+
+## Memeriksa rujukan
+
+Buka tautan di bawah jawaban dan cocokkan pernyataan dengan bagian, versi, dan tanggal sumber. Coba pertanyaan pembanding dengan asumsi berbeda. Lihat [contoh soal pensil](../examples/id/jumlah-pensil.json). Jika sumbernya tidak sesuai, tekan ikon bendera dan jelaskan koreksi yang diperlukan.
+
+## Lampiran dan berkas akun
+
+Pilih **+** untuk menambahkan foto, dokumen, potongan kode atau entri ZIP tertentu. Periksa isinya sebelum mengirim. Cocokkan kembali angka dan nama dari PDF pindaian dengan halaman asli.
+
+Pada versi dengan **Berkas akun**, masuk lalu pilih **+ → Berkas akun → Pilih berkas → Simpan ke akun**. Kuota 200 MB digunakan bersama di semua perangkat dalam satu akun. Hapus berkas lewat ikon tempat sampah untuk mengembalikan ruang. Menghapus percakapan tidak menghapus berkas yang disimpan terpisah.
+
+## Memori
+
+Pilih **Pengaturan → Memori & akses offline**. Mode **Tanya dulu** meminta persetujuan, **Simpan otomatis** menyimpan preferensi yang dikenali, dan **Nonaktif** menghentikan pemakaian memori. Gunakan **Chat sementara** untuk mengobrol tanpa riwayat akun dan memori.
+
+## VS Code
+
+Pratinjau ekstensi mewajibkan akun terdaftar. Jalankan **NURZA: Masuk** dari palet perintah. Di web, masuk ke akunmu lalu pilih **Pengaturan → VS Code**. Ketik hanya kode dari perangkat sendiri. Bila menu belum muncul di situs resmi, penyambungan belum tersedia di sana.
+
+## Melaporkan masalah
+
+Gunakan ikon bendera untuk laporan privat dari aplikasi. Periksa cuplikan yang hendak kamu sertakan. Untuk GitHub, gunakan contoh rekaan tanpa data pribadi.
+
+[Privasi](https://nurza.ai.id/privasi.html) · [Keamanan](../SECURITY.md)

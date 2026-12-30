@@ -1,0 +1,9 @@
+{
+  "question": "Ada 4 kotak berisi masing-masing 6 pensil. Saya pakai 7 pensil. Berapa sisanya?",
+  "expected": "Tersisa 17 pensil.",
+  "contrast": {
+    "question": "Ada 4 kotak pensil. Saya pakai 7 pensil. Berapa sisanya?",
+    "expected": "Tanyakan jumlah isi awal setiap kotak. Jumlah kotak saja belum cukup."
+  },
+  "reason": "4 × 6 = 24. Setelah dipakai 7, sisanya 24 − 7 = 17. Pada pertanyaan pembanding, isi kotak belum diketahui."
+}

@@ -1,0 +1,9 @@
+{
+  "question": "Batas latihan ini 200 MB desimal, yaitu 200.000.000 byte. Kalau 199.999.999 byte sudah terpakai, masih muatkah 1 byte?",
+  "expected": "Ya. Totalnya tepat mencapai batas.",
+  "contrast": {
+    "question": "Dengan angka awal yang sama, masih muatkah 2 byte?",
+    "expected": "Tidak. Totalnya melebihi kuota satu byte."
+  },
+  "reason": "199.999.999 + 1 = 200.000.000. Menambah dua byte menghasilkan 200.000.001."
+}

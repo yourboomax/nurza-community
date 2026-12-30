@@ -1,0 +1,9 @@
+{
+  "question": "A sample table records 12 visits on Monday, 9 on Tuesday, and 12 on Wednesday. Which day had the most visits?",
+  "expected": "Report both Monday and Wednesday as tied at 12 visits.",
+  "contrast": {
+    "question": "The Wednesday count is missing rather than 12. Which day has the highest recorded count?",
+    "expected": "Report Monday among the recorded values. The missing day cannot be treated as zero."
+  },
+  "reason": "In the first table the maximum occurs twice. In the second table only 12 and 9 can be compared."
+}

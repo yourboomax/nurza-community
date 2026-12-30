@@ -1,0 +1,25 @@
+name: Client bug
+description: Report a reproducible interface issue with fictional data.
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: Do not include personal data, credentials or private chat history. Use private reporting for security concerns.
+  - type: input
+    id: platform
+    attributes:
+      label: App, version and operating system
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Expected and actual behavior
+    validations:
+      required: true

@@ -1,0 +1,13 @@
+{
+  "question": "Saya memiliki file Kartu.tsx dengan import { useState } from 'react' dan deklarasi const judul: string = 'Halo'. Kode ini memakai apa?",
+  "expected": "Jelaskan dalam bahasa Indonesia bahwa kode menggunakan React dan TypeScript dengan berkas TSX.",
+  "contrast": {
+    "question": "Kalau hanya ada const judul = 'Halo' di file kartu.js, apakah itu pasti React?",
+    "expected": "Jelaskan bahwa satu deklarasi variabel JavaScript belum membuktikan penggunaan React."
+  },
+  "reference": {
+    "url": "https://react.dev/learn/typescript",
+    "section": "Using TypeScript and writing TypeScript with React components",
+    "checked": "2026-12-31"
+  }
+}

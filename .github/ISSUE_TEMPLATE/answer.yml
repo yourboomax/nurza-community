@@ -1,0 +1,33 @@
+name: Answer or source correction
+description: Suggest a verifiable correction in English or Indonesian.
+title: "[Answer] "
+body:
+  - type: markdown
+    attributes:
+      value: This report is public. Use a fictional example and omit personal information.
+  - type: textarea
+    id: question
+    attributes:
+      label: Example question
+      description: Include any follow-up needed to reproduce the behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: change
+    attributes:
+      label: What should change?
+      description: Summarize the observed result and expected correction in your own words.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence
+      description: Give a public reference with its section and date, or a reproducible calculation.
+    validations:
+      required: true
+  - type: textarea
+    id: comparison
+    attributes:
+      label: A different case to try
+      description: What should happen if one important detail changes?

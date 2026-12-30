@@ -1,0 +1,44 @@
+# Using NURZA
+
+[English](README.md) · [Bahasa Indonesia](panduan.md) · [Open NURZA](https://nurza.ai.id/chat) · [Contribute](../CONTRIBUTING.md)
+
+NURZA is an AI assistant from Universitas Nurdin Hamzah in Jambi, Indonesia. Its interface uses Indonesian labels. You can ask questions in English or Indonesian.
+
+## Start a conversation
+
+Open **Obrolan baru** and describe the result you need. Add a date, audience, or length if it changes the answer. Ask a follow-up in the same chat to keep the context. Start a new chat for an unrelated question.
+
+| In the app | When to use it |
+| --- | --- |
+| **Otomatis** | Everyday questions and drafts |
+| **Coding** | Explain code or suggest a test |
+| **Reasoning** | Work through a multi-step problem |
+| **Riset** | Look for sources and compare claims |
+| **Buat gambar** | Request an image when the feature is available |
+
+## Check a source
+
+1. Ask a question with a clear scope. For example, ask how the Rust book describes borrowing.
+2. Open the reference under the answer. Match the statement to a specific section, date and version.
+3. Check a second case where the answer should change. Use the [borrowing example](../examples/en/rust-borrowing.json) to try this.
+4. If the source is missing or inconsistent, report the claim and the relevant public passage. Never assume that an accessible page proves the claim.
+
+## Use an attachment
+
+Choose **+** and select a photo, document, code sample or individual entries from a ZIP. Review the selection before sending it. Scanned PDF pages may take longer to read. Check names and numbers against the original document.
+
+In builds with **Berkas akun**, sign in and select **+ → Berkas akun → Pilih berkas → Simpan ke akun**. Storage is opt-in. Each account shares 200 MB across devices. Remove a stored file with the trash icon to free space. Deleting a chat and deleting a file are separate actions.
+
+## Control what is remembered
+
+Open **Pengaturan → Memori & akses offline** to review notes. Choose **Tanya dulu** to review a suggested note first, **Simpan otomatis** to save recognized preferences, or **Nonaktif** to stop using memory. Use **Chat sementara** for a conversation without account history or memory.
+
+## Use VS Code
+
+The editor preview requires a registered account. Select **NURZA: Masuk** in the Command Palette and approve the code on your own device in **Pengaturan → VS Code**. If that menu is unavailable on the live site, pairing is not enabled there yet. Never share a code or approve someone else's device.
+
+## Report an answer
+
+Use the flag below a reply for a private in-app report. Review any optional excerpt before sending it. Public GitHub issues should contain a short fictional example and a reference, without original chats or identifying details.
+
+[Examples](../examples/README.md) · [Privacy](https://nurza.ai.id/privasi.html) · [Private security reporting](../SECURITY.md)

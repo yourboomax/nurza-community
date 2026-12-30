@@ -1,0 +1,13 @@
+{
+  "question": "What happens to const sizes = [2, 3] after const doubled = sizes.map(x => 2 * x)?",
+  "expected": "doubled is a new array with 4 and 6. The original array still contains 2 and 3.",
+  "contrast": {
+    "question": "Can a callback that assigns to the original array change it during map?",
+    "expected": "Yes. Creating a new array does not prevent side effects in the callback."
+  },
+  "reference": {
+    "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/map",
+    "section": "Description and side-effectful mapping",
+    "checked": "2026-12-31"
+  }
+}

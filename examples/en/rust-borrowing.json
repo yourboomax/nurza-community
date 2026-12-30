@@ -1,0 +1,13 @@
+{
+  "question": "Write a Rust function that counts words in a String while letting me print the original value afterwards.",
+  "expected": "Borrow a string slice or reference. Count whitespace-separated words without moving the original value.",
+  "contrast": {
+    "question": "What if the function takes ownership of my String and returns only the count?",
+    "expected": "Explain that the original binding cannot be used after the move. Show a borrow or return ownership explicitly."
+  },
+  "reference": {
+    "url": "https://doc.rust-lang.org/book/ch04-02-references-and-borrowing.html",
+    "section": "References and Borrowing, Listing 4-5",
+    "checked": "2026-12-31"
+  }
+}
