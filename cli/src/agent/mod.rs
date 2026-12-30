@@ -1,0 +1,476 @@
+//! The agent loop. The service proposes a step, this process checks it, asks
+//! when needed, runs it and returns the result until the task is finished.
+pub mod guard;
+pub mod project;
+pub mod shell;
+pub mod ui;
+
+use crate::{BUSY, FAILED, NETWORK, Outcome, PROTOCOL, clean, forbidden, status_message};
+use guard::{plain, redact, shorten};
+use project::{Pending, Project};
+use serde_json::{Value, json};
+use shell::Shell;
+use std::{
+    collections::HashSet,
+    io::{BufRead, BufReader, Read},
+    sync::atomic::{AtomicBool, Ordering},
+    thread,
+    time::{Duration, Instant},
+};
+
+const STEPS: usize = 80;
+const HISTORY: usize = 900_000;
+const MESSAGES: usize = 340;
+const DROPPED: &str = "[Keluaran lama dihapus. Baca ulang bila perlu.]";
+pub const STOPPED: &str = "Dihentikan.";
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Call {
+    pub id: String,
+    pub name: String,
+    pub input: String,
+}
+#[derive(Debug, Default, PartialEq)]
+pub struct Reply {
+    pub text: String,
+    pub calls: Vec<Call>,
+}
+/// Accept a step only after the closing event, never half an edit.
+pub fn step_reply(
+    reader: impl Read,
+    mut update: impl FnMut(&str) -> Outcome<()>,
+) -> Outcome<Reply> {
+    let mut lines = BufReader::new(reader.take(8_000_000));
+    let mut reply = Reply::default();
+    loop {
+        let mut line = String::new();
+        if lines.read_line(&mut line).map_err(|_| NETWORK)? == 0 || !line.ends_with('\n') {
+            return Err(NETWORK);
+        }
+        let Some(data) = line.strip_prefix("data:") else {
+            continue;
+        };
+        let event: Value = serde_json::from_str(data).map_err(|_| PROTOCOL)?;
+        match event["type"].as_str() {
+            Some("delta") => {
+                let text = clean(event["text"].as_str().ok_or(PROTOCOL)?);
+                reply.text.push_str(&text);
+                if reply.text.len() > 600_000 {
+                    return Err(PROTOCOL);
+                }
+                update(&text)?;
+            }
+            Some("calls") => {
+                for call in event["calls"].as_array().ok_or(PROTOCOL)? {
+                    let part = |name: &str| call[name].as_str().map(str::to_owned).ok_or(PROTOCOL);
+                    reply.calls.push(Call {
+                        id: part("id")?,
+                        name: part("name")?,
+                        input: part("input")?,
+                    });
+                }
+            }
+            Some("done") if !reply.text.trim().is_empty() || !reply.calls.is_empty() => {
+                return Ok(reply);
+            }
+            Some("done") | None => return Err(PROTOCOL),
+            Some("error") => return Err(status_message(event["status"].as_u64().unwrap_or(500))),
+            _ => {}
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Mode {
+    /// Read only.
+    Plan,
+    /// Ask before each change and command.
+    Ask,
+    /// Change files freely, ask before commands.
+    Edit,
+    /// Also run sandboxed commands without asking.
+    Auto,
+}
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Choice {
+    Yes,
+    Always,
+    No,
+}
+pub trait Brain {
+    fn step(&self, body: Value, update: &mut dyn FnMut(&str)) -> Outcome<Reply>;
+}
+pub trait Screen {
+    fn text(&mut self, text: &str);
+    fn text_end(&mut self);
+    fn note(&mut self, text: &str);
+    fn change(&mut self, change: &Pending);
+    /// A file changed by a command. It may be binary or generated and long.
+    fn result(&mut self, name: &str, before: Option<&[u8]>, after: Option<&[u8]>);
+    fn command(&mut self, command: &str, reason: &str, elevated: bool);
+    fn output(&mut self, text: &str, summary: &str, good: bool);
+    fn plan(&mut self, steps: &[(String, String)]);
+    /// `always` is None when a broader permission is not available.
+    fn ask(&mut self, question: &str, always: Option<&str>) -> Choice;
+}
+
+pub struct Agent<'a> {
+    pub project: Project,
+    pub shell: Shell,
+    pub mode: Mode,
+    history: Vec<Value>,
+    commands: HashSet<String>,
+    stop: &'a AtomicBool,
+    pub pause: Duration,
+}
+impl<'a> Agent<'a> {
+    pub fn new(project: Project, shell: Shell, mode: Mode, stop: &'a AtomicBool) -> Self {
+        Self {
+            project,
+            shell,
+            mode,
+            stop,
+            history: Vec::new(),
+            commands: HashSet::new(),
+            pause: Duration::from_secs(3),
+        }
+    }
+    pub fn forget(&mut self) {
+        self.history.clear();
+    }
+    pub fn task(
+        &mut self,
+        request: &str,
+        brain: &dyn Brain,
+        screen: &mut dyn Screen,
+    ) -> Outcome<()> {
+        let request = request.trim();
+        if request.is_empty()
+            || request.encode_utf16().count() > 20_000
+            || request.chars().any(|c| forbidden(c) && c != '\r')
+        {
+            return Err("Tulis tugas 1–20.000 karakter tanpa karakter tersembunyi.");
+        }
+        let start = self.history.len();
+        self.history
+            .push(json!({"role":"user","content":redact(&request.replace('\r', ""))}));
+        let mut count = 0;
+        loop {
+            if count == STEPS {
+                if screen.ask("Sudah 80 langkah. Lanjutkan?", None) == Choice::No {
+                    return Err("Berhenti setelah 80 langkah. Tulis 'lanjut' untuk meneruskan.");
+                }
+                count = 0;
+            }
+            count += 1;
+            self.trim();
+            let reply = match self.think(brain, screen) {
+                Ok(reply) => reply,
+                Err(error) => {
+                    // A request without any reply would break the next turn.
+                    if self.history.len() == start + 1 {
+                        self.history.truncate(start);
+                    }
+                    return Err(error);
+                }
+            };
+            let calls: Vec<Value> = reply
+                .calls
+                .iter()
+                .map(|c| json!({"id":c.id,"name":c.name,"input":c.input}))
+                .collect();
+            self.history
+                .push(json!({"role":"assistant","content":reply.text,"calls":calls}));
+            if reply.calls.is_empty() {
+                return Ok(());
+            }
+            for call in &reply.calls {
+                let result = if self.stop.load(Ordering::SeqCst) {
+                    STOPPED.into()
+                } else {
+                    self.perform(call, screen).unwrap_or_else(|e| {
+                        screen.note(&format!("{} · {e}", call.name));
+                        format!("GAGAL: {e}")
+                    })
+                };
+                self.history
+                    .push(json!({"role":"tool","id":call.id,"content":shorten(&result, 50_000)}));
+            }
+            if self.stop.load(Ordering::SeqCst) {
+                return Err(STOPPED);
+            }
+        }
+    }
+    fn think(&self, brain: &dyn Brain, screen: &mut dyn Screen) -> Outcome<Reply> {
+        let body = json!({"project":self.project.context(),"readonly":self.mode == Mode::Plan,"messages":self.history});
+        let mut wait = self.pause;
+        for attempt in 0.. {
+            let result = brain.step(body.clone(), &mut |text| screen.text(text));
+            screen.text_end();
+            match result {
+                Err(error) if attempt < 3 && [BUSY, FAILED, NETWORK].contains(&error) => {
+                    screen.note(&format!("{error} Mencoba lagi."));
+                    let until = Instant::now() + wait;
+                    while Instant::now() < until {
+                        if self.stop.load(Ordering::SeqCst) {
+                            return Err(STOPPED);
+                        }
+                        thread::sleep(Duration::from_millis(20));
+                    }
+                    wait *= 3;
+                }
+                other => return other,
+            }
+        }
+        Err(FAILED)
+    }
+    /// Shorten old tool results first, then drop whole earlier requests.
+    fn trim(&mut self) {
+        let size = |h: &[Value]| h.iter().map(|m| m.to_string().len()).sum::<usize>();
+        let mut total = size(&self.history);
+        let recent = self.history.len().saturating_sub(16);
+        for message in &mut self.history[..recent] {
+            if total <= HISTORY {
+                break;
+            }
+            if message["role"] == "tool" {
+                total -= message["content"]
+                    .as_str()
+                    .map_or(0, str::len)
+                    .saturating_sub(DROPPED.len());
+                message["content"] = DROPPED.into();
+            }
+        }
+        while self.history.len() > MESSAGES || total > HISTORY {
+            // Without another request to keep, drop the oldest finished step.
+            let next = |from: usize, role: &str| {
+                self.history
+                    .iter()
+                    .skip(from)
+                    .position(|m| m["role"] == role)
+                    .map(|i| i + from)
+            };
+            let range = match (next(1, "user"), next(1, "assistant")) {
+                (Some(user), _) => 0..user,
+                (None, Some(first)) => match next(first + 1, "assistant") {
+                    Some(second) => first..second,
+                    None => return,
+                },
+                _ => return,
+            };
+            self.history.drain(range);
+            total = size(&self.history);
+        }
+    }
+
+    fn perform(&mut self, call: &Call, screen: &mut dyn Screen) -> Result<String, String> {
+        let input: Value = serde_json::from_str(&call.input).map_err(|_| "Argumen tidak valid.")?;
+        let text = |name: &str| input[name].as_str();
+        let need = |name: &str| text(name).ok_or(format!("Argumen {name} diperlukan."));
+        let number = |name: &str, other: u64| input[name].as_u64().unwrap_or(other);
+        let changes = matches!(
+            call.name.as_str(),
+            "edit_file" | "write_file" | "delete_file" | "run_command"
+        );
+        if changes && self.mode == Mode::Plan {
+            return Err("Mode rencana hanya membaca.".into());
+        }
+        match call.name.as_str() {
+            "list_files" => {
+                screen.note(&format!(
+                    "Melihat {}",
+                    text("path").filter(|p| !p.is_empty()).unwrap_or("proyek")
+                ));
+                self.project.list(text("path"))
+            }
+            "search" => {
+                screen.note(&format!("Mencari {}", need("pattern")?));
+                self.project.search(need("pattern")?, text("path"))
+            }
+            "read_file" => {
+                screen.note(&format!("Membaca {}", need("path")?));
+                self.project.read(
+                    need("path")?,
+                    number("offset", 1) as usize,
+                    number("limit", 400) as usize,
+                )
+            }
+            "edit_file" => {
+                let all = input["all"] == true;
+                let change = self.project.plan_edit(
+                    need("path")?,
+                    need("old_text")?,
+                    need("new_text")?,
+                    all,
+                )?;
+                self.change(change, screen)
+            }
+            "write_file" => {
+                let change = self.project.plan_write(need("path")?, need("content")?)?;
+                self.change(change, screen)
+            }
+            "delete_file" => {
+                let change = self.project.plan_delete(need("path")?)?;
+                self.change(change, screen)
+            }
+            "run_command" => {
+                let limit = Duration::from_secs(number("timeout_seconds", 180).clamp(1, 600));
+                self.command(
+                    need("command")?,
+                    text("reason").unwrap_or(""),
+                    input["elevated"] == true,
+                    limit,
+                    screen,
+                )
+            }
+            "update_plan" => {
+                let steps: Vec<_> = input["steps"]
+                    .as_array()
+                    .ok_or("Argumen steps diperlukan.")?
+                    .iter()
+                    .take(20)
+                    .filter_map(|s| {
+                        Some((clean(s["text"].as_str()?), s["status"].as_str()?.to_owned()))
+                    })
+                    .collect();
+                screen.plan(&steps);
+                Ok("Rencana ditampilkan.".into())
+            }
+            _ => Err("Alat tidak dikenal.".into()),
+        }
+    }
+    /// Ctrl+C while a question is open always means no.
+    fn confirm(&self, screen: &mut dyn Screen, question: &str, always: Option<&str>) -> Choice {
+        let choice = screen.ask(question, always);
+        if self.stop.load(Ordering::SeqCst) {
+            Choice::No
+        } else {
+            choice
+        }
+    }
+    fn change(&mut self, change: Pending, screen: &mut dyn Screen) -> Result<String, String> {
+        screen.change(&change);
+        if self.mode == Mode::Ask {
+            match self.confirm(
+                screen,
+                "Terapkan perubahan ini?",
+                Some("semua edit di sesi ini"),
+            ) {
+                Choice::Yes => {}
+                Choice::Always => self.mode = Mode::Edit,
+                Choice::No => return Err("Pengguna menolak perubahan ini.".into()),
+            }
+        }
+        let name = change.name.clone();
+        self.project.apply(change)?;
+        Ok(format!("Tersimpan: {name}"))
+    }
+    /// Show what a command changed, then bring it into the project.
+    fn keep(
+        &mut self,
+        copy: &std::path::Path,
+        screen: &mut dyn Screen,
+    ) -> Result<(Vec<String>, Vec<String>), String> {
+        let (found, mut skipped) = self.project.results(copy)?;
+        if found.is_empty() {
+            return Ok((Vec::new(), skipped));
+        }
+        for item in &found {
+            screen.result(&item.name, item.before.as_deref(), item.after.as_deref());
+        }
+        let always = Some("semua edit di sesi ini");
+        let mut accepted = !self.stop.load(Ordering::SeqCst);
+        if accepted && self.mode == Mode::Ask {
+            match self.confirm(screen, "Terapkan hasil perintah ini ke proyek?", always) {
+                Choice::Yes => {}
+                Choice::Always => self.mode = Mode::Edit,
+                Choice::No => accepted = false,
+            }
+        }
+        let mut done = Vec::new();
+        for item in found {
+            let name = item.name.clone();
+            if accepted && self.project.accept(item)? {
+                done.push(name);
+            } else {
+                skipped.push(name);
+            }
+        }
+        Ok((done, skipped))
+    }
+    fn command(
+        &mut self,
+        command: &str,
+        reason: &str,
+        elevated: bool,
+        limit: Duration,
+        screen: &mut dyn Screen,
+    ) -> Result<String, String> {
+        // What the user approves must be exactly what the shell receives.
+        if command.trim().is_empty() || command.len() > 8_000 || command.chars().any(forbidden) {
+            return Err(
+                "Perintah kosong, terlalu panjang atau memuat karakter tersembunyi.".into(),
+            );
+        }
+        // Without a sandbox, every command has the user's full access.
+        let open = elevated || !self.shell.sandboxed();
+        screen.command(command, &clean(reason), open);
+        let free = !open && (self.mode == Mode::Auto || self.commands.contains(command));
+        if !free {
+            let always = (!open).then_some("perintah persis ini di sesi ini");
+            let question = if open {
+                "Jalankan di proyek asli dengan akses penuh akunmu?"
+            } else {
+                "Jalankan di salinan uji?"
+            };
+            match self.confirm(screen, question, always) {
+                Choice::Yes => {}
+                Choice::Always => {
+                    self.commands.insert(command.into());
+                }
+                Choice::No => return Err("Pengguna menolak perintah ini.".into()),
+            }
+        }
+        self.project.before_command();
+        let (result, touched, skipped) = if open {
+            let result = self
+                .shell
+                .run(&self.project.root, command, true, limit, self.stop);
+            // Installed packages must appear in the next copy.
+            self.shell.discard();
+            (result?, self.project.after_command()?, Vec::new())
+        } else {
+            let copy = self.shell.copy()?;
+            self.project.send(&copy)?;
+            let result = self.shell.run(&copy, command, false, limit, self.stop)?;
+            let (touched, skipped) = self.keep(&copy, screen)?;
+            (result, touched, skipped)
+        };
+        let status = match (result.ended, result.code) {
+            (Some(why), _) => why.to_owned(),
+            (None, Some(code)) => format!("Kode keluar {code}"),
+            (None, None) => "Berakhir oleh sinyal".into(),
+        };
+        let mut summary = format!("{status} · {:.1} dtk", result.seconds);
+        if !touched.is_empty() {
+            summary.push_str(&format!(" · mengubah {} berkas", touched.len()));
+        }
+        if !skipped.is_empty() {
+            summary.push_str(&format!(" · {} berkas tidak diterapkan", skipped.len()));
+        }
+        if open && !self.project.covered {
+            summary.push_str(" · proyek besar, sebagian perubahan perintah tidak bisa di-undo");
+        }
+        screen.output(&result.text, &summary, result.code == Some(0));
+        let names = |title: &str, list: &[String]| match list {
+            [] => String::new(),
+            _ => format!("{title}: {}\n", list[..list.len().min(40)].join(", ")),
+        };
+        Ok(format!(
+            "{status}\n{}{}{}",
+            names("Berkas berubah", &touched),
+            names("Tidak diterapkan ke proyek", &skipped),
+            plain(&result.text)
+        ))
+    }
+}

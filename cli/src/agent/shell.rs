@@ -1,0 +1,354 @@
+//! Commands with a time limit. On macOS the default is a Seatbelt sandbox:
+//! commands run in a disposable copy without internet, Git writes or access to
+//! other folders of the user. Only approved commands touch the real project.
+use super::guard::{plain, shorten};
+use regex::Regex;
+use std::{
+    io::Read,
+    path::{Path, PathBuf},
+    process::{Child, Command, Stdio},
+    sync::{
+        LazyLock,
+        atomic::{AtomicBool, AtomicUsize, Ordering},
+    },
+    thread,
+    time::{Duration, Instant},
+};
+
+static PRIVATE_ENV: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)KEY|TOKEN|SECRET|PASS|CREDENTIAL|AUTH|COOKIE|DATABASE_URL|_DSN")
+        .expect("env names")
+});
+// Everything else in the home folder is unreadable to sandboxed commands.
+const TOOLS: [&str; 27] = [
+    ".cargo",
+    ".rustup",
+    ".nvm",
+    ".volta",
+    ".fnm",
+    ".bun",
+    ".deno",
+    ".pyenv",
+    ".rbenv",
+    ".asdf",
+    ".sdkman",
+    ".gem",
+    ".local/bin",
+    ".local/lib",
+    ".local/share/uv",
+    ".local/share/mise",
+    ".local/share/pnpm",
+    ".m2/repository",
+    ".gradle/caches",
+    ".npm/_cacache",
+    "go",
+    "Library/Caches",
+    "Library/pnpm",
+    "Library/Python",
+    ".gitconfig",
+    ".config/git",
+    ".composer/vendor",
+];
+// Local sites and database files outside the home folder.
+const SITES: [&str; 6] = [
+    "/Applications/XAMPP/xamppfiles/htdocs",
+    "/Applications/XAMPP/xamppfiles/var",
+    "/Library/WebServer",
+    "/opt/homebrew/var",
+    "/usr/local/var",
+    "/Volumes",
+];
+const PROGRAMS: [&str; 12] = [
+    "node", "npm", "python3", "cargo", "php", "composer", "go", "ruby", "java", "bun", "deno", "uv",
+];
+// Local databases are real data. Tests that need one must ask first.
+const DATABASES: [u16; 11] = [
+    1433, 1521, 2375, 3306, 3307, 5432, 5433, 6379, 9200, 11211, 27017,
+];
+
+pub struct Shell {
+    root: PathBuf,
+    temporary: PathBuf,
+    profile: Option<String>,
+    ready: bool,
+}
+static COUNT: AtomicUsize = AtomicUsize::new(0);
+pub struct Output {
+    pub code: Option<i32>,
+    pub text: String,
+    pub seconds: f32,
+    pub ended: Option<&'static str>,
+}
+fn quote(path: &Path) -> Option<String> {
+    let s = path.to_str()?;
+    (!s.contains(['"', '\\']) && !s.chars().any(char::is_control)).then(|| format!("\"{s}\""))
+}
+/// Tools installed in unusual places, found through PATH.
+fn installed(home: &Path) -> Vec<PathBuf> {
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    let mut found = Vec::new();
+    for dir in std::env::split_paths(&path) {
+        for name in PROGRAMS {
+            let Ok(real) = dir.join(name).canonicalize() else {
+                continue;
+            };
+            // ~/tools/node/bin/node needs ~/tools/node, never ~ or ~/tools itself.
+            if let Some(base) = real
+                .parent()
+                .filter(|p| p.ends_with("bin"))
+                .and_then(Path::parent)
+                && base
+                    .strip_prefix(home)
+                    .is_ok_and(|r| r.components().count() >= 2)
+            {
+                found.push(base.to_owned());
+            }
+        }
+    }
+    found.sort();
+    found.dedup();
+    found
+}
+fn profile(root: &Path, home: &Path, temporary: &Path) -> Option<String> {
+    let (project, temp) = (quote(root)?, quote(temporary)?);
+    let place = |p: &Path| quote(p).map(|p| format!("(subpath {p}) "));
+    let mut hidden = place(home)?;
+    // Neighbouring projects are private too.
+    if let Some(parent) = root.parent().filter(|p| p.components().count() > 2) {
+        hidden.push_str(&place(parent)?);
+    }
+    for site in SITES {
+        hidden.push_str(&place(Path::new(site))?);
+    }
+    let tools = TOOLS
+        .iter()
+        .map(|d| home.join(d))
+        .chain(installed(home))
+        .map(|p| place(&p))
+        .collect::<Option<String>>()?;
+    let keys = quote(&home.join(".cargo/credentials.toml"))?;
+    let databases: String = DATABASES
+        .iter()
+        .map(|p| format!("(remote ip \"localhost:{p}\") "))
+        .collect();
+    Some(format!(
+        r##"(version 1)
+(allow default)
+(deny network*)
+(allow network-bind (local ip "localhost:*"))
+(allow network-inbound (local ip "localhost:*"))
+(allow network-outbound (remote ip "localhost:*"))
+(deny network-outbound {databases})
+(deny file-write*)
+(allow file-write* (subpath {temp}) (literal "/dev/null") (literal "/dev/zero") (literal "/dev/dtracehelper") (regex #"^/dev/fd/"))
+(deny file-write* (regex #"/[.]git(/|$)"))
+(deny file-read-data {hidden})
+(allow file-read-data {tools} (subpath {project}) (subpath {temp}))
+(deny file-read-data (literal {keys}))
+(deny file-read-data file-write* (regex #"/[.]env([.][^/]*)?$"))
+(allow file-read-data (regex #"/[.]env[.](example|sample|dist|template)$"))
+(deny job-creation)
+(deny appleevent-send)
+(deny mach-lookup (global-name "com.apple.SecurityServer") (global-name "com.apple.securityd.xpc") (global-name "com.apple.pasteboard.1"))
+(deny process-exec (literal "/bin/launchctl") (literal "/usr/bin/open") (literal "/usr/bin/osascript") (literal "/usr/bin/security") (literal "/usr/bin/crontab") (literal "/usr/bin/at"))
+"##
+    ))
+}
+impl Shell {
+    pub fn new(root: &Path, home: &Path) -> Result<Self, String> {
+        let base = std::env::temp_dir().join(format!(
+            "nurza-agent-{}-{}",
+            std::process::id(),
+            COUNT.fetch_add(1, Ordering::Relaxed)
+        ));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(base.join("tmp"))
+            .map_err(|_| "Folder sementara tidak tersedia.")?;
+        let temporary = base
+            .canonicalize()
+            .map_err(|_| "Folder sementara tidak tersedia.")?;
+        let home = home.canonicalize().unwrap_or_else(|_| home.to_owned());
+        // Probe the exact profile. A sandbox that cannot start must not count.
+        let profile = cfg!(target_os = "macos")
+            .then(|| profile(root, &home, &temporary))
+            .flatten()
+            .filter(|p| {
+                Command::new("/usr/bin/sandbox-exec")
+                    .args(["-p", p, "/usr/bin/true"])
+                    .stdin(Stdio::null())
+                    .stdout(Stdio::null())
+                    .stderr(Stdio::null())
+                    .status()
+                    .is_ok_and(|s| s.success())
+            });
+        Ok(Self {
+            root: root.to_owned(),
+            temporary,
+            profile,
+            ready: false,
+        })
+    }
+    /// The disposable copy. Clones share disk blocks on APFS, so this is cheap.
+    pub fn copy(&mut self) -> Result<PathBuf, String> {
+        let name = self.root.file_name().ok_or("Folder proyek tidak valid.")?;
+        let place = self.temporary.join("work");
+        let copy = place.join(name);
+        if !self.ready {
+            self.discard();
+            std::fs::create_dir_all(&place).map_err(|_| "Salinan uji tidak dapat dibuat.")?;
+            // Unreadable or special files may be skipped. Source files are
+            // compared with the project afterwards.
+            let _ = Command::new("/bin/cp")
+                .args(["-cRp"])
+                .arg(&self.root)
+                .arg(&place)
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status();
+            if !copy.is_dir() {
+                return Err("Salinan uji tidak dapat dibuat.".into());
+            }
+            self.ready = true;
+        }
+        Ok(copy)
+    }
+    /// Start from the project again, for example after installing packages.
+    pub fn discard(&mut self) {
+        self.ready = false;
+        let _ = std::fs::remove_dir_all(self.temporary.join("work"));
+    }
+    pub fn sandboxed(&self) -> bool {
+        self.profile.is_some()
+    }
+    pub fn run(
+        &self,
+        folder: &Path,
+        command: &str,
+        elevated: bool,
+        limit: Duration,
+        stop: &AtomicBool,
+    ) -> Result<Output, String> {
+        let mut cmd = match (&self.profile, elevated) {
+            (Some(profile), false) => {
+                let mut c = Command::new("/usr/bin/sandbox-exec");
+                c.args(["-p", profile, "/bin/sh", "-c", command]);
+                c.env("TMPDIR", self.temporary.join("tmp"))
+                    .env("npm_config_cache", self.temporary.join("npm"))
+                    .env("GOCACHE", self.temporary.join("go"));
+                c
+            }
+            _ if cfg!(windows) => {
+                let mut c = Command::new("cmd");
+                c.args(["/C", command]);
+                c
+            }
+            _ => {
+                let mut c = Command::new("/bin/sh");
+                c.args(["-c", command]);
+                c
+            }
+        };
+        for (name, _) in std::env::vars_os() {
+            if PRIVATE_ENV.is_match(&name.to_string_lossy()) {
+                cmd.env_remove(name);
+            }
+        }
+        cmd.current_dir(folder)
+            .env("NO_COLOR", "1")
+            .env("CI", "1")
+            .env("PYTHONDONTWRITEBYTECODE", "1")
+            .env("GIT_TERMINAL_PROMPT", "0")
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        #[cfg(unix)]
+        {
+            use std::os::unix::process::CommandExt;
+            cmd.process_group(0);
+        }
+        let start = Instant::now();
+        let mut child = cmd.spawn().map_err(|_| "Perintah tidak dapat dimulai.")?;
+        let readers = [
+            child
+                .stdout
+                .take()
+                .map(|r| thread::spawn(move || collect(r))),
+            child
+                .stderr
+                .take()
+                .map(|r| thread::spawn(move || collect(r))),
+        ];
+        let mut ended = None;
+        let code = loop {
+            match child.try_wait() {
+                Ok(Some(status)) => break status.code(),
+                Ok(None) => {}
+                Err(_) => break None,
+            }
+            if stop.load(Ordering::SeqCst) {
+                ended = Some("Dihentikan pengguna.");
+            } else if start.elapsed() > limit {
+                ended = Some("Batas waktu habis.");
+            }
+            if ended.is_some() {
+                kill(&mut child);
+                let _ = child.wait();
+                break None;
+            }
+            thread::sleep(Duration::from_millis(25));
+        };
+        // A leftover background process would keep the pipes open.
+        kill(&mut child);
+        let mut text = String::new();
+        for part in readers.into_iter().flatten().filter_map(|r| r.join().ok()) {
+            if !text.is_empty() && !part.is_empty() && !text.ends_with('\n') {
+                text.push('\n');
+            }
+            text.push_str(&part);
+        }
+        // Show project paths, not the location of the temporary copy.
+        let text = text.replace(&*folder.to_string_lossy(), ".");
+        Ok(Output {
+            code,
+            text: shorten(plain(&text).trim_end(), 24_000),
+            seconds: start.elapsed().as_secs_f32(),
+            ended,
+        })
+    }
+}
+impl Drop for Shell {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.temporary);
+    }
+}
+fn kill(child: &mut Child) {
+    #[cfg(unix)]
+    let _ = Command::new("/bin/kill")
+        .args(["-KILL", "--", &format!("-{}", child.id())])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
+    let _ = child.kill();
+}
+/// Drain everything so the command cannot block, but keep a bounded amount.
+fn collect(mut source: impl Read) -> String {
+    let (mut head, mut tail) = (Vec::new(), Vec::new());
+    let mut buffer = [0; 16_384];
+    while let Ok(n) = source.read(&mut buffer) {
+        if n == 0 {
+            break;
+        }
+        if head.len() < 200_000 {
+            head.extend_from_slice(&buffer[..n]);
+        } else {
+            tail.extend_from_slice(&buffer[..n]);
+            if tail.len() > 400_000 {
+                tail.drain(..200_000);
+            }
+        }
+    }
+    let mut out = String::from_utf8_lossy(&head).into_owned();
+    out.push_str(&String::from_utf8_lossy(&tail));
+    out
+}

@@ -1,4 +1,8 @@
-use nurza_cli::{LOGIN, Outcome, PROTOCOL, SITE, code, opaque, reply, status_message};
+use nurza_cli::{
+    LOGIN, NETWORK, Outcome, PROTOCOL, SITE,
+    agent::{Reply, step_reply},
+    code, opaque, reply, status_message,
+};
 use reqwest::{
     Method,
     blocking::{Client, Response},
@@ -21,7 +25,6 @@ pub struct Link {
     pub id: String,
     pub expires: String,
 }
-const NETWORK: &str = "Tidak dapat terhubung ke NURZA. Periksa jaringan atau ketersediaan layanan.";
 impl Api {
     pub fn new() -> Outcome<Self> {
         let http = Client::builder()
@@ -43,7 +46,7 @@ impl Api {
         data: Option<Value>,
         delete: bool,
     ) -> Outcome<Response> {
-        let chat = name == "chat";
+        let chat = matches!(name, "chat" | "agent");
         let mime = if chat {
             "text/event-stream"
         } else {
@@ -170,6 +173,17 @@ impl Api {
             return Err(PROTOCOL);
         }
         Ok(())
+    }
+    pub fn step(
+        &self,
+        token: &str,
+        body: Value,
+        update: impl FnMut(&str) -> Outcome<()>,
+    ) -> Outcome<Reply> {
+        step_reply(
+            self.request("agent", Some(token), Some(body), false)?,
+            update,
+        )
     }
     pub fn ask(
         &self,

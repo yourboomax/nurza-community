@@ -1,3 +1,4 @@
+mod agent_cli;
 mod api;
 use api::{Api, Link};
 use keyring::{Entry, Error as VaultError};
@@ -9,7 +10,7 @@ use std::{
     process::ExitCode,
 };
 
-const HELP: &str = "NURZA · Terminal 0.1.0
+const HELP: &str = "NURZA · Terminal 0.2.0
 Universitas Nurdin Hamzah · Inisiatif UNH IT Center
 
   nurza                         Sesi interaktif, setiap pertanyaan berdiri sendiri
@@ -18,13 +19,19 @@ Universitas Nurdin Hamzah · Inisiatif UNH IT Center
   nurza ask \"pertanyaan\"       Kirim pertanyaan Coding sementara
   cat contoh.rs | nurza ask \"jelaskan fungsi ini\"
   nurza ask --preview \"cek fungsi ini\" < contoh.rs
+  nurza agent                   Agen di folder ini, bertanya sebelum mengubah
+  nurza agent \"tugas\"           Kerjakan satu tugas lalu selesai
+  nurza agent --auto \"tugas\"    Edit otomatis, perintah di salinan uji (macOS)
+  nurza agent --edit | --plan   Edit otomatis saja, atau hanya buat rencana
+  nurza undo                    Kembalikan perubahan sesi agen terakhir
   nurza edit                    Ubah kode yang disorot di VS Code melalui ekstensi
   nurza logout                  Cabut sambungan dan hapus akses lokal
   nurza --version               Versi CLI
 
 Cuplikan dari stdin selalu ditinjau sebelum dikirim. Gunakan --yes hanya
 jika sudah diperiksa. --preview tidak membutuhkan akun dan tidak mengirim
-data. Hindari rahasia. NURZA tidak membaca folder atau menjalankan jawaban.";
+data. Hindari rahasia. Hanya 'nurza agent' yang membaca folder, mengubah berkas
+atau menjalankan perintah, setelah folder dan mode dipilih.";
 const VAULT: &str = "Penyimpanan kredensial sistem tidak tersedia. Periksa akses pengguna.";
 const OUTPUT: &str = "Keluaran terminal tidak tersedia.";
 const CANCEL: &str = "Dibatalkan. Tidak ada teks yang dikirim.";
@@ -251,6 +258,8 @@ fn run() -> Outcome<()> {
         }
         Some("status" | "logout") if a.len() == 1 => account(&a[0], false),
         Some("ask") => ask(&a[1..]),
+        Some("agent") => agent_cli::agent(&a[1..]),
+        Some("undo") => agent_cli::undo(&a[1..]),
         Some("edit") => edit(&a[1..], |url| open::that(url)),
         _ => Err("Perintah tidak dikenal. Lihat 'nurza --help'."),
     }

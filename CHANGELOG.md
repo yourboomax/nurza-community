@@ -4,6 +4,7 @@
 
 ### Client previews
 
+- CLI 0.2.0 adds `nurza agent`. It reads a project, edits several files, runs tests and continues until the task is finished. It asks before changes by default. `--auto` runs commands in a disposable, sandboxed copy on macOS. `nurza undo` restores the latest session.
 - Run `nurza edit` from a terminal to open a reviewed edit in VS Code. The handoff carries no code, instruction, path or credential. The editor asks for confirmation and checks its own account.
 - A terminal confirmation now requires a complete affirmative reply. VS Code discards its temporary comparison with the panel and refuses a selection that changed during sign-in.
 - Rust terminal client with local preview, device authorization and temporary coding requests.
