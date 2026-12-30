@@ -96,7 +96,9 @@ jobs:
           for n in 1 2; do curl -fsSL "$url" | env SHELL=/bin/bash PATH=/usr/bin:/bin:/usr/sbin:/sbin sh; done
           profile="$HOME/.bashrc"; [ "$RUNNER_OS" = macOS ] && profile="$HOME/.bash_profile"
           test "$(grep -c 'NURZA CLI' "$profile")" = 1
-          env -i HOME="$HOME" PATH=/usr/bin:/bin bash -c '. "$0"; command -v nurza; nurza --version' "$profile" | tee result
+          # A new terminal is interactive. The stock Ubuntu .bashrc skips the rest otherwise.
+          flags=-ic; [ "$RUNNER_OS" = macOS ] && flags=-lic
+          env -i HOME="$HOME" TERM=dumb PATH=/usr/bin:/bin bash "$flags" 'command -v nurza; nurza --version' 2>/dev/null | tee result
           grep -qx "nurza ${NURZA_VERSION#v}" result
           mkdir project && cd project
           "$HOME/.local/bin/nurza" status 2>&1 | grep -q "nurza login"
@@ -110,7 +112,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: ["debian:11-slim", "alpine:3", "fedora:latest"]
+        image: ["debian:12-slim", "rockylinux:8", "alpine:3", "fedora:latest"]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env: { NURZA_VERSION: "${{ github.ref_name }}" }
