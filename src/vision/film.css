@@ -1,0 +1,101 @@
+.film-dialog {
+  width: min(1160px, 96vw, calc((100dvh - 132px) * 1.7778));
+  min-width: min(480px, 96vw);
+  max-width: none;
+  max-height: 96dvh;
+  border: 1px solid #ffffff29;
+  background: #110f19;
+  color: #f6f2ff;
+  padding: 0;
+  border-radius: 20px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  color-scheme: dark;
+  text-align: left;
+  text-shadow: none;
+}
+.film-dialog::backdrop {
+  background: #080515dc;
+  backdrop-filter: blur(9px);
+}
+.film-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 54px;
+  padding: 5px 9px 5px 18px;
+}
+.film-heading span {
+  font-size: 16px;
+  font-weight: 540;
+  color: #fff;
+}
+.film-heading button {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  background: none;
+  box-shadow: none;
+  color: #fff;
+  border: none;
+  border-radius: 50%;
+}
+.film-heading button:hover {
+  background: #ffffff1a;
+}
+.film-dialog video {
+  display: block;
+  width: 100%;
+  max-height: max(155px, calc(96dvh - 104px));
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+  background: #070411;
+}
+.film-dialog video:fullscreen {
+  max-height: none;
+}
+.film-dialog details {
+  font-size: 14px;
+}
+.film-dialog summary {
+  cursor: pointer;
+  min-height: 44px;
+  padding: 13px 18px;
+  color: #e2d9f2;
+}
+.film-inner :is(summary, button, video):focus-visible {
+  outline: 2px solid #ece0ff;
+  outline-offset: -3px;
+}
+.film-dialog .film-inner p {
+  color: #ebe6f5;
+  line-height: 1.6;
+  font:
+    400 15px/1.56 'Inter',
+    sans-serif;
+  max-width: 70ch;
+  margin: 0 auto;
+  padding: 0 18px 14px;
+}
+.film-inner a {
+  text-decoration: underline;
+  color: #fff;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .film-dialog[open] {
+    animation: film-enter 0.28s ease-out both;
+  }
+  .watch-film svg {
+    transition: transform 0.2s;
+  }
+  .watch-film:hover svg {
+    transform: scale(1.12);
+  }
+  @keyframes film-enter {
+    from {
+      opacity: 0;
+      transform: translateY(12px) scale(0.98);
+    }
+  }
+}

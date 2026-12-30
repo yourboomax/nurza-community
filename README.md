@@ -7,58 +7,93 @@
 </p>
 <p align="center">
   <strong><a href="https://nurza.ai.id/chat">Open NURZA</a></strong> &nbsp;·&nbsp;
-  <a href="docs/README.md">User guide</a> &nbsp;·&nbsp;
-  <a href="examples/README.md">Examples</a> &nbsp;·&nbsp;
+  <a href="#run-locally">Run locally</a> &nbsp;·&nbsp;
+  <a href="docs/README.md">Guide</a> &nbsp;·&nbsp;
   <a href="CONTRIBUTING.md">Contribute</a> &nbsp;·&nbsp;
-  <a href="SECURITY.md">Security</a>
+  <a href="https://github.com/yourboomax/nurza-community/discussions">Discussions</a>
 </p>
 
-**NURZA** helps you work through a question, check its sources, and understand code. It is developed at [Universitas Nurdin Hamzah](https://unh.ac.id/) in Jambi, Indonesia, as a UNH IT Center initiative.
+**NURZA** helps you work through a question, check the sources behind an answer, and understand code. It is a UNH IT Center initiative at [Universitas Nurdin Hamzah](https://unh.ac.id/) in Jambi, Indonesia.
 
-This is where the community can improve the guides, contribute examples in English or Indonesian, and flag answers that need better evidence.
+[![NURZA explaining a Rust function on desktop, alongside the mobile home screen](docs/assets/workspace.webp)](https://nurza.ai.id/chat)
 
-[![NURZA showing an example about borrowing a Rust string in a desktop browser, alongside the mobile home page](docs/assets/workspace.webp)](https://nurza.ai.id/chat)
+*The web app on desktop and mobile. The Rust conversation is a prepared example.*
 
-*The web app on desktop and mobile. The conversation is a prepared example.*
+## Choose a client
 
-## Try it
+| Client | What you can do | Where to start |
+| --- | --- | --- |
+| [Web](src/) | Ask follow-ups, compare references, read documents and manage preferences. | [Use the web app](https://nurza.ai.id/chat) · [Develop locally](docs/development.md) |
+| [Desktop](desktop/) | Open NURZA in its own window with native menus, keyboard shortcuts and a connection screen. | [Build with Rust and Tauri](desktop/README.md) |
+| [VS Code](extensions/vscode/) | Select code, check exactly what will be sent, then ask for an explanation, review or test. | [Build the extension](extensions/vscode/README.md) |
 
-### Research with sources
+The web app is available today. The desktop and VS Code clients are source previews. The desktop preview has been tested on Apple Silicon. **VS Code requires a registered NURZA account** and a compatible release of the account-linking service.
 
-Ask a specific question and name the period or version that matters. Open each reference and check whether the cited passage supports the answer.
+## Explore the features
+
+### Trace an answer to its source
+
+Ask a specific question, then open the relevant passage. Change one assumption and check whether the next answer accounts for it.
 
 > How does the Rust book explain borrowing? Show the relevant section and give me a new example.
+>
+> What changes if the function needs to modify the value?
 
-[Read the guide](docs/README.md#check-a-source) · [Review the Rust example](examples/en/rust-borrowing.json)
+[Check a source](docs/README.md#check-a-source) · [Review the Rust example](examples/en/rust-borrowing.json) · [Explore examples in two languages](examples/README.md)
 
-### Learn through follow-ups
+### Work with files and code
 
-Start with a problem, then change one assumption. A useful answer should make clear which facts still apply and which details are missing.
+<table>
+  <tr>
+    <th align="left" width="50%">Account files · preview</th>
+    <th align="left" width="50%">VS Code · preview</th>
+  </tr>
+  <tr>
+    <td valign="top">Choose which files to keep, reuse them in a draft and delete them to free space. The limit is <strong>200 MB per account</strong>.</td>
+    <td valign="top">Read the question and selected code before sending it to a temporary conversation. You decide whether to use the suggestion.</td>
+  </tr>
+  <tr>
+    <td valign="top"><a href="docs/assets/berkas-akun.png"><img src="docs/assets/berkas-akun.png" width="100%" alt="Sample file library with a storage meter, three documents, and download and delete actions"></a></td>
+    <td valign="top"><a href="docs/assets/vscode.png"><img src="docs/assets/vscode.png" width="100%" alt="NURZA in VS Code awaiting approval to share a sample Rust function"></a></td>
+  </tr>
+  <tr>
+    <td><a href="docs/README.md#use-an-attachment">Working with files</a></td>
+    <td><a href="extensions/vscode/README.md#review-a-sample">Review a selection</a></td>
+  </tr>
+</table>
 
-> Four boxes hold six pencils each. We use seven. How many pencils remain?
-> What if we never knew how many pencils were in each box?
+*Both previews use sample data. Select an image to see the full-size view.*
 
-[Try the Indonesian version](examples/id/jumlah-pensil.json) · [Suggest a new example](CONTRIBUTING.md#add-an-example)
+## Run locally
 
-### Work with code and documents
+With Git and Node.js 24 installed, start the web sandbox.
 
-Share the smallest excerpt that reproduces your issue. Ask NURZA to identify the language, explain the behavior, or propose tests. You can also work with selected pages from a document.
+```sh
+git clone https://github.com/yourboomax/nurza-community.git
+cd nurza-community
+npm ci
+npm run demo
+```
 
-[Try a React example](examples/id/react-tsx.json) · [Use an attachment](docs/README.md#use-an-attachment) · [Privacy](https://nurza.ai.id/privasi.html)
+Open [localhost on port 4185](http://127.0.0.1:4185/chat). Try a question, send `/slow` to test cancellation, or create a local test account with `demo@example.com`. The sandbox serves prepared answers and keeps sample account data in memory. You need no API keys or live account for local web development.
+
+[Development guide](docs/development.md) · [Client architecture](ARCHITECTURE.md) · [Troubleshooting](docs/development.md#troubleshooting)
 
 ## Make your first contribution
 
-| I want to… | Start here |
-| --- | --- |
-| Correct a fact or a source | [Open an answer report](https://github.com/yourboomax/nurza-community/issues/new?template=answer.yml) with a fictional example and a public reference. |
-| Contribute an example | [Choose a language](examples/README.md), write the expected behavior, then add a second question that tests a different assumption. |
-| Improve the guide | [Edit a page](docs/README.md), check the steps in the app, and submit a pull request. |
-| Report an interface issue | [Describe the problem](https://github.com/yourboomax/nurza-community/issues/new?template=experience.yml) with your browser and the steps to reproduce it. |
+- **Build a feature.** Pick a [client](#choose-a-client), [propose the change](https://github.com/yourboomax/nurza-community/issues/new?template=feature.yml), and show the before and after in a pull request.
+- **Improve answer quality.** [Add an example](CONTRIBUTING.md#add-an-example) or [report a claim](https://github.com/yourboomax/nurza-community/issues/new?template=answer.yml) with a primary source, section and date.
+- **Fix a bug.** [Describe the steps](https://github.com/yourboomax/nurza-community/issues/new?template=experience.yml) and add a test for the case you found.
+- **Write or translate a guide.** Start with the [English](docs/README.md) or [Indonesian](docs/panduan.md) user guide.
 
-A maintainer reviews each pull request. Merging updates the community materials here. Changes to NURZA itself go through a separate review and release. Submissions do not train the model automatically.
+A maintainer reviews pull requests. Merging changes the client source and materials here. Live releases require a separate decision. Submitting an example does not automatically train NURZA.
 
-**Everything you post here is public.** Use fictional examples. Keep personal records, credentials and private chats out of issues, comments and pull requests. [Report a security concern privately](SECURITY.md).
+## License and privacy
+
+The [NURZA Community Contribution License](LICENSE) permits learning, local modifications, testing and contribution forks. It restricts independent redistribution and hosting. Read it before contributing.
+
+**Everything posted here is public.** Use fictional data and keep private conversations, credentials and campus records out of public reports. [Report a security concern privately](SECURITY.md).
 
 ---
 
-[Contribution guide](CONTRIBUTING.md) · [Community standards](CODE_OF_CONDUCT.md) · [What changed](CHANGELOG.md) · [NURZA](https://nurza.ai.id/)
+[Contributing](CONTRIBUTING.md) · [Community standards](CODE_OF_CONDUCT.md) · [Changelog](CHANGELOG.md) · [Privacy](https://nurza.ai.id/privasi.html) · [NURZA](https://nurza.ai.id/)

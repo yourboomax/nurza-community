@@ -1,0 +1,34 @@
+.personal-preferences .memory-row {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  border-top: 1px solid var(--stroke);
+  padding: 9px 0;
+  overflow-wrap: anywhere;
+}
+.personal-preferences .memory-row span {
+  flex: 1;
+  min-width: 0;
+}
+.personal-preferences .memory-row button {
+  flex: none;
+}
+.personal-preferences .actions {
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+.personal-preferences form {
+  margin-top: 16px;
+}
+.personal-preferences h3:not(:first-child) {
+  border-top: 1px solid var(--stroke);
+  padding-top: 20px;
+  margin-top: 24px;
+}
+.personal-preferences [role="alert"] {
+  color: var(--fg);
+  font-weight: 550;
+}
+.personal-preferences [role="status"] {
+  color: var(--accent);
+}

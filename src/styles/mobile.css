@@ -1,0 +1,60 @@
+@media(max-width:960px){
+.site-nav{gap:18px}.site-header{padding:0 22px}.site-cta .plain{padding-inline:10px}
+.hero-inner h1{font-size:clamp(2.1rem,5.1vw,3rem)}
+.home-footer,.home-footer div{flex-wrap:wrap}
+}
+@media(max-width:800px){
+:root{--head:65px;--pad:25px}
+.site-header{display:flex;justify-content:space-between;padding:0 14px 0 20px}.brand{font-size:1.1rem;gap:6px}.brand svg{width:29px}
+.mobile-trigger{display:inline-flex}.site-nav{display:none}.site-nav.show{display:grid;position:absolute;inset:100% 10px auto;padding:14px 20px;border:1px solid var(--stroke);border-radius:19px;background:var(--bg);box-shadow:var(--shade);gap:2px}
+.site-nav a,.nav-more>button{min-height:46px;width:100%}.nav-more .popup{position:static;width:100%;box-shadow:none;border:none;padding:0 0 0 10px}
+.site-cta .primary,.site-cta .plain{min-height:37px;padding:0 14px;font-size:.82rem}.site-cta .plain{padding-inline:8px}
+.home-hero{padding:36px 20px max(145px,21svh)}.editorial-row,.guide,.school{grid-template-columns:1fr;gap:32px}
+.film-poster{aspect-ratio:1.62;border-radius:17px}.watch-film{height:52px;width:52px}.watch-film svg{width:20px}
+.home-footer,.home-footer>div:nth-child(2){flex-direction:column;align-items:flex-start;gap:16px}.home-footer>div:nth-child(2){gap:2px}
+.account-page{display:block;padding:0}.auth-main{min-height:100%;gap:16px;padding:14px 23px 19px}.auth-visual{display:none}
+.workspace{display:flex}.desk{flex:1}.desk-top{min-height:57px;padding:8px 12px;gap:2px}
+.sidebar{position:fixed;inset:0 auto 0 0;width:min(308px,90vw);display:none}
+.expanded .sidebar{display:flex;animation:slide .2s ease-out}
+.expanded .drawer-shade{position:fixed;display:block;inset:0;z-index:11;background:#08102255}
+@keyframes slide{from{transform:translateX(-100%)}}
+.sidebar nav button,.history-row>button:first-child,.sidebar .icon-btn{min-height:44px}
+.sidebar kbd{display:none}.desk-actions{gap:1px}.desk-actions .primary{font-size:.86rem;min-height:35px;padding-inline:14px}
+.start-area{padding-inline:16px}.compose-dock{padding-inline:12px}.entries{width:calc(100% - 36px)}
+}
+@media(max-width:600px){
+.home-hero{padding:48px 15px max(160px,22svh)}
+.hero-inner{gap:17px}.hero-inner h1{max-width:390px;font-size:clamp(2rem,8.7vw,2.6rem);line-height:1.12;letter-spacing:-.052em;margin-bottom:10px}
+.hero-edge{inset:auto 20px max(20px,env(safe-area-inset-bottom))}.university{font-size:.8rem}
+.hero-edge .university span{display:inline-block;max-width:132px;line-height:1.33}.hero-edge .university img{width:30px;height:30px}
+.river-field{height:47%}
+.composer,.compose-dock .composer{border-radius:24px;padding:15px 10px 9px}
+.composer textarea{font-size:1rem;margin-bottom:15px;padding-inline:7px}
+.composer-tools{gap:1px}.tool-btn{gap:6px;padding-inline:9px;font-size:.838rem;min-height:42px}
+.composer-tools .icon-btn{width:40px;height:40px}
+.tool-menu,.tool-menu.mode{left:0}.tool-menu.level{left:auto;right:0}
+.tool-menu{max-height:min(45dvh,310px)}
+.home-hero .tool-menu,.start-area .tool-menu{top:calc(100% + 5px);bottom:auto;max-height:min(33dvh,305px)}
+.suggest-list{gap:8px}.suggestions button{padding:8px 12px;font-size:.78rem;gap:6px;min-height:37px}
+.suggestions button svg{height:15px;width:15px}
+.greeting .orb{width:74px}.greeting h1{font-size:clamp(1.7rem,7.3vw,2.1rem);max-width:90vw}
+.start-area{gap:16px}.greeting{margin-bottom:6px}
+.desk-actions .temporary span,.desk-actions .download,.desk-modes>button span{display:none}
+.desk-actions .temporary.active{padding:0;width:39px}
+.desk-foot{font-size:.69rem;padding:9px 8px max(9px,env(safe-area-inset-bottom))}
+.desk-modes>button{font-size:1rem;padding-inline:5px}.desk-modes .popup{left:-40px}
+.entries{gap:20px;padding-block:19px}.bubble{max-width:90%}.entry{font-size:.98rem}
+.pop-content{padding:20px}.pop-content .actions{flex-wrap:wrap}
+.auth-form h1{font-size:1.85rem}
+}
+@media(max-width:380px){
+.site-cta .plain{display:none}.suggestions button{font-size:.74rem;padding-inline:10px}
+.hero-edge{inset-inline:13px}.hero-edge .university{font-size:.73rem;gap:6px}
+.tool-btn{font-size:.8rem;padding-inline:5px}.composer-tools .icon-btn{width:36px;height:36px}
+.hero-inner h1{font-size:1.87rem}.home-hero{padding:30px 12px 125px}
+}
+@media(max-height:670px){
+.home-hero{padding-top:22px;padding-bottom:125px}.start-area{padding-block:22px}.greeting .orb{width:52px;margin:0}
+.greeting h1{font-size:1.75rem}.hero-inner h1{margin-bottom:0}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}

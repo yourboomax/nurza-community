@@ -4,6 +4,8 @@
 
 You can improve the web client, the Rust desktop app, the VS Code extension, documentation, translations and answer examples. For a new feature, explain the user problem and your proposed behavior. Small, focused pull requests are easier to test.
 
+Start with the [local sandbox](docs/development.md) and the [client code map](ARCHITECTURE.md). For a desktop or editor change, follow the [Rust](desktop/README.md) or [VS Code](extensions/vscode/README.md) test instructions.
+
 ## Send a pull request
 
 1. Fork this repository and create a branch from the latest `main`.

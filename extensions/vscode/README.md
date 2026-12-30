@@ -1,0 +1,39 @@
+# NURZA for Visual Studio Code
+
+**Preview · A registered NURZA account is required.** You can ask a question, explain a function, review code or suggest tests. The extension shows a preview before it sends your selection.
+
+## Connect an account
+
+1. Use VS Code desktop 1.110 or newer. Open a trusted workspace. In the Command Palette, run **NURZA: Masuk**.
+2. Choose **Buka NURZA** and sign in or create your NURZA account in your browser.
+3. In **Pengaturan → VS Code**, type the eight-character code from your editor. The code expires after five minutes. Never enter a code supplied by someone else.
+4. Choose **Hubungkan VS Code**. Return to the editor and wait for the confirmation. If the official service does not support account linking yet, the extension stays signed out.
+
+## Review a sample
+
+Select a small example such as `const count = 4;` and choose a NURZA command from the context menu. Check the preview. **Batal** cancels without sharing the code. **Kirim ke NURZA** sends the displayed text to the official service for a temporary coding conversation. **Hentikan** stops reading the answer. The extension does not apply edits or run the answer.
+
+The extension accepts one selection up to 16,000 characters and a question up to 1,000 characters. Only share code you may disclose. Check for private comments, identifiers and secrets yourself. Detection cannot catch every secret.
+
+## Disconnect
+
+Choose **NURZA: Keluar** in the editor or **Pengaturan → VS Code → Cabut** on the web. VS Code stores the connection in SecretStorage. The grant expires after at most 30 days or when the approving web session ends, whichever comes first. It cannot read saved chats, memories or account files. **Buka NURZA di browser** opens the website without forwarding a selection.
+
+## Build and verify
+
+Run `npm ci` at the repository root first. Then run these commands from `extensions/vscode` with Node.js 24.
+
+```sh
+npm ci --ignore-scripts
+npm test
+npm run test:api
+npm run test:panel
+npm run test:host
+npm run package
+```
+
+The API test uses an in-memory transport. The panel tests use Chrome or Playwright Chromium with `CI=true`. The optional host test opens an isolated VS Code profile and simulates authentication. Set `NURZA_TEST_CODE` to a trusted VS Code executable if needed. No real account is required for these tests.
+
+To test the package, use **Extensions: Install from VSIX…** in a disposable profile. Select `artifacts/NURZA.vsix` at the repository root. This preview is not a Marketplace release. The installed extension only uses the official service.
+
+[Project](https://github.com/yourboomax/nurza-community) · [Privacy](https://nurza.ai.id/privasi.html)

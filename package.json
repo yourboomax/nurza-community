@@ -1,0 +1,52 @@
+{
+  "name": "nurza-community",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Web, desktop and Visual Studio Code clients for NURZA",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yourboomax/nurza-community.git"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 5174 --strictPort",
+    "build": "tsc --noEmit && vite build",
+    "demo": "npm run build && node sandbox/start.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "test:ui": "playwright test",
+    "check:examples": "node scripts/examples.mjs",
+    "check:docs": "node scripts/links.mjs",
+    "check": "npm run check:examples && npm run check:docs && npm test && npm run build"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "^5.3.2",
+    "@fontsource-variable/newsreader": "^5.3.1",
+    "@simplewebauthn/browser": "^14.2.0",
+    "@zip.js/zip.js": "2.31.0",
+    "lucide-react": "^1.96.0",
+    "motion": "^15.0.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1",
+    "unpdf": "^3.1.0"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.1",
+    "@tesseract.js-data/ind": "1.0.0",
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^5.2.0",
+    "fflate": "^0.8.4",
+    "prettier": "^3.10.3",
+    "tesseract.js": "7.0.0",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.8",
+    "tesseract.js-core": "7.0.0"
+  }
+}

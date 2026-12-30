@@ -1,0 +1,20 @@
+[package]
+name = "nurza"
+version = "0.1.0"
+description = "NURZA · Universitas Nurdin Hamzah"
+edition = "2024"
+rust-version = "1.92"
+publish = false
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2.13.1", features = [] }
+open = "5"
+rfd = "0.18"
+reqwest = { version = "0.13", default-features = false, features = ["native-tls"] }
+
+[profile.release]
+strip = true
+panic = "abort"

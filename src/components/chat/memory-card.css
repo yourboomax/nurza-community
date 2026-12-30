@@ -1,0 +1,61 @@
+.memory-card {
+  margin: 14px 0 4px;
+  padding: 14px 16px;
+  border: 1px solid var(--stroke);
+  border-radius: 16px;
+  background: var(--pane);
+  max-width: 32rem;
+  display: grid;
+  gap: 7px;
+  line-height: 1.5;
+  font-size: 0.925rem;
+}
+.memory-title,
+.memory-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.memory-title svg {
+  color: var(--accent);
+}
+.memory-title strong {
+  font-weight: 600;
+}
+.memory-card small {
+  color: var(--muted);
+  font-size: 0.83rem;
+}
+.memory-card [role="alert"] {
+  color: var(--danger);
+}
+.memory-card textarea {
+  background: var(--bg);
+  border: 1px solid var(--strong);
+  border-radius: 10px;
+  width: 100%;
+  min-width: 0;
+  resize: vertical;
+  padding: 10px;
+  font-size: 1rem;
+}
+.memory-actions {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  margin-top: 4px;
+  gap: 4px;
+}
+.memory-actions button {
+  font-size: 0.85rem;
+  min-height: 36px;
+  padding: 0 12px;
+}
+@media (max-width: 480px) {
+  .memory-card {
+    padding: 12px;
+  }
+  .memory-actions button {
+    padding: 0 8px;
+    min-height: 40px;
+  }
+}

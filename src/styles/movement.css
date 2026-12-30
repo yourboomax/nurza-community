@@ -1,0 +1,19 @@
+.invitation span{display:inline-block;max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;animation:arrive .54s cubic-bezier(.19,.86,.32,1) backwards}
+.invitation span:last-child{margin-right:-.21em}
+@keyframes arrive{from{opacity:0;translate:0 .29em;filter:blur(6px)}to{opacity:1;translate:0;filter:blur(0)}}
+.activity{display:flex;align-items:center;gap:10px;color:var(--muted);min-height:36px;font-size:.94rem;line-height:1.38}
+.activity .liquid{width:28px;height:28px;flex:none;display:grid;place-items:center;position:relative;border-radius:50%;isolation:isolate;background:linear-gradient(140deg,#a3e7ff,#4e75fb 50%,#5e2bd8);box-shadow:0 4px 16px #2451ff20;overflow:hidden}
+.liquid i{display:block;position:absolute;border:1px solid #e7fcff;inset:-10% -27% 36% -35%;border-radius:50%;transform-origin:55% 70%;background:linear-gradient(100deg,#3453ff10,#fafaff75);animation:whirl 2.6s linear infinite}
+.liquid i:nth-child(2){animation-duration:3.5s;animation-delay:-1s;animation-direction:reverse}
+.liquid i:nth-child(3){animation-duration:4.1s;animation-delay:-2.7s;border-width:2px;background:linear-gradient(76deg,#0fd9ff90,#858bff99)}
+@keyframes whirl{to{transform:rotate(360deg)}}
+.phase>span{display:inline-block;font-weight:510;animation:phaseLabel .32s ease-out,phaseGlow 2.1s linear infinite;background:linear-gradient(110deg,var(--muted) 35%,var(--accent) 50%,var(--muted) 65%);background-size:260% 100%;background-clip:text;-webkit-background-clip:text;color:transparent}
+@keyframes phaseLabel{from{opacity:0;translate:0 3px}}
+@keyframes phaseGlow{from{background-position:100% 0}to{background-position:-65% 0}}
+.pulse{display:flex;gap:3px;margin-left:-5px;align-items:center;flex:none}
+.pulse i{width:4px;height:4px;background:var(--accent);border-radius:50%;animation:dotWave 1.28s ease-in-out infinite}
+.pulse i:nth-child(2){animation-delay:.13s}.pulse i:nth-child(3){animation-delay:.26s}
+@keyframes dotWave{0%,60%,100%{opacity:.34}30%{opacity:1;transform:translateY(-3px)}}
+.activity time{font-size:.74rem;color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap;animation:phaseLabel .25s ease}
+@media(forced-colors:active){.phase>span{color:CanvasText}}
+@media(prefers-reduced-motion:reduce){.invitation span{animation:none!important}.activity *{animation:none!important}}

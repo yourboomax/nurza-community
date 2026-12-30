@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /chat/
+Disallow: /konfirmasi
+Disallow: /embed
+Disallow: /kampus
+
+Sitemap: https://nurza.ai.id/sitemap.xml

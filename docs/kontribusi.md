@@ -4,6 +4,8 @@
 
 Kamu bisa memperbaiki fitur klien web, aplikasi desktop Rust, ekstensi VS Code, panduan, terjemahan dan contoh jawaban.
 
+Mulai dengan [demo lokal](development.md) dan [peta kode klien](../ARCHITECTURE.md). Panduan [desktop](../desktop/README.md) dan [VS Code](../extensions/vscode/README.md) memuat pengujian masing-masing aplikasi.
+
 1. Fork repo ini dan buat cabang dari `main` terbaru.
 2. Jelaskan masalahnya dengan data rekaan. Tunjukkan hasil sebelum dan sesudah, lalu sertakan satu kondisi pembanding.
 3. Buat perubahan yang terfokus. Sertakan tes atau langkah uji yang bisa diulang. Untuk tampilan, periksa layar kecil dan lebar.

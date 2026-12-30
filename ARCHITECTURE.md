@@ -1,0 +1,30 @@
+# Client architecture
+
+[Build locally](docs/development.md) · [Desktop](desktop/README.md) · [VS Code](extensions/vscode/README.md) · [Contribute](CONTRIBUTING.md)
+
+This repository contains three clients and a development sandbox. A web contributor can exercise the interface without live credentials. A desktop contributor can point a debug build at the same demo. Extension tests use a separate simulated connection.
+
+## Follow a message
+
+1. The [composer](src/components/chat/Composer.tsx) collects a draft and the attachments a person selected.
+2. [Session state](src/chat/useSession.ts) manages the active chat, sending, cancellation and updates. The [web API client](src/services/api.ts) reads the response stream.
+3. The [thread](src/components/chat/Thread.tsx) displays the reply. [Rich text](src/components/chat/RichText.tsx) renders formatted content. Check long code blocks, citations and narrow screens.
+4. In local development, [Vite](vite.config.ts) mounts a [loopback simulator](sandbox/api.mjs). The [stream fixture](sandbox/chat.mjs) supplies deterministic content. [Browser tests](tests/client.spec.ts) exercise it with external requests blocked.
+
+## Find a feature
+
+| Area | Entry points | Check before submitting |
+| --- | --- | --- |
+| Chat and navigation | [App](src/App.tsx), [chat page](src/pages/Chat.tsx), [dialogs](src/components/Dialogs.tsx) | Keyboard focus, loading, stop, retry and reload |
+| Attachments | [Files](src/services/files.ts), [PDF](src/services/pdf.ts), [OCR](src/services/ocr.ts), [archive](src/services/archive.ts) | Type, size, readable errors and explicit selection |
+| Account storage | [File library](src/components/Storage.tsx), [limits](shared/storage.ts), [local fixture](sandbox/library.mjs) | Explicit save, duplicate bytes, quota, download and deletion |
+| Preferences | [Settings](src/components/Preferences.tsx), [memory card](src/components/chat/MemoryCard.tsx), [offline copies](src/services/offline.ts) | Temporary chats, opt-in, cancellation and removal |
+| Desktop | [Window lifecycle](desktop/src-tauri/src/main.rs), [menus](desktop/src-tauri/src/menu.rs), [navigation](desktop/src-tauri/src/policy.rs) | Offline launch, allowed navigation, browser fallback and zoom |
+| VS Code | [Entry point](extensions/vscode/src/extension.ts), [selection](extensions/vscode/src/selection.ts), [review](extensions/vscode/src/review.ts), [panel](extensions/vscode/src/panel.ts) | Signed-out state, workspace trust, selected text, explicit approval, cancellation and revocation |
+| Examples | [Bilingual cases](examples/README.md), [checker](scripts/examples.mjs) | Public reference, date and a case where the answer should change |
+
+## What stays local
+
+The sandbox stores fictional account state in process memory. A browser may retain preferences and offline copies. Tests should use fresh profiles. The sandbox account does not authorize the official web app or the installed extension.
+
+Keep changes to the service interface reproducible with a minimal fixture. Describe expected input, output, errors and cancellation using fictional values. Never commit credentials, personal records, an exported account, or a captured live session. Follow the [security policy](SECURITY.md) for confidential reports.

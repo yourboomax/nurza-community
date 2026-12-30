@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Client previews
+
+- The React and TypeScript web client includes a local simulation, account file storage with a 200 MB limit, and tests for Chromium and mobile WebKit.
+- The Rust and Tauri desktop client adds a dedicated window with native menus and keyboard shortcuts.
+- The VS Code extension requires a registered account, previews the selected code before sending it, and supports disconnecting from the editor or the web.
+
 ### Community
 
 - English and Indonesian guides for using NURZA and proposing changes.

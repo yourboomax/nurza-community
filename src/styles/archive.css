@@ -1,0 +1,79 @@
+.pop-window.zip-picker {
+  width: min(546px, calc(100% - 24px));
+  max-height: 92dvh;
+  overflow: auto;
+}
+.zip-picker .pop-content {
+  padding: clamp(16px, 4vw, 24px);
+}
+.zip-picker .dialog-heading {
+  margin-bottom: 10px;
+}
+.zip-picker .dialog-heading > svg,
+.zip-count button {
+  color: var(--accent);
+}
+.zip-picker strong {
+  display: block;
+  font-weight: 540;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.zip-picker .pop-content p {
+  margin: 6px 0 10px;
+  font-size: 0.88rem;
+}
+.zip-count {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  font-size: 0.86rem;
+}
+.zip-count button {
+  font-weight: 520;
+  min-height: 40px;
+}
+.zip-files {
+  border-block: 1px solid var(--stroke);
+  max-height: clamp(130px, 35dvh, 340px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin-bottom: 9px;
+}
+.zip-picker .zip-files label {
+  grid-template-columns: auto 18px minmax(0, 1fr) auto;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 410;
+  font-size: 0.86rem;
+  padding: 9px 4px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.zip-files label:hover {
+  background: var(--soft);
+}
+.zip-files svg {
+  color: var(--muted);
+}
+.zip-files input {
+  margin: 0;
+  accent-color: var(--accent);
+  width: 16px;
+  height: 16px;
+}
+.zip-files small {
+  font-size: 0.76rem;
+}
+.zip-picker .actions {
+  margin-top: 15px;
+  flex-wrap: wrap;
+}
+.zip-picker .actions button {
+  font-size: 0.87rem;
+  padding: 9px 14px;
+  min-height: 40px;
+}
