@@ -297,7 +297,14 @@ impl Shell {
         // A leftover background process would keep the pipes open.
         kill(&mut child);
         let mut text = String::new();
-        for part in readers.into_iter().flatten().filter_map(|r| r.join().ok()) {
+        // A program that outlives the command may hold the output open. Do not
+        // wait for it forever.
+        let patience = Instant::now() + Duration::from_secs(5);
+        while readers.iter().flatten().any(|r| !r.is_finished()) && Instant::now() < patience {
+            thread::sleep(Duration::from_millis(10));
+        }
+        let complete = readers.into_iter().flatten().filter(|r| r.is_finished());
+        for part in complete.filter_map(|r| r.join().ok()) {
             if !text.is_empty() && !part.is_empty() && !text.ends_with('\n') {
                 text.push('\n');
             }

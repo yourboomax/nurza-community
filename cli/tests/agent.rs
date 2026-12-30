@@ -486,6 +486,37 @@ fn commands_stop_on_timeout_or_interrupt_with_their_children() {
     );
     assert!(p.read("src/total.js").contains("a - b"));
 }
+#[cfg(windows)]
+#[test]
+fn windows_commands_run_in_the_project_and_stop_with_their_children() {
+    let p = place();
+    let shell = Shell::new(&p.root, &p.home).unwrap();
+    let stop = AtomicBool::new(false);
+    let run = |c: &str, ms| {
+        shell
+            .run(&p.root, c, true, Duration::from_millis(ms), &stop)
+            .unwrap()
+    };
+    // Quotes, chaining and a file name with a space reach cmd unchanged.
+    let out = run(
+        r#"echo "a b"> "dua kata.txt" && type "dua kata.txt" && dir /b src"#,
+        20_000,
+    );
+    assert_eq!(
+        (out.code, out.text.as_str()),
+        (Some(0), "\"a b\"\ntotal.js")
+    );
+    assert_eq!(run("exit 3", 20_000).code, Some(3));
+    let start = Instant::now();
+    let out = run(
+        "ping -n 40 127.0.0.1 > nul & ping -n 40 127.0.0.1 > nul",
+        700,
+    );
+    assert!(out.ended.is_some());
+    stop.store(true, Ordering::SeqCst);
+    assert!(run("ping -n 40 127.0.0.1 > nul", 20_000).ended.is_some());
+    assert!(start.elapsed() < Duration::from_secs(15));
+}
 #[cfg(target_os = "macos")]
 #[test]
 fn sandbox_blocks_network_outside_writes_git_and_private_files() {
