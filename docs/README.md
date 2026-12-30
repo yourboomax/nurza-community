@@ -4,6 +4,10 @@
 
 NURZA is an AI assistant from Universitas Nurdin Hamzah in Jambi, Indonesia. Its interface uses Indonesian labels. You can ask questions in English or Indonesian.
 
+## Find the project
+
+Choose **Pengaturan → NURZA Community** to open the [public repository](https://github.com/yourboomax/nurza-community) in a new tab. The link includes no chat content. Keep personal information out of public issues and pull requests.
+
 ## Start a conversation
 
 Open **Obrolan baru** and describe the result you need. Add a date, audience, or length if it changes the answer. Ask a follow-up in the same chat to keep the context. Start a new chat for an unrelated question.

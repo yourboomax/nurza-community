@@ -2,6 +2,7 @@ import * as vscode from "vscode";
 import {
   ask,
   home,
+  community,
   userMessage,
   connectPage,
   session as signedIn,
@@ -231,6 +232,9 @@ export function activate(context: vscode.ExtensionContext) {
   context.subscriptions.push(
     vscode.commands.registerCommand("nurza.signIn", signIn),
     vscode.commands.registerCommand("nurza.signOut", signOut),
+    vscode.commands.registerCommand("nurza.community", () =>
+      vscode.env.openExternal(vscode.Uri.parse(community)),
+    ),
     vscode.commands.registerCommand("nurza.open", () =>
       vscode.env.openExternal(vscode.Uri.parse(home)),
     ),

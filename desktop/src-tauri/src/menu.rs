@@ -7,6 +7,16 @@ use tauri::{
 
 pub struct Zoom(pub Mutex<u8>);
 
+// Native menu items open fixed destinations. Never append the active URL or a draft.
+fn menu_destination(id: &str) -> Option<&'static str> {
+    match id {
+        "browser" => Some(CHAT),
+        "privacy" => Some(PRIVACY),
+        "community" => Some("https://github.com/yourboomax/nurza-community"),
+        _ => None,
+    }
+}
+
 fn next_zoom(level: u8, command: &str) -> u8 {
     match command {
         "larger" => (level + 1).min(20),
@@ -27,6 +37,7 @@ pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let product = SubmenuBuilder::new(app, "NURZA")
         .about_with_text("Tentang NURZA", Some(about))
         .text("privacy", "Privasi NURZA…")
+        .text("community", "NURZA Community di GitHub…")
         .separator();
     #[cfg(target_os = "macos")]
     let product = product
@@ -76,19 +87,17 @@ pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
 }
 
 pub fn event(app: &AppHandle, event: MenuEvent) {
+    let id = event.id().as_ref();
+    if let Some(destination) = menu_destination(id) {
+        let _ = open::that_detached(destination);
+        return;
+    }
     let Some(window) = app.get_webview_window("main") else {
         return;
     };
     let Ok(url) = window.url() else { return };
-    let id = event.id().as_ref();
     let site = *app.state::<Site>();
     match id {
-        "browser" => {
-            let _ = open::that_detached(CHAT);
-        }
-        "privacy" => {
-            let _ = open::that_detached(PRIVACY);
-        }
         "refresh" | "new-chat" if shell(&url) => {
             if let Ok(start) = url.join("index.html") {
                 let _ = window.navigate(start);
@@ -124,6 +133,20 @@ pub fn event(app: &AppHandle, event: MenuEvent) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn menu_opens_only_fixed_destinations() {
+        use super::{CHAT, PRIVACY, menu_destination};
+        assert_eq!(menu_destination("browser"), Some(CHAT));
+        assert_eq!(menu_destination("privacy"), Some(PRIVACY));
+        assert_eq!(
+            menu_destination("community"),
+            Some("https://github.com/yourboomax/nurza-community")
+        );
+        assert_eq!(menu_destination("community?draft=sample"), None);
+        assert_eq!(menu_destination("https://example.org"), None);
+        assert_eq!(menu_destination("new-chat"), None);
+    }
+
     #[test]
     fn zoom_never_hides_the_window() {
         use super::next_zoom;

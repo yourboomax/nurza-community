@@ -51,6 +51,16 @@ yauzl.open(file, { lazyEntries: true }, (error, zip) => {
           assert.equal(bundled.version, pkg.version);
           assert.equal(bundled.private, true);
           assert.equal(
+            bundled.repository.url,
+            "https://github.com/yourboomax/nurza-community.git",
+          );
+          assert.equal(bundled.repository.directory, "extensions/vscode");
+          assert.ok(
+            bundled.contributes.commands.some(
+              (entry) => entry.command === "nurza.community",
+            ),
+          );
+          assert.equal(
             bundled.capabilities.untrustedWorkspaces.supported,
             false,
           );

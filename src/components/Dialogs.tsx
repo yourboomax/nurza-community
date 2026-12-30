@@ -122,6 +122,7 @@ export function Dialogs({model:m,modal,page,id,initialFile,theme,onTheme}:Props)
        {account&&<button onClick={()=>modal('sessions')}><Monitor/>Perangkat aktif<ChevronRight/></button>}
        <button onClick={()=>modal('shortcuts')}><Keyboard/>Pintasan keyboard<ChevronRight/></button>
        <a href="/#dokumentasi" onClick={close}><ArrowUpRight/>Panduan NURZA<ChevronRight/></a>
+       <a href="https://github.com/yourboomax/nurza-community" target="_blank" rel="noopener noreferrer" aria-label="NURZA Community di GitHub, buka tab baru"><ArrowUpRight/>NURZA Community<ChevronRight/></a>
        {!m.privateChat&&!!m.data.threads.length&&<button onClick={()=>modal('clear')} className="danger-text"><Trash2/>Hapus semua chat</button>}
        {account&&<><button onClick={()=>modal('logout')}><LogOut/>Keluar</button><button onClick={()=>modal('removeAccount')} className="danger-text"><Trash2/>Hapus akun</button></>}
      </div>

@@ -4,6 +4,7 @@ import { Notice, type Preview } from "./selection";
 const origin = "https://nurza.ai.id";
 export const home = origin + "/chat";
 export const connectPage = home + "#vscode";
+export const community = "https://github.com/yourboomax/nurza-community";
 const slot = "nurza.editor.v1";
 const opaque = /^[a-zA-Z0-9_-]{43}$/;
 const protocol = () =>

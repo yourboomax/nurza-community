@@ -6,6 +6,10 @@ You can improve the web client, the Rust desktop app, the VS Code extension, doc
 
 Start with the [local sandbox](docs/development.md) and the [client code map](ARCHITECTURE.md). For a desktop or editor change, follow the [Rust](desktop/README.md) or [VS Code](extensions/vscode/README.md) test instructions.
 
+## Where your change goes
+
+All three clients use this repository. Target `yourboomax/nurza-community:main`, including for a feature that spans multiple clients. Include a minimal example in the sandbox for new data or behavior. No access to another repository is required to contribute. If a change also needs service support, document what the client should do while support is unavailable.
+
 ## Send a pull request
 
 1. Fork this repository and create a branch from the latest `main`.

@@ -139,3 +139,34 @@ test("A guest must sign in before the VS Code approval form appears", async ({
   await dialog.getByRole("button", { name: /Cabut akses VS Code/ }).click();
   await expect(dialog).toContainText("Belum ada editor");
 });
+
+test("Settings point to Community without sending a draft or account context", async ({
+  page,
+}) => {
+  await page.goto("/chat");
+  await page.getByLabel("Pesan untuk NURZA").fill("sample-draft-781");
+  await page
+    .locator(".desk-foot")
+    .getByText("Privasi", { exact: true })
+    .click();
+  const privacy = page.getByRole("dialog", { name: "Privasi", exact: true });
+  await privacy.getByRole("button", { name: "Pengaturan" }).click();
+  const settings = page.getByRole("dialog", {
+    name: "Pengaturan",
+    exact: true,
+  });
+  const link = settings.getByRole("link", {
+    name: /NURZA Community di GitHub/,
+  });
+  await expect(link).toBeVisible();
+  await expect(link).toHaveAttribute(
+    "href",
+    "https://github.com/yourboomax/nurza-community",
+  );
+  await expect(link).toHaveAttribute("target", "_blank");
+  await expect(link).toHaveAttribute("rel", "noopener noreferrer");
+  await settings.getByRole("button", { name: "Tutup", exact: true }).click();
+  await expect(page.getByLabel("Pesan untuk NURZA")).toHaveValue(
+    "sample-draft-781",
+  );
+});

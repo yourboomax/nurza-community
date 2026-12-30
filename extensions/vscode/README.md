@@ -19,6 +19,10 @@ The extension accepts one selection up to 16,000 characters and a question up to
 
 Choose **NURZA: Keluar** in the editor or **Pengaturan → VS Code → Cabut** on the web. VS Code stores the connection in SecretStorage. The grant expires after at most 30 days or when the approving web session ends, whichever comes first. It cannot read saved chats, memories or account files. **Buka NURZA di browser** opens the website without forwarding a selection.
 
+## Find the project
+
+Run **NURZA: Buka NURZA Community di GitHub** to view the source or submit a change. The command opens a fixed project address. It reads no selection and includes no account data. A registered account is still required for every AI command.
+
 ## Build and verify
 
 Run `npm ci` at the repository root first. Then run these commands from `extensions/vscode` with Node.js 24.

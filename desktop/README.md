@@ -35,6 +35,10 @@ npm --prefix desktop run smoke
 
 The smoke test checks the offline screen and sends a synthetic prompt to the local sandbox. Keep the supported navigation rules in [policy.rs](src-tauri/src/policy.rs) and the empty webview capabilities in [tauri.conf.json](src-tauri/tauri.conf.json) intact when working on UI.
 
+## Find the project
+
+Choose **NURZA → NURZA Community di GitHub…** to open the project in your default browser. The address is fixed and contains no chat or account information.
+
 ## Shortcuts on Mac
 
 | Action | Shortcut |
