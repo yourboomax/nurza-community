@@ -8,8 +8,8 @@ export function Mark({size=34}:{size?:number}){
     <g mask={'url(#'+id+')'}><path d="M2 30.7V11.4C2 8 5 5 8.5 5H12v16.2c0 5-3.7 8-10 9.5Z"/><path d="M6.6 5.3c3.3-1.1 7-.8 9.6 2.5l13.2 18.8 1.1 3c-3.7 2.4-8.1 2.4-11.4-1.6L5.6 8.4Z"/><path d="M24 14.6c0-5.1 3.7-8 10-9.6v19.6c0 3.5-3 6.3-6.6 6.3H24Z"/></g>
   </svg>
 }
-export function Brand({markOnly=false,to="/",onHome}:{markOnly?:boolean;to?:string;onHome?:()=>void}){
- return <a className="brand" href={to} onClick={e=>{if(onHome&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey&&e.button===0){e.preventDefault();onHome()}}} aria-label={to==='/chat'?'Beranda chat NURZA':'Beranda NURZA'}><Mark/>{!markOnly&&<span>NURZA</span>}</a>
+export function Brand({markOnly=false,to="/",onHome,label}:{markOnly?:boolean;to?:string;onHome?:()=>void;label?:string}){
+ return <a className="brand" href={to} onClick={e=>{if(onHome&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey&&e.button===0){e.preventDefault();onHome()}}} aria-label={label||(to==='/chat'?'Beranda chat NURZA':'Beranda NURZA')}><Mark/>{!markOnly&&<span>NURZA</span>}</a>
 }
 export function University({compact=false}:{compact?:boolean}){
  return <a href="https://unh.ac.id/" className="university" aria-label={config.university} title={config.university} target="_blank" rel="noopener noreferrer"><img width="34" height="34" alt="" src={crest}/>{!compact&&<span>{config.university}</span>}</a>

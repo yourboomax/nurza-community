@@ -41,5 +41,5 @@ export type Entry = {
 export type Chat = { id: string; title: string; updated: number; entries: Entry[]; project?: string; pinned?: boolean; revision?: number }
 export type Account = { id: string; name: string; email: string|null; username?:string|null }
 export type Reply = Pick<Entry, 'body' | 'refs' | 'prompts' | 'reasoning' | 'picture' | 'clarify' | 'illustrated' | 'sessionOnly'>
-export type Overlay='search'|'preferences'|'settings'|'saved'|'files'|'storage'|'privacy'|'help'|'rename'|'delete'|'clear'|'removeAccount'|'link'|'examples'|'sessions'|'editor'|'shortcuts'|'about'|'logout'|null
+export type Overlay='search'|'preferences'|'settings'|'saved'|'files'|'storage'|'privacy'|'rename'|'delete'|'clear'|'removeAccount'|'link'|'examples'|'sessions'|'editor'|'shortcuts'|'about'|'logout'|null
 export type AuthMode='masuk'|'daftar'

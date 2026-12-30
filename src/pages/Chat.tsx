@@ -1,11 +1,11 @@
 import {useEffect,useRef,useState,type MouseEvent} from 'react'
 import {motion} from 'motion/react'
 import {Invitation} from '../components/Invitation'
-import {Folder,FolderInput,FolderMinus,Grid2X2,Lightbulb,HatGlasses,ArrowUpRight,Bookmark,Check,ChevronDown,CircleDashed,Download,Ellipsis,FileText,Home,KeyRound,LogOut,Menu,PanelLeft,Pencil,Pin,PinOff,Search,Settings,ShieldCheck,SquarePen,Trash2,UserRound,X} from 'lucide-react'
+import {Folder,FolderInput,FolderMinus,Grid2X2,Lightbulb,HatGlasses,Bookmark,Check,ChevronDown,CircleDashed,Download,Ellipsis,FileText,Home,KeyRound,LogOut,Menu,PanelLeft,Pencil,Pin,PinOff,Search,Settings,ShieldCheck,SquarePen,Trash2,UserRound,X} from 'lucide-react'
 import {Brand,Mark} from '../components/Brand'
 import {Current} from '../components/Current'
 import {ProjectEditor,Projects} from '../components/chat/Projects'
-import {Composer} from '../components/chat/Composer'
+import {Composer,Suggestions} from '../components/chat/Composer'
 import {Thread} from '../components/chat/Thread'
 import {readLocal,writeLocal} from '../services/local'
 import {focusChat,saveTranscript} from '../lib/actions'
@@ -84,7 +84,7 @@ export function Workspace({model:m,modal,embed=false}:Common&{embed?:boolean}){
        <button title="Lainnya" aria-label="Lainnya" aria-expanded={menu?.kind==='more-tools'} onClick={()=>drop(menu?.kind==='more-tools'?null:{kind:'more-tools'})}><Grid2X2/><span>Lainnya</span></button>
        {menu?.kind==='more-tools'&&<div className="popup">
           <button onClick={()=>{drawer(false);drop({kind:'mode'})}}>Pilih mode chat</button>
-          <button onClick={()=>overlay('help')}>Bantuan</button>
+          <a href="/docs" target={m.data.files.length?'_blank':undefined} rel="noreferrer" onClick={()=>drop(null)}>Bantuan</a>
           <button onClick={()=>overlay('shortcuts')}>Pintasan keyboard</button>
           <button onClick={()=>overlay('settings')}>Pengaturan</button>
           <button onClick={()=>overlay('privacy')}>Privasi</button>
@@ -150,7 +150,7 @@ export function Workspace({model:m,modal,embed=false}:Common&{embed?:boolean}){
           <button title="Keluar dari proyek" aria-label="Keluar dari proyek" onClick={()=>newInProject()}><X size={15}/></button>
        </div>}
        <div className="desk-actions">
-        {embed?<a className="secondary" href={m.current?'/chat/'+m.current.id:'/chat'} target="_blank" rel="noreferrer">Buka di NURZA <ArrowUpRight size={16}/></a>:<>
+        {embed?<a className="secondary" href={m.current?'/chat/'+m.current.id:'/chat'} target="_blank" rel="noreferrer">Buka di NURZA</a>:<>
           {!m.account&&m.identity.accounts&&<a className="primary" href="/masuk">Masuk</a>}
           {m.current&&!m.privateChat&&<button className="icon-btn download" aria-label="Unduh chat" title="Unduh chat" onClick={()=>saveTranscript(m.current!)}><Download/></button>}
           <button className={'icon-btn temporary'+(temporary?' active':'')} aria-pressed={temporary} aria-label="Chat sementara" title="Chat sementara" onClick={()=>{drop(null);m.ephemeral()}}><HatGlasses/>{temporary&&<span>Sementara</span>}</button>
@@ -163,12 +163,12 @@ export function Workspace({model:m,modal,embed=false}:Common&{embed?:boolean}){
      {m.current?<Thread model={m}/>:null}
      <div className={m.current?'compose-dock':'start-area'}>
        {!m.current&&<motion.div className="greeting" initial={{opacity:0,y:10}} animate={{opacity:1,y:0}} transition={{duration:.4}}>
-         {temporary?<CircleDashed size={44}/>:<Current sphere/>}
+         {temporary?<CircleDashed size={44}/>:embed?<Current sphere/>:<Mark size={50}/>}
          {m.exhausted?<h1>Siap untuk lanjut?</h1>:!temporary&&!embed?<Invitation page="desk" name={initial} key={m.round}/>:<h1>{temporary?'Chat sementara':'Tanya NURZA'}</h1>}
          {temporary&&<p>Chat ini tidak masuk riwayat dan akan hilang setelah Anda meninggalkannya.</p>}
        </motion.div>}
        <Composer model={m} modal={modal} compact={embed} empty={!m.current}/>
-
+       {!embed&&!temporary&&!m.current&&!m.data.draft&&!m.data.files.length&&m.mode==='chat'&&<Suggestions model={m}/>}
      </div>
      <div className="desk-foot">NURZA bisa keliru. Periksa informasi penting. {!embed&&<button onClick={()=>overlay('privacy')}>Privasi</button>}</div>
    </main>

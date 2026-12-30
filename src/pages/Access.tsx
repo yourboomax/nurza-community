@@ -1,10 +1,9 @@
 import {useEffect,useRef,useState,type FormEvent} from 'react'
 import {ArrowLeft,Check,Copy,Download,Eye,EyeOff,Fingerprint,KeyRound,LoaderCircle,Mail,ShieldCheck,X} from 'lucide-react'
 import {motion} from 'motion/react'
-import {Brand,University} from '../components/Brand'
-import {Current} from '../components/Current'
+import {Brand} from '../components/Brand'
+import {RiverPanel} from '../components/RiverPanel'
 import {GoogleLogin} from '../components/GoogleLogin'
-import {AngsoDuo} from '../vision/AngsoDuo'
 import {api,errorText,RequestError,type MemberForm} from '../services/api'
 import type {Common} from '../chat/useSession'
 
@@ -92,9 +91,9 @@ export function PublicAccess({model:m,modal,page}:Common&{page:'masuk'|'daftar'}
     {!signup&&(start||step==='password')&&<button type="button" disabled={busy} className="text-button again" onClick={()=>move('recover')}>Gunakan kode pemulihan</button>}
     <div className="auth-switch">{signup?<>Sudah punya akun? <a href="/masuk">Masuk</a></>:<>Belum punya akun? <a href="/daftar">Daftar gratis</a></>}</div>
    </motion.form>
-   <div className="auth-bottom"><button onClick={()=>modal('privacy')}>Privasi</button><span>·</span><a href="/#dokumentasi">Bantuan</a></div>
+   <div className="auth-bottom"><button onClick={()=>modal('privacy')}>Privasi</button><span>·</span><a href="/docs/akun" target="_blank" rel="noreferrer">Bantuan</a></div>
   </div>
-  <div className="auth-visual"><Current/><University/><div><AngsoDuo/><p>Rasa ingin tahu<br/>membawa kita<br/><em>lebih jauh.</em></p></div><span>Batanghari, Jambi</span></div>
+  <RiverPanel/>
  </main>
 }
 

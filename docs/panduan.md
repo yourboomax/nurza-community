@@ -2,6 +2,16 @@
 
 [English](README.md) · **Bahasa Indonesia** · [Buka NURZA](https://nurza.ai.id/chat) · [Berkontribusi](kontribusi.md)
 
+## Menjelajahi fitur dan panduan
+
+Di **Beranda**, tulis pertanyaan atau pilih salah satu contoh. Klik **Otomatis** di dekat klip kertas untuk memilih mode jawaban. Lewat menu **Cerita**, kamu bisa memutar film Angso Duo atau memilih bab untuk dibaca. Pilih **Tentang** untuk melihat kampus Universitas Nurdin Hamzah.
+
+Buka **Fitur** (`/fitur`) untuk melihat contoh percakapan. Pilih **Coba di chat** untuk menyunting contoh sebelum mengirimnya. Jika ada draf atau lampiran, pilih **Salin contoh** agar pekerjaanmu tetap utuh.
+
+Di **Panduan** (`/docs`), gunakan tombol pencarian atau tekan Ctrl dan K (⌘ dan K di Mac). Pilih hasil dengan tombol panah lalu tekan Enter. Tekan Esc untuk menutup pencarian. Tombol **ID** dan **EN** mengganti bahasa di Beranda, Fitur, dan Panduan. Browser mengingat pilihanmu.
+
+[Beranda di ponsel](assets/beranda-ponsel.png) · [Panduan di desktop](assets/panduan.png)
+
 ## Ikut mengembangkan NURZA
 
 Buka **Pengaturan → NURZA Community**, menu **NURZA → NURZA Community di GitHub** di desktop, atau perintah **NURZA: Buka NURZA Community di GitHub** di VS Code. Ketiganya menuju [repo yang sama](https://github.com/yourboomax/nurza-community). Tautan tidak menyertakan pertanyaan, kode pilihan atau informasi akun. Gunakan data rekaan untuk laporan publik.
@@ -18,9 +28,9 @@ Buka tautan di bawah jawaban dan cocokkan pernyataan dengan bagian, versi, dan t
 
 ## Lampiran dan berkas akun
 
-Pilih **+** untuk menambahkan foto, dokumen, potongan kode atau entri ZIP tertentu. Periksa isinya sebelum mengirim. Cocokkan kembali angka dan nama dari PDF pindaian dengan halaman asli.
+Pilih ikon klip kertas **Lampiran dan alat** untuk menambahkan foto, dokumen, potongan kode atau entri ZIP tertentu. Periksa isinya sebelum mengirim. Cocokkan kembali angka dan nama dari PDF pindaian dengan halaman asli.
 
-Pada versi dengan **Berkas akun**, masuk lalu pilih **+ → Berkas akun → Pilih berkas → Simpan ke akun**. Kuota 200 MB digunakan bersama di semua perangkat dalam satu akun. Hapus berkas lewat ikon tempat sampah untuk mengembalikan ruang. Menghapus percakapan tidak menghapus berkas yang disimpan terpisah.
+Pada versi dengan **Berkas akun**, masuk lalu pilih **Lampiran dan alat → Berkas akun → Pilih berkas → Simpan ke akun**. Kuota 200 MB digunakan bersama di semua perangkat dalam satu akun. Hapus berkas lewat ikon tempat sampah untuk mengembalikan ruang. Menghapus percakapan tidak menghapus berkas yang disimpan terpisah.
 
 ## Memori
 

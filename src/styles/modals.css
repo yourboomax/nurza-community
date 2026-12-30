@@ -44,14 +44,50 @@ label input::placeholder{color:var(--dim)}
 .demo-note{text-align:left;display:block;font-size:.78rem}
 .auth-separator{display:flex;gap:10px;align-items:center;margin:18px 0 4px}
 .auth-separator:before,.auth-separator:after{content:'';flex:1;height:1px;background:var(--stroke)}
-.auth-visual,.welcome{position:relative;overflow:hidden;isolation:isolate;background:linear-gradient(135deg,#371570,#924ce8);color:white}
-.auth-visual{padding:clamp(30px,4vw,80px);border-radius:24px;display:flex;flex-direction:column;justify-content:space-between;align-items:start}
-.auth-visual span.current,.welcome span.current{z-index:-1;inset:auto -25% -18%;height:165%;width:150%;opacity:.82;mix-blend-mode:screen}
-.auth-visual:before,.welcome:before{content:'';position:absolute;inset:0;z-index:0;background:linear-gradient(130deg,#1d033f9e,transparent 120%)}
-.auth-visual>:not(.current),.welcome-body{position:relative}
-.auth-visual .angso{width:175px;margin-bottom:22px}
-.auth-visual p{font-size:clamp(2.8rem,5vw,5.8rem);line-height:1.04;font-weight:490;letter-spacing:-.06em}
-.auth-visual em{font-family:Newsreader,serif;font-size:1.15em;font-style:italic;letter-spacing:-.035em;font-weight:420}
+.account-page {
+  background:var(--bg);
+  color:var(--fg);
+}
+.account-page .brand {font-size:1.12rem;gap:7px}
+.account-page .brand .n-mark {width:30px;height:30px}
+.account-page .auth-top .icon-btn {color:var(--muted)}
+.account-page .auth-action,.account-page .auth-form label input:not([type=checkbox]) {border-radius:10px}
+.account-page .login-options:has(.google-signin) .auth-action {border-radius:99px}
+.account-page .auth-form h1 {font-size:clamp(1.95rem,2.6vw,2.4rem);letter-spacing:-.045em;text-wrap:balance}
+.account-page .auth-form>p {text-wrap:balance;line-height:1.6}
+.account-page .auth-bottom :is(a,button):hover {color:var(--fg)}
+[data-theme=dark] .account-page {--bg:#0b0b0d;--fg:#f5f5f7;--muted:#aaaab5;--strong:#343438;--stroke:#252528}
+[data-theme=dark] .auth-form label input:not([type=checkbox]) {background:#131316}
+.auth-visual,.welcome {
+  position:relative;
+  overflow:hidden;
+  isolation:isolate;
+  color:white;
+  background:linear-gradient(180deg,#07091b94 0%,transparent 29%,transparent 43%,#050719c4 89%),url('../assets/batanghari.webp') 78% center / cover #0a0c1c;
+}
+.auth-visual {
+  padding:clamp(32px,4vw,80px);
+  border-radius:19px;
+  display:flex;
+  flex-direction:column;
+  align-items:start;
+  gap:22px;
+}
+.auth-visual .university {font-size:.9rem;gap:9px}
+.auth-visual .university img {width:26px;height:26px}
+.auth-visual p {font-size:clamp(2.25rem,min(4.2vw,6svh),5rem);line-height:1.055;font-weight:530;letter-spacing:-.055em;margin-top:auto}
+.auth-visual>span {color:#e1dff1;font-size:.875rem}
+@media(max-width:800px) and (min-height:660px) {
+  .auth-form::before {
+    content:"";
+    display:block;
+    margin-bottom:24px;
+    height:clamp(88px,14svh,124px);
+    border-radius:12px;
+    background:url('../assets/batanghari.webp') center 52% / cover #0a0c1c;
+  }
+}
+.welcome:before {content:'';position:absolute;inset:0;z-index:-1;background:#06091cbc}
 .welcome{position:fixed;inset:0;width:100%;height:100%;max-height:none;max-width:none;border:0;margin:auto;text-align:center}
 .welcome[open]{display:grid;place-items:center}
 .welcome .angso{width:min(290px,65vw);animation:unfold 1.15s both}

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useLabels } from "../../guide/language";
 import { Current } from "../Current";
 import { Mic, AudioLines, X } from "lucide-react";
 import { focusChat } from "../../lib/actions";
@@ -32,6 +33,9 @@ export function Dictation({
   model: Session;
   voicePanel: boolean;
 }) {
+  const en = useLabels().lang === "en";
+  const dictate = en ? "Dictation" : "Dikte suara";
+  const stop = en ? "Stop dictation" : "Hentikan dikte";
   const [panel, showPanel] = useState(false);
   const [transcript, write] = useState("");
   const confirm = useRef<HTMLDialogElement>(null);
@@ -72,7 +76,7 @@ export function Dictation({
     try {
       const engine = new Speech();
       active.current = engine;
-      engine.lang = "id-ID";
+      engine.lang = en ? "en-US" : "id-ID";
       engine.interimResults = false;
       engine.onresult = (event) => {
         if (active.current !== engine) return;
@@ -95,8 +99,8 @@ export function Dictation({
         if (active.current !== engine) return;
         m.notify(
           event.error === "not-allowed"
-            ? "Mikrofon tidak diizinkan. Anda tetap bisa mengetik."
-            : "Suara belum terbaca. Coba lagi atau ketik pesan Anda.",
+            ? en ? "Microphone access is blocked. You can still type." : "Mikrofon tidak diizinkan. Anda tetap bisa mengetik."
+            : en ? "Couldn’t hear you. Try again or type your message." : "Suara belum terbaca. Coba lagi atau ketik pesan Anda.",
         );
       };
       engine.onend = () => {
@@ -111,7 +115,7 @@ export function Dictation({
     } catch {
       active.current = null;
       setListening(false);
-      m.notify("Dikte belum tersedia di browser ini.");
+      m.notify(en ? "Dictation is unavailable in this browser." : "Dikte belum tersedia di browser ini.");
     }
   }
   return (
@@ -121,8 +125,8 @@ export function Dictation({
           className="icon-btn voice"
           type="button"
           aria-pressed={listening}
-          aria-label={listening ? "Hentikan dikte" : "Dikte suara"}
-          title={listening ? "Hentikan dikte" : "Dikte suara"}
+          aria-label={listening ? stop : dictate}
+          title={listening ? stop : dictate}
           onClick={() => (listening ? active.current?.stop() : open(false))}
         >
           {listening ? <AudioLines /> : <Mic />}
@@ -142,7 +146,7 @@ export function Dictation({
       <dialog
         ref={confirm}
         className="pop-window voice-info"
-        aria-label={panel ? "Masukan suara" : "Dikte suara"}
+        aria-label={panel ? "Masukan suara" : dictate}
         onCancel={leave}
         onClick={(e) => {
           if (e.target === confirm.current) leave();
@@ -151,7 +155,7 @@ export function Dictation({
         <div className="pop-content">
           <button
             className="close icon-btn"
-            aria-label="Tutup"
+            aria-label={en ? "Close" : "Tutup"}
             type="button"
             onClick={leave}
           >
@@ -227,15 +231,14 @@ export function Dictation({
             </div>
           ) : (
             <>
-              <h2>Dikte suara</h2>
+              <h2>{dictate}</h2>
               <p>
-                Browser akan meminta akses mikrofon dan dapat memproses suara
-                melalui layanan pengenalan suara miliknya. Gunakan kalimat
-                contoh tanpa informasi pribadi.
+                {en
+                  ? "Your browser will ask for microphone access and may use its speech recognition service to process audio. Try a phrase without personal details."
+                  : "Browser akan meminta akses mikrofon dan dapat memproses suara melalui layanan pengenalan suara miliknya. Gunakan kalimat contoh tanpa informasi pribadi."}
               </p>
               <p>
-                Hasil dikte masuk ke draf. Periksa teksnya sebelum menekan
-                Kirim.
+                {en ? "Check the transcript in your draft before sending it." : "Hasil dikte masuk ke draf. Periksa teksnya sebelum menekan Kirim."}
               </p>
               <div className="actions">
                 <button
@@ -243,10 +246,10 @@ export function Dictation({
                   type="button"
                   onClick={() => confirm.current?.close()}
                 >
-                  Batal
+                  {en ? "Cancel" : "Batal"}
                 </button>
                 <button type="button" className="primary" onClick={start}>
-                  Mulai dikte
+                  {en ? "Start dictation" : "Mulai dikte"}
                 </button>
               </div>
             </>

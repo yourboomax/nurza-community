@@ -1,16 +1,16 @@
-/* Contrast is local to the workspace. The public landing page keeps its silk backdrop. */
+/* Preserve a distinct surface for history and active conversations. */
 .workspace {
   --width: 768px;
   background: var(--bg);
   color: var(--fg);
 }
 [data-theme="dark"] .workspace {
-  --bg: #000;
-  --pane: #000;
-  --stroke: #1b1b1d;
-  --strong: #39393b;
-  --hover: #242426;
-  --soft: #1b1b1d;
+  --bg: #0b0b0d;
+  --pane: #101013;
+  --stroke: #252528;
+  --strong: #39393e;
+  --hover: #242429;
+  --soft: #1c1c21;
   --fg: #f3f3f4;
   --muted: #b7b7bc;
   --dim: #a5a5ab;
@@ -270,25 +270,50 @@
   margin: 0 0 3px;
 }
 .workspace .greeting h1 {
-  font-size: clamp(1.32rem, 2.2vw, 1.55rem);
-  line-height: 1.25;
-  font-weight: 450;
-  letter-spacing: -0.035em;
+  font-size: clamp(1.65rem, 2.7vw, 2.35rem);
+  line-height: 1.2;
+  font-weight: 530;
+  letter-spacing: -0.045em;
   text-wrap: balance;
 }
 .workspace .prompt-box .composer-line {
-  border-radius: 28px;
+  border-radius: 17px;
   gap: 0 4px;
   padding: 5px 6px 5px 5px;
   box-shadow: 0 2px 9px #18182a09;
 }
 [data-theme="dark"] .workspace .prompt-box .composer-line {
-  background: #1c1c1d;
-  border-color: #29292b;
+  background: #131316;
+  border-color: #343438;
   box-shadow: none;
 }
 .workspace .prompt-box .composer-line:focus-within {
-  border-color: var(--strong);
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--strong));
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 6%,transparent);
+}
+.workspace .desk-top .primary {border-radius:9px}
+.workspace:not(.embed) .start-area .composer-line {padding:10px 12px;border-radius:20px}
+.workspace:not(.embed) .start-area .composer-line textarea {
+  grid-column:1/-1;
+  padding:0;
+  margin:6px 7px 21px;
+  width:calc(100% - 14px);
+}
+.workspace:not(.embed) .start-area .composer-line .add {order:1}
+.workspace:not(.embed) .start-area .composer-line .composer-tools {order:3;grid-column:3}
+.workspace .composer-line :is(.submit,.voice-circle) {border-radius:10px}
+.workspace .suggestions {margin-top:-12px}
+.workspace .suggestions button {background:transparent;border-color:transparent;border-radius:8px;padding:8px 10px;color:var(--muted)}
+.workspace .suggestions button:hover {color:var(--fg);background:var(--soft);border-color:var(--stroke)}
+.workspace .suggestions button:hover svg {color:var(--accent)}
+@media(max-height:620px) {
+  .workspace .suggestions {display:none}
+  .workspace .greeting .n-mark {width:32px;height:32px}
+}
+@media(max-width:600px) {
+  .workspace:not(.embed) .start-area .composer-line {padding:7px 8px}
+  .workspace .suggestions .suggest-list {gap:2px}
+  .workspace .suggestions button {min-height:40px}
 }
 .workspace .composer-line .submit,
 .voice-circle {

@@ -2,7 +2,17 @@
 
 [English](README.md) · [Bahasa Indonesia](panduan.md) · [Open NURZA](https://nurza.ai.id/chat) · [Contribute](../CONTRIBUTING.md)
 
-NURZA is an AI assistant from Universitas Nurdin Hamzah in Jambi, Indonesia. Its interface uses Indonesian labels. You can ask questions in English or Indonesian.
+NURZA is an AI assistant from Universitas Nurdin Hamzah in Jambi, Indonesia. Chat uses Indonesian labels. You can ask questions in English or Indonesian.
+
+## Explore features and guides
+
+Select **EN** in the header to switch the home page, **Features** and **Guides** to English. Your browser remembers the choice. On the home page, select **Automatic** next to the paperclip to choose a chat mode. Open **Story** to play the Angso Duo film or read a chapter. **About** takes you to the university campus illustration.
+
+Open **Features** (`/fitur`) for sample conversations. **Try in chat** opens an editable draft. If a draft or attachment is already present, use **Copy prompt** to keep your work intact.
+
+Open **Guides** (`/docs`) to browse topics. Select the search button or press Ctrl and K (⌘ and K on Mac). Use the arrow keys and Enter to jump to a section. Press Esc to close search.
+
+[Home on a phone](assets/beranda-ponsel.png) · [Guides on desktop](assets/panduan.png)
 
 ## Find the project
 
@@ -29,9 +39,9 @@ Open **Obrolan baru** and describe the result you need. Add a date, audience, or
 
 ## Use an attachment
 
-Choose **+** and select a photo, document, code sample or individual entries from a ZIP. Review the selection before sending it. Scanned PDF pages may take longer to read. Check names and numbers against the original document.
+Choose **Lampiran dan alat** (the paperclip) and select a photo, document, code sample or individual entries from a ZIP. Review the selection before sending it. Scanned PDF pages may take longer to read. Check names and numbers against the original document.
 
-In builds with **Berkas akun**, sign in and select **+ → Berkas akun → Pilih berkas → Simpan ke akun**. Storage is opt-in. Each account shares 200 MB across devices. Remove a stored file with the trash icon to free space. Deleting a chat and deleting a file are separate actions.
+In builds with **Berkas akun**, sign in and select **Lampiran dan alat → Berkas akun → Pilih berkas → Simpan ke akun**. Storage is opt-in. Each account shares 200 MB across devices. Remove a stored file with the trash icon to free space. Deleting a chat and deleting a file are separate actions.
 
 ## Control what is remembered
 

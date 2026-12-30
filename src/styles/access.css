@@ -7,9 +7,8 @@
 .prompt-box .composer-line:focus-within{border-color:color-mix(in srgb,var(--fg) 27%,var(--bg));box-shadow:var(--shade)}
 .composer-line .attachments{grid-column:1/-1;margin:5px 6px 12px}
 .composer-line .add{height:40px;width:40px;border-radius:50%;border:0}
-.composer-line .add svg{transition:transform .18s ease}
-.composer-line .add[aria-expanded=true]{background:var(--hover)}
-.composer-line .add[aria-expanded=true] svg{transform:rotate(45deg)}
+.composer-line .add svg{width:19px;height:19px}
+.composer-line .add[aria-expanded=true]{background:var(--hover);color:var(--accent)}
 .composer-line textarea{align-self:center;line-height:1.55;min-height:26px;padding:0 2px;margin:7px 0;font-size:1rem}
 .composer-line .composer-tools{gap:2px}
 .composer-line .submit{width:38px;height:38px;margin:1px}

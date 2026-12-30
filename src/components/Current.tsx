@@ -131,7 +131,10 @@ function attach(canvas:HTMLCanvasElement,sphere:boolean){
    gl!.uniform2f(focus,x,y);gl!.uniform1f(t,elapsed)
    gl!.uniform1f(dark,document.documentElement.dataset.theme==='dark'?1:0)
    gl!.drawArrays(gl!.TRIANGLES,0,3)
-   canvas.dataset.ready='true'
+   if(!canvas.hasAttribute('data-ready')){
+     canvas.dataset.ready='true'
+     canvas.removeAttribute('data-still')
+   }
  }
  function resize(){
    const w=canvas.clientWidth,h=canvas.clientHeight
@@ -160,9 +163,20 @@ export function Current({sphere=false}:{sphere?:boolean}){
  const ref=useRef<HTMLCanvasElement>(null)
  useEffect(()=>{
   const canvas=ref.current!
-  let stop=attach(canvas,sphere)
-  const lost=(event:Event)=>{event.preventDefault();stop?.();canvas.removeAttribute('data-ready')}
-  const restored=()=>{stop=attach(canvas,sphere)}
+  // Only request a static frame on devices without a working WebGL context.
+  function start(){
+    const cleanup=attach(canvas,sphere)
+    if(!cleanup&&!sphere)canvas.dataset.still='true'
+    return cleanup
+  }
+  let stop=start()
+  const lost=(event:Event)=>{
+    event.preventDefault()
+    stop?.()
+    canvas.removeAttribute('data-ready')
+    if(!sphere)canvas.dataset.still='true'
+  }
+  const restored=()=>{stop=start()}
   canvas.addEventListener('webglcontextlost',lost);canvas.addEventListener('webglcontextrestored',restored)
   return ()=>{stop?.();canvas.removeEventListener('webglcontextlost',lost);canvas.removeEventListener('webglcontextrestored',restored)}
  },[sphere])
