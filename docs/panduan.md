@@ -36,6 +36,12 @@ Pilih **NURZA: Ubah kode pilihan** untuk meninjau perubahan. Klik **Terapkan** h
 
 [Pasang CLI](../cli/README.md), jalankan `nurza login` dan pilih **Terminal (CLI)** di pengaturan sambungan web. Gunakan `nurza ask --preview` untuk memeriksa teks tanpa mengirimnya.
 
+### Agen di proyek
+
+Buka folder proyek lalu jalankan `nurza agent`. Tulis tugasnya, periksa perbedaan yang ditampilkan, lalu jawab `y` untuk menerapkan. `nurza agent --auto "tugas"` mengedit dan menguji tanpa bertanya. Di macOS, perintahnya berjalan di salinan sementara tanpa internet. `nurza agent --plan` hanya membaca dan menyusun rencana.
+
+`nurza undo` mengembalikan perubahan sesi terakhir. Simpan pekerjaan di Git lebih dulu, karena berkas besar dan berkas yang diabaikan Git tidak ikut dipulihkan. Agen mengirim bagian kode yang dibacanya ke layanan NURZA dan penyedia modelnya. Berkas `.env` dan kunci dilewati, tetapi penyaring tidak sempurna. Pakai hanya untuk kode yang boleh dibagikan. [Batas akses lengkap](../cli/README.md#what-it-can-access).
+
 ## Melaporkan masalah
 
 Gunakan ikon bendera untuk laporan privat dari aplikasi. Periksa cuplikan yang hendak kamu sertakan. Untuk GitHub, gunakan contoh rekaan tanpa data pribadi.

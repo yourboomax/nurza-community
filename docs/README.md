@@ -49,6 +49,8 @@ With the extension installed, select code and run `nurza edit` from a local term
 
 [Install the terminal client](../cli/README.md), then use `nurza login` to link your own account. Choose **Terminal (CLI)** in the approval form. Use `nurza ask --preview` to check text locally before sending it.
 
+Run `nurza agent` in a project folder to [work through a task](../cli/README.md#let-the-agent-work-on-a-project). It asks before each change unless you choose another mode. `nurza undo` restores the latest session.
+
 ## Report an answer
 
 Use the flag below a reply for a private in-app report. Review any optional excerpt before sending it. Public GitHub issues should contain a short fictional example and a reference, without original chats or identifying details.

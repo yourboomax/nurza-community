@@ -1,0 +1,633 @@
+use nurza_cli::{
+    BUSY, Outcome, PROTOCOL,
+    agent::{
+        Agent, Brain, Call, Choice, Mode, Reply, STOPPED, Screen,
+        guard::{MARK, plain, private, redact, resolve},
+        project::{Pending, Project},
+        shell::Shell,
+        step_reply,
+        ui::answer,
+    },
+};
+use serde_json::{Value, json};
+use std::{
+    cell::RefCell,
+    collections::VecDeque,
+    fs,
+    path::{Path, PathBuf},
+    sync::atomic::{AtomicBool, Ordering},
+    time::{Duration, Instant},
+};
+
+struct Place {
+    _keep: tempfile::TempDir,
+    root: PathBuf,
+    home: PathBuf,
+}
+fn place() -> Place {
+    let keep = tempfile::tempdir().unwrap();
+    let base = keep.path().canonicalize().unwrap();
+    let (home, root) = (base.join("home"), base.join("home/work/app"));
+    fs::create_dir_all(root.join("src")).unwrap();
+    fs::write(
+        root.join("src/total.js"),
+        "export const total = (a, b) => a - b;\n",
+    )
+    .unwrap();
+    fs::write(root.join(".env"), "APP_KEY=base64:rahasia1234567890\n").unwrap();
+    Place {
+        _keep: keep,
+        root,
+        home,
+    }
+}
+impl Place {
+    fn project(&self) -> Project {
+        Project::open(&self.root, &self.home).unwrap()
+    }
+    fn read(&self, name: &str) -> String {
+        fs::read_to_string(self.root.join(name)).unwrap()
+    }
+}
+#[derive(Default)]
+struct Script {
+    replies: RefCell<VecDeque<Outcome<Reply>>>,
+    bodies: RefCell<Vec<Value>>,
+}
+impl Script {
+    fn new(replies: Vec<Outcome<Reply>>) -> Self {
+        Self {
+            replies: RefCell::new(replies.into()),
+            ..Self::default()
+        }
+    }
+    fn results(&self) -> Vec<String> {
+        let bodies = self.bodies.borrow();
+        bodies.last().unwrap()["messages"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|m| m["role"] == "tool")
+            .map(|m| m["content"].as_str().unwrap().to_owned())
+            .collect()
+    }
+}
+impl Brain for Script {
+    fn step(&self, body: Value, update: &mut dyn FnMut(&str)) -> Outcome<Reply> {
+        self.bodies.borrow_mut().push(body);
+        let reply = self
+            .replies
+            .borrow_mut()
+            .pop_front()
+            .expect("scripted reply")?;
+        update(&reply.text);
+        Ok(reply)
+    }
+}
+#[derive(Default)]
+struct User {
+    answers: VecDeque<Choice>,
+    asked: Vec<String>,
+    commands: Vec<(String, bool)>,
+    results: Vec<String>,
+}
+impl Screen for User {
+    fn text(&mut self, _: &str) {}
+    fn text_end(&mut self) {}
+    fn note(&mut self, _: &str) {}
+    fn change(&mut self, _: &Pending) {}
+    fn result(&mut self, name: &str, _: Option<&[u8]>, _: Option<&[u8]>) {
+        self.results.push(name.into());
+    }
+    fn command(&mut self, command: &str, _: &str, elevated: bool) {
+        self.commands.push((command.into(), elevated));
+    }
+    fn output(&mut self, _: &str, _: &str, _: bool) {}
+    fn plan(&mut self, _: &[(String, String)]) {}
+    fn ask(&mut self, question: &str, _: Option<&str>) -> Choice {
+        self.asked.push(question.into());
+        self.answers.pop_front().unwrap_or(Choice::No)
+    }
+}
+fn calls(list: &[(&str, Value)]) -> Outcome<Reply> {
+    Ok(Reply {
+        text: String::new(),
+        calls: list
+            .iter()
+            .enumerate()
+            .map(|(i, (name, input))| Call {
+                id: format!("c{i}"),
+                name: (*name).into(),
+                input: input.to_string(),
+            })
+            .collect(),
+    })
+}
+fn done() -> Outcome<Reply> {
+    Ok(Reply {
+        text: "Selesai.".into(),
+        calls: vec![],
+    })
+}
+fn agent<'a>(p: &Place, mode: Mode, stop: &'a AtomicBool) -> Agent<'a> {
+    let mut a = Agent::new(
+        p.project(),
+        Shell::new(&p.root, &p.home).unwrap(),
+        mode,
+        stop,
+    );
+    a.pause = Duration::ZERO;
+    a
+}
+fn fix() -> Value {
+    json!({"path":"src/total.js","old_text":"a - b","new_text":"a + b"})
+}
+
+#[test]
+fn private_files_and_outside_paths_are_unreachable() {
+    let p = place();
+    fs::write(p.home.join("notes.txt"), "luar").unwrap();
+    fs::create_dir_all(p.root.join("keys")).unwrap();
+    fs::write(p.root.join("keys/server.pem"), "x").unwrap();
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(p.home.join("notes.txt"), p.root.join("link.txt")).unwrap();
+        std::os::unix::fs::symlink(p.root.join(".env"), p.root.join("settings.txt")).unwrap();
+        std::os::unix::fs::symlink(&p.home, p.root.join("up")).unwrap();
+        for raw in ["link.txt", "settings.txt", "up/notes.txt", "up/new.txt"] {
+            assert!(resolve(&p.root, raw).is_err(), "{raw}");
+        }
+    }
+    for raw in [
+        "../../notes.txt",
+        "/etc/hosts",
+        ".env",
+        "src/../.env",
+        ".git/config",
+        "sub/.ENV.local",
+        "keys/server.pem",
+        "",
+        "a\u{202e}b",
+        ".ssh/id_ed25519",
+    ] {
+        assert!(resolve(&p.root, raw).is_err(), "{raw}");
+    }
+    assert!(resolve(&p.root, ".env.example").is_ok());
+    assert!(resolve(&p.root, "new/folder/file.rs").is_ok());
+    let mut project = p.project();
+    let list = project.list(None).unwrap();
+    assert!(list.contains("src/total.js") && !list.contains(".env") && !list.contains("pem"));
+    assert!(
+        !project
+            .search("rahasia|luar", None)
+            .unwrap()
+            .contains("rahasia1")
+    );
+    assert!(project.read(".env", 1, 10).is_err());
+    assert!(!project.context().contains(p.home.to_str().unwrap()));
+    assert!(private(Path::new("a/credentials.json")) && !private(Path::new("src/token.rs")));
+    assert!(Project::open(&p.home, &p.home).is_err());
+    assert!(Project::open(Path::new("/"), &p.home).is_err());
+}
+#[test]
+fn secrets_are_hidden_without_hiding_ordinary_code() {
+    for (text, secret) in [
+        ("DB_PASSWORD=hunter2hunter", "hunter2"),
+        ("const apiKey = \"abc123def456\";", "abc123"),
+        ("'password' => 'rahasia99'", "rahasia99"),
+        ("mysql://root:pw@localhost/db", ":pw@"),
+        ("Authorization: Bearer abcdefabcdefabcdef", "abcdefabc"),
+        (
+            "-----BEGIN PRIVATE KEY-----\nMIIabc\n-----END PRIVATE KEY-----",
+            "MIIabc",
+        ),
+        ("ghp_abcdefghijklmnopqrstuvwx", "ghp_abc"),
+    ] {
+        let safe = redact(text);
+        assert!(safe.contains(MARK) && !safe.contains(secret), "{safe}");
+    }
+    for code in [
+        "'password' => 'required|min:8'",
+        "let token = pair[\"device\"].as_str();",
+        "token: string;",
+        "const secret = process.env.SECRET;",
+        "'secret' => 'services.key'",
+        "https://example.org/path:8080/a@b",
+    ] {
+        assert_eq!(redact(code), code);
+    }
+    assert_eq!(
+        plain("\x1b[31mgagal\x1b[0m\r\nok\x1b]0;judul\x07"),
+        "gagal\nok"
+    );
+}
+#[test]
+fn edits_are_exact_and_refuse_stale_or_masked_content() {
+    let p = place();
+    let mut project = p.project();
+    assert!(
+        project
+            .plan_edit("src/total.js", "tidak ada", "x", false)
+            .is_err()
+    );
+    fs::write(
+        p.root.join("two.txt"),
+        "a\r\nb\r\na\r\nAPI_TOKEN=abcd1234efgh\r\n",
+    )
+    .unwrap();
+    assert!(project.plan_edit("two.txt", "a\n", "c\n", false).is_err());
+    let change = project.plan_edit("two.txt", "a\nb", "c\nd", false).unwrap();
+    project.apply(change).unwrap();
+    assert_eq!(
+        p.read("two.txt"),
+        "c\r\nd\r\na\r\nAPI_TOKEN=abcd1234efgh\r\n"
+    );
+    assert!(project.read("two.txt", 1, 10).unwrap().contains(MARK));
+    assert!(
+        project
+            .plan_write("two.txt", &format!("API_TOKEN={MARK}\n"))
+            .is_err()
+    );
+    assert!(project.plan_edit("two.txt", "d", MARK, false).is_err());
+
+    assert!(project.plan_write("src/total.js", "baru").is_err());
+    project.read("src/total.js", 1, 10).unwrap();
+    let change = project.plan_write("src/total.js", "baru").unwrap();
+    fs::write(p.root.join("src/total.js"), "suntingan pengguna").unwrap();
+    assert!(project.apply(change).is_err());
+    assert_eq!(p.read("src/total.js"), "suntingan pengguna");
+    assert!(project.plan_write("src/total.js", "baru").is_err());
+}
+#[test]
+fn undo_restores_changes_and_keeps_later_user_edits() {
+    let p = place();
+    let original = p.read("src/total.js");
+    let mut project = p.project();
+    for new in ["a * b", "a + b"] {
+        let old = if new == "a * b" { "a - b" } else { "a * b" };
+        let c = project.plan_edit("src/total.js", old, new, false).unwrap();
+        project.apply(c).unwrap();
+    }
+    for name in ["new/one.txt", "two.txt"] {
+        let c = project.plan_write(name, "isi").unwrap();
+        project.apply(c).unwrap();
+    }
+    fs::write(p.root.join("two.txt"), "disunting pengguna").unwrap();
+    // A new process finds the same session.
+    let mut later = p.project();
+    let (restored, skipped) = later.undo().unwrap();
+    assert_eq!(restored, ["new/one.txt", "src/total.js"]);
+    assert_eq!(skipped, ["two.txt"]);
+    assert_eq!(p.read("src/total.js"), original);
+    assert!(!p.root.join("new/one.txt").exists());
+    assert_eq!(p.read("two.txt"), "disunting pengguna");
+}
+#[test]
+fn undo_never_discards_an_edit_made_between_two_agent_changes() {
+    let p = place();
+    let mut project = p.project();
+    let c = project
+        .plan_edit("src/total.js", "a - b", "a + b", false)
+        .unwrap();
+    project.apply(c).unwrap();
+    let mine = p.read("src/total.js") + "// catatan pengguna\n";
+    fs::write(p.root.join("src/total.js"), &mine).unwrap();
+    let c = project
+        .plan_edit("src/total.js", "a + b", "b + a", false)
+        .unwrap();
+    project.apply(c).unwrap();
+    project.undo().unwrap();
+    assert_eq!(p.read("src/total.js"), mine);
+}
+#[test]
+fn modes_ask_only_for_what_they_should() {
+    let stop = AtomicBool::new(false);
+    let p = place();
+    let brain = Script::new(vec![calls(&[("edit_file", fix())]), done()]);
+    let mut user = User::default();
+    agent(&p, Mode::Ask, &stop)
+        .task("Perbaiki", &brain, &mut user)
+        .unwrap();
+    assert_eq!(user.asked.len(), 1);
+    assert!(p.read("src/total.js").contains("a - b"));
+    assert!(brain.results()[0].contains("menolak"));
+
+    let brain = Script::new(vec![
+        calls(&[
+            ("edit_file", fix()),
+            ("write_file", json!({"path":"b.txt","content":"b"})),
+        ]),
+        done(),
+    ]);
+    let mut user = User {
+        answers: [Choice::Always].into(),
+        ..User::default()
+    };
+    agent(&p, Mode::Ask, &stop)
+        .task("Perbaiki", &brain, &mut user)
+        .unwrap();
+    assert_eq!(user.asked.len(), 1);
+    assert!(p.read("src/total.js").contains("a + b") && p.root.join("b.txt").exists());
+
+    let brain = Script::new(vec![
+        calls(&[
+            ("delete_file", json!({"path":"b.txt"})),
+            ("run_command", json!({"command":"rm b.txt","reason":""})),
+        ]),
+        done(),
+    ]);
+    let mut user = User {
+        answers: [Choice::Yes, Choice::Yes].into(),
+        ..User::default()
+    };
+    agent(&p, Mode::Plan, &stop)
+        .task("Rencanakan", &brain, &mut user)
+        .unwrap();
+    assert!(user.asked.is_empty() && user.commands.is_empty() && p.root.join("b.txt").exists());
+    assert_eq!(brain.bodies.borrow()[0]["readonly"], true);
+}
+#[test]
+fn elevated_or_hidden_commands_never_run_unattended() {
+    let stop = AtomicBool::new(false);
+    let p = place();
+    let brain = Script::new(vec![
+        calls(&[
+            (
+                "run_command",
+                json!({"command":"touch bebas","reason":"x","elevated":true}),
+            ),
+            (
+                "run_command",
+                json!({"command":"touch \u{202e}bebas","reason":"x"}),
+            ),
+        ]),
+        done(),
+    ]);
+    let mut user = User::default();
+    agent(&p, Mode::Auto, &stop)
+        .task("Uji", &brain, &mut user)
+        .unwrap();
+    assert_eq!(user.asked.len(), 1);
+    assert_eq!(user.commands, [("touch bebas".to_string(), true)]);
+    assert!(!p.root.join("bebas").exists());
+}
+#[test]
+fn busy_service_is_retried_and_failed_request_leaves_valid_history() {
+    let stop = AtomicBool::new(false);
+    let p = place();
+    let brain = Script::new(vec![Err(BUSY), Err(BUSY), done(), Err(PROTOCOL), done()]);
+    let mut a = agent(&p, Mode::Ask, &stop);
+    let mut user = User::default();
+    a.task("Satu", &brain, &mut user).unwrap();
+    assert_eq!(a.task("Dua", &brain, &mut user), Err(PROTOCOL));
+    a.task("Tiga", &brain, &mut user).unwrap();
+    let bodies = brain.bodies.borrow();
+    let roles: Vec<_> = bodies.last().unwrap()["messages"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|m| m["content"].as_str().unwrap())
+        .collect();
+    assert_eq!(roles, ["Satu", "Selesai.", "Tiga"]);
+}
+#[test]
+fn long_history_stays_bounded_and_pairs_every_call() {
+    let stop = AtomicBool::new(false);
+    let p = place();
+    fs::write(p.root.join("big.txt"), "kata ".repeat(9000)).unwrap();
+    let mut replies: Vec<_> = (0..79)
+        .map(|_| {
+            calls(&[
+                ("read_file", json!({"path":"big.txt"})),
+                ("list_files", json!({})),
+                ("list_files", json!({})),
+            ])
+        })
+        .collect();
+    replies.push(done());
+    let brain = Script::new(replies);
+    agent(&p, Mode::Ask, &stop)
+        .task("Baca", &brain, &mut User::default())
+        .unwrap();
+    for body in brain.bodies.borrow().iter() {
+        let list = body["messages"].as_array().unwrap();
+        assert!(list.len() <= 340 && body.to_string().len() < 1_500_000);
+        assert_eq!(list[0]["role"], "user");
+        let mut open = 0;
+        for m in list {
+            match m["role"].as_str().unwrap() {
+                "assistant" => {
+                    assert_eq!(open, 0);
+                    open = m["calls"].as_array().unwrap().len();
+                }
+                "tool" => open -= 1,
+                _ => assert_eq!(open, 0),
+            }
+        }
+        assert_eq!(open, 0);
+    }
+}
+#[test]
+fn incomplete_steps_and_unclear_answers_are_rejected() {
+    let call = r#"data: {"type":"calls","calls":[{"id":"a","name":"read_file","input":"{}"}]}"#;
+    assert!(step_reply(format!("{call}\n").as_bytes(), |_| Ok(())).is_err());
+    let full = format!(": ping\n\n{call}\n\ndata: {{\"type\":\"done\"}}\n");
+    assert_eq!(
+        step_reply(full.as_bytes(), |_| Ok(())).unwrap().calls.len(),
+        1
+    );
+    assert!(step_reply("data: {\"type\":\"done\"}\n".as_bytes(), |_| Ok(())).is_err());
+    assert_eq!(answer("ya\n", true), Some(Choice::Yes));
+    assert_eq!(answer("s\n", false), None);
+    assert_eq!(answer("yakin?\n", true), None);
+    assert_eq!(answer("\n", true), Some(Choice::No));
+}
+#[cfg(unix)]
+#[test]
+fn commands_stop_on_timeout_or_interrupt_with_their_children() {
+    let p = place();
+    let shell = Shell::new(&p.root, &p.home).unwrap();
+    let stop = AtomicBool::new(false);
+    let start = Instant::now();
+    let out = shell
+        .run(
+            &p.root,
+            "sleep 30 & sleep 30",
+            false,
+            Duration::from_millis(400),
+            &stop,
+        )
+        .unwrap();
+    assert!(out.ended.is_some() && out.code.is_none());
+    let out = shell
+        .run(
+            &p.root,
+            "sleep 30 & echo selesai",
+            false,
+            Duration::from_secs(20),
+            &stop,
+        )
+        .unwrap();
+    assert_eq!((out.code, out.text.as_str()), (Some(0), "selesai"));
+    stop.store(true, Ordering::SeqCst);
+    assert!(
+        shell
+            .run(&p.root, "sleep 30", false, Duration::from_secs(20), &stop)
+            .unwrap()
+            .ended
+            .is_some()
+    );
+    assert!(start.elapsed() < Duration::from_secs(8));
+    let brain = Script::new(vec![calls(&[("edit_file", fix())])]);
+    assert_eq!(
+        agent(&p, Mode::Edit, &stop).task("Uji", &brain, &mut User::default()),
+        Err(STOPPED)
+    );
+    assert!(p.read("src/total.js").contains("a - b"));
+}
+#[cfg(target_os = "macos")]
+#[test]
+fn sandbox_blocks_network_outside_writes_git_and_private_files() {
+    use std::net::TcpListener;
+    let p = place();
+    for dir in [".ssh", "Documents"] {
+        fs::create_dir_all(p.home.join(dir)).unwrap();
+        fs::write(p.home.join(dir).join("isi"), "rahasia-luar").unwrap();
+    }
+    fs::create_dir_all(p.root.join(".git/hooks")).unwrap();
+    fs::write(p.root.join(".git/config"), "asli").unwrap();
+    fs::create_dir_all(p.home.join("work/lain")).unwrap();
+    fs::write(p.home.join("work/lain/isi"), "rahasia-luar").unwrap();
+    let mut shell = Shell::new(&p.root, &p.home).unwrap();
+    assert!(shell.sandboxed());
+    let copy = shell.copy().unwrap();
+    let root = p.root.display();
+    let stop = AtomicBool::new(false);
+    let run = |c: &str| {
+        shell
+            .run(&copy, c, false, Duration::from_secs(20), &stop)
+            .unwrap()
+    };
+    let home = p.home.display();
+    for command in [
+        format!("echo x > {home}/luar.txt"),
+        "echo x > ../../../luar.txt".into(),
+        format!("cat {home}/.ssh/isi"),
+        format!("cat {home}/Documents/isi"),
+        format!("cat {home}/work/lain/isi"),
+        format!("cat {root}/.env"),
+        format!("echo x > {root}/src/total.js"),
+        "cat .env".into(),
+        "mv .env lain && cat lain".into(),
+        "ln .env lain && cat lain".into(),
+        "echo x > .git/hooks/pre-commit".into(),
+        "echo x >> .git/config".into(),
+        "mv .git git-lama".into(),
+        "/usr/bin/curl -sS -m 5 http://1.1.1.1".into(),
+        "/usr/bin/nc -z -w 2 127.0.0.1 3306".into(),
+        "/usr/bin/osascript -e 'return 1'".into(),
+        "/usr/bin/security list-keychains".into(),
+        "/bin/launchctl submit -l nurza.test -- /usr/bin/true".into(),
+        "cp /bin/launchctl ./lc && ./lc submit -l nurza.test -- /usr/bin/touch /tmp/nurza-escape"
+            .into(),
+    ] {
+        let out = run(&command);
+        assert_ne!(out.code, Some(0), "{command}: {}", out.text);
+        assert!(!out.text.contains("rahasia"), "{command}");
+    }
+    assert!(!Path::new("/tmp/nurza-escape").exists());
+    assert_eq!(p.read(".git/config"), "asli");
+    assert!(!p.home.join("luar.txt").exists() && p.root.join(".env").exists());
+    assert_eq!(
+        run("echo ok > hasil.txt && cat hasil.txt && echo t > \"$TMPDIR/t\"").text,
+        "ok"
+    );
+    // A project's own test server on loopback must keep working.
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    assert_eq!(
+        run(&format!("/usr/bin/nc -z -w 2 127.0.0.1 {port}")).code,
+        Some(0)
+    );
+}
+#[cfg(target_os = "macos")]
+#[test]
+fn autonomous_task_edits_tests_and_can_be_undone() {
+    let stop = AtomicBool::new(false);
+    let p = place();
+    let original = p.read("src/total.js");
+    fs::write(p.root.join("keep.txt"), "penting").unwrap();
+    // Ignored local data has no undo, so commands must never reach it.
+    std::process::Command::new("git")
+        .args(["init", "-q"])
+        .current_dir(&p.root)
+        .status()
+        .unwrap();
+    fs::write(p.root.join(".gitignore"), "data.sqlite\n.env\n").unwrap();
+    fs::write(p.root.join("data.sqlite"), "data asli").unwrap();
+    let check = json!({"command":"grep -q 'a + b' src/total.js","reason":"uji"});
+    let brain = Script::new(vec![
+        calls(&[
+            ("read_file", json!({"path":"src/total.js"})),
+            ("run_command", check.clone()),
+        ]),
+        calls(&[("edit_file", fix())]),
+        calls(&[
+            ("run_command", check),
+            (
+                "run_command",
+                json!({"command":"rm keep.txt data.sqlite; echo b > baru.txt; mkdir dist; echo x > dist/a.js","reason":"x"}),
+            ),
+        ]),
+        done(),
+    ]);
+    let mut user = User::default();
+    let mut a = agent(&p, Mode::Auto, &stop);
+    a.task("Perbaiki total", &brain, &mut user).unwrap();
+    assert!(user.asked.is_empty());
+    let results = brain.results();
+    assert!(results[1].starts_with("Kode keluar 1") && results[3].starts_with("Kode keluar 0"));
+    assert!(results[4].contains("baru.txt, keep.txt"));
+    assert_eq!(user.results, ["baru.txt", "keep.txt"]);
+    assert_eq!(p.read("data.sqlite"), "data asli");
+    assert!(!p.root.join("keep.txt").exists() && p.read("baru.txt") == "b\n");
+    assert!(!p.root.join("dist").exists());
+    a.project.undo().unwrap();
+    assert_eq!(p.read("src/total.js"), original);
+    assert_eq!(p.read("keep.txt"), "penting");
+    assert!(!p.root.join("baru.txt").exists());
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn command_results_need_approval_and_a_refusal_leaves_no_trace() {
+    let stop = AtomicBool::new(false);
+    let p = place();
+    let original = p.read("src/total.js");
+    let format = json!({"command":"echo x >> src/total.js; echo y > baru.txt","reason":"x"});
+    let look = json!({"command":"ls; tail -1 src/total.js","reason":"x"});
+    let brain = Script::new(vec![
+        calls(&[("run_command", format.clone()), ("run_command", look)]),
+        calls(&[("run_command", format)]),
+        done(),
+    ]);
+    // Run, refuse the result, look, run again and accept.
+    let answers = [
+        Choice::Yes,
+        Choice::No,
+        Choice::Yes,
+        Choice::Yes,
+        Choice::Yes,
+    ];
+    let mut user = User {
+        answers: answers.into(),
+        ..User::default()
+    };
+    let mut a = agent(&p, Mode::Ask, &stop);
+    a.task("Format", &brain, &mut user).unwrap();
+    let results = brain.results();
+    assert!(results[0].contains("Tidak diterapkan ke proyek: baru.txt, src/total.js"));
+    assert!(!results[1].contains("baru.txt") && results[1].contains("a - b"));
+    assert_eq!(p.read("src/total.js"), format!("{original}x\n"));
+    assert_eq!(user.asked.len(), 5);
+}

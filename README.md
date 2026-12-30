@@ -27,7 +27,7 @@
 | --- | --- | --- |
 | [Web](src/) | Ask follow-ups, compare references, read documents and manage preferences. | [Use the web app](https://nurza.ai.id/chat) · [Develop locally](docs/development.md) |
 | [Desktop](desktop/) | Open NURZA in its own window with native menus, keyboard shortcuts and a connection screen. | [Build with Rust and Tauri](desktop/README.md) |
-| [Terminal](cli/) | Pipe a snippet into a temporary conversation, preview a prompt or ask from your shell. | [Install the Rust CLI](cli/README.md) |
+| [Terminal](cli/) | Let an agent edit files and run tests in your project, or ask a question from your shell. | [Install the Rust CLI](cli/README.md) |
 | [VS Code](extensions/vscode/) | Explain code, compare an edit, apply it to the original selection and undo it. | [Build the extension](extensions/vscode/README.md) |
 
 The web app is available today. Desktop, CLI and VS Code are source previews. The desktop and terminal builds have been tested on Apple Silicon. **AI requests from VS Code and the CLI require a registered account** and a compatible release of the account-linking service.
@@ -41,9 +41,16 @@ cargo install --locked --path cli
 nurza ask --preview "How do I test a Rust function?"
 ```
 
+After [signing in](cli/README.md#connect-an-account), give the agent a task inside a project. It shows each change, asks before applying it and can be undone.
+
+```sh
+nurza agent "Fix the failing test"
+nurza undo
+```
+
 To edit in VS Code, select a block in a trusted project and run `nurza edit` in your terminal. Describe the change in the editor, check the diff, then choose **Terapkan**.
 
-[Sign in and ask a question](cli/README.md#connect-an-account) · [Edit a selection in VS Code](extensions/vscode/README.md#edit-a-selection)
+[Agent modes and access](cli/README.md#let-the-agent-work-on-a-project) · [Sign in and ask a question](cli/README.md#connect-an-account) · [Edit a selection in VS Code](extensions/vscode/README.md#edit-a-selection)
 
 ## Explore the features
 

@@ -1,4 +1,6 @@
-//! A narrow, single-turn coding client. Never inspect a working tree automatically.
+//! Single-turn questions never inspect a working tree. Only `agent` reads a
+//! project, after the user has approved the folder.
+pub mod agent;
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -7,13 +9,17 @@ pub const SITE: &str = "https://nurza.ai.id";
 pub const CONFIRM: &str = "https://nurza.ai.id/chat#cli";
 pub const LOGIN: &str = "Akun NURZA diperlukan. Jalankan 'nurza login'.";
 pub const PROTOCOL: &str = "Balasan NURZA tidak lengkap atau tidak dikenal.";
+pub const NETWORK: &str =
+    "Tidak dapat terhubung ke NURZA. Periksa jaringan atau ketersediaan layanan.";
+pub const BUSY: &str = "Layanan sedang sibuk. Coba lagi nanti.";
+pub const FAILED: &str = "Permintaan gagal. Coba kembali.";
 pub const SIZE: usize = 16_000;
 pub const ANSWER: usize = 160_000;
 
 pub fn clean(s: &str) -> String {
     s.chars().filter(|c| !forbidden(*c)).collect()
 }
-fn forbidden(c: char) -> bool {
+pub fn forbidden(c: char) -> bool {
     (c.is_control() && !matches!(c, '\t' | '\n'))
         || matches!(c,'\u{200b}'..='\u{200f}'|'\u{202a}'..='\u{202e}'|'\u{2066}'..='\u{2069}'|'\u{feff}')
 }
@@ -108,7 +114,8 @@ pub fn status_message(status: u64) -> &'static str {
         413 | 422 => {
             "Permintaan tidak didukung atau terlalu besar. Periksa versi layanan dan masukan."
         }
-        429 | 503 => "Layanan sedang sibuk. Coba lagi nanti.",
-        _ => "Permintaan gagal. Coba kembali.",
+        429 => "Batas pemakaian sementara tercapai. Coba lagi nanti.",
+        503 => BUSY,
+        _ => FAILED,
     }
 }
