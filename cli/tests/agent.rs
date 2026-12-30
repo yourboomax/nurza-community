@@ -502,10 +502,8 @@ fn windows_commands_run_in_the_project_and_stop_with_their_children() {
         r#"echo "a b"> "dua kata.txt" && type "dua kata.txt" && dir /b src"#,
         20_000,
     );
-    assert_eq!(
-        (out.code, out.text.as_str()),
-        (Some(0), "\"a b\"\ntotal.js")
-    );
+    let lines: Vec<_> = out.text.lines().map(str::trim_end).collect();
+    assert_eq!((out.code, lines), (Some(0), vec!["\"a b\"", "total.js"]));
     assert_eq!(run("exit 3", 20_000).code, Some(3));
     let start = Instant::now();
     let out = run(
