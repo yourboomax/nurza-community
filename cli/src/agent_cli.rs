@@ -1,13 +1,16 @@
 //! `nurza agent` and `nurza undo`. Connects the agent to the signed-in account.
-use crate::{api::Api, stored, vault};
+use crate::{api::Api, connect, erase, stored, vault};
 use nurza_cli::{
-    LOGIN, Outcome,
+    CONFIRM, LOGIN, Outcome,
     agent::{
-        Agent, Brain, Choice, Mode, Reply, STOPPED, Screen, project::Project, shell::Shell,
+        Agent, Brain, Choice, Mode, Reply, STOPPED, Screen,
+        bridge::{Message, Panel, VERSION, listen, serve},
+        project::Project,
+        shell::Shell,
         ui::Terminal,
     },
 };
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::{
     fs,
     io::{self, IsTerminal},
@@ -73,7 +76,69 @@ fn open() -> Outcome<Project> {
 const HELP: &str = "Perintah: /auto  /edit  /tanya  /rencana  /undo  /baru  /bantuan  /exit
 Ctrl+C menghentikan langkah yang berjalan.";
 
+/// First signal stops the task. Another, or one while idle, leaves.
+fn signals(notice: &'static str) -> Outcome<()> {
+    ctrlc::set_handler(move || {
+        if !WORKING.load(Ordering::SeqCst) || STOP.swap(true, Ordering::SeqCst) {
+            std::process::exit(130);
+        }
+        eprintln!("{notice}");
+    })
+    .map_err(|_| "Ctrl+C tidak dapat disiapkan.")
+}
+/// The agent for an editor panel. Nothing but JSON lines goes to stdout.
+fn bridge() -> Outcome<()> {
+    let mut panel = Panel::new(io::stdout(), listen(io::stdin(), &STOP));
+    let result = attached(&mut panel);
+    if let Err(message) = result {
+        let code = if message == LOGIN { "login" } else { "failed" };
+        panel.emit(json!({"type":"failed","version":VERSION,"code":code,"message":message}));
+    }
+    result
+}
+fn attached(panel: &mut Panel<io::Stdout>) -> Outcome<()> {
+    signals("Menghentikan.")?;
+    let refuse = |panel: &mut Panel<io::Stdout>, error: String| {
+        panel.emit(json!({"type":"note","text":error}));
+        "Agen tidak dijalankan di folder ini."
+    };
+    let folder = std::env::current_dir().map_err(|_| "Folder kerja tidak tersedia.")?;
+    let project = Project::open(&folder, &home()?).map_err(|e| refuse(panel, e))?;
+    let api = Arc::new(Api::new()?);
+    let key = vault()?;
+    let token = loop {
+        if let Some(token) = stored(&key)? {
+            match api.session(&token) {
+                Ok(_) => break token,
+                Err(LOGIN) => erase(&key, &token)?,
+                Err(error) => return Err(error),
+            }
+        }
+        panel.emit(json!({"type":"signin","version":VERSION}));
+        loop {
+            match panel.wait() {
+                Message::Login => break,
+                Message::Close => return Ok(()),
+                _ => {}
+            }
+        }
+        // The editor ends this process to cancel a pending code.
+        connect(&api, &key, |code| {
+            panel.emit(json!({"type":"code","code":code,"url":CONFIRM}))
+        })?;
+    };
+    trust(&project, false, panel)?;
+    let shell = Shell::new(&project.root, &home()?).map_err(|e| refuse(panel, e))?;
+    project.tidy();
+    let brain = Remote { api, token };
+    let mut agent = Agent::new(project, shell, Mode::Ask, &STOP);
+    serve(&mut agent, &brain, panel, &STOP, &WORKING)
+}
+
 pub fn agent(args: &[String]) -> Outcome<()> {
+    if args == ["--bridge"] {
+        return bridge();
+    }
     let (mut mode, mut yes, mut options, mut words) = (Mode::Ask, false, true, Vec::new());
     for arg in args {
         match arg.as_str() {
@@ -111,16 +176,7 @@ pub fn agent(args: &[String]) -> Outcome<()> {
             "Sandbox perintah tidak tersedia di sistem ini. Setiap perintah tetap meminta izin."
         );
     }
-    ctrlc::set_handler(|| {
-        // First press stops the task. Another press, or one while idle, leaves.
-        if !WORKING.load(Ordering::SeqCst) || STOP.swap(true, Ordering::SeqCst) {
-            std::process::exit(130);
-        }
-        eprintln!(
-            "\nMenghentikan. Tekan Enter jika sedang ditanya, atau Ctrl+C lagi untuk keluar."
-        );
-    })
-    .map_err(|_| "Ctrl+C tidak dapat disiapkan.")?;
+    signals("\nMenghentikan. Tekan Enter jika sedang ditanya, atau Ctrl+C lagi untuk keluar.")?;
     project.tidy();
     let brain = Remote { api, token };
     let mut agent = Agent::new(project, shell, mode, &STOP);
@@ -190,7 +246,7 @@ fn finish(agent: &Agent, screen: &Terminal) {
     }
 }
 /// Reading a project sends parts of it to the service. Ask once per folder.
-fn trust(project: &Project, yes: bool, screen: &mut Terminal) -> Outcome<()> {
+fn trust(project: &Project, yes: bool, screen: &mut dyn Screen) -> Outcome<()> {
     let list = home()?.join(".nurza/folders.json");
     let mut known: Vec<String> = fs::read(&list)
         .ok()
@@ -200,9 +256,10 @@ fn trust(project: &Project, yes: bool, screen: &mut Terminal) -> Outcome<()> {
     if yes || known.contains(&name) {
         return Ok(());
     }
-    println!(
+    screen.text(&format!(
         "Folder: {name}\nNURZA akan membaca berkas di folder ini dan mengirim bagian yang diperlukan ke layanan NURZA dan penyedia modelnya. Berkas .env, kunci dan kredensial dilewati. Penyaring tidak sempurna, jadi pakai hanya untuk kode yang boleh dibagikan."
-    );
+    ));
+    screen.text_end();
     if screen.ask("Percayai folder ini?", None) != Choice::Yes {
         return Err("Dibatalkan. Tidak ada berkas yang dibaca.");
     }
@@ -213,7 +270,7 @@ fn trust(project: &Project, yes: bool, screen: &mut Terminal) -> Outcome<()> {
         .and_then(|_| serde_json::to_vec(&known).ok())
         .is_some_and(|bytes| fs::write(&list, bytes).is_ok());
     if !saved {
-        println!("Pilihan ini tidak tersimpan dan akan ditanya lagi.");
+        screen.note("Pilihan ini tidak tersimpan dan akan ditanya lagi.");
     }
     Ok(())
 }

@@ -14,6 +14,7 @@ import { panelHtml } from "./panel";
 import { review } from "./review";
 import { capture, comparisons } from "./editor";
 import { editorLink } from "./changes";
+import { agentView } from "./agent";
 import {
   tasks,
   type Task,
@@ -26,6 +27,7 @@ import {
 
 export function activate(context: vscode.ExtensionContext) {
   const comparison = comparisons(context);
+  const leaveAgent = agentView(context, comparison);
   let opened: vscode.WebviewPanel | undefined;
   let choosing = false;
   let signing: AbortController | undefined;
@@ -112,9 +114,7 @@ export function activate(context: vscode.ExtensionContext) {
     opened?.dispose();
     try {
       await logout(context.secrets);
-      void vscode.window.showInformationMessage(
-        "Anda sudah keluar dari NURZA di VS Code.",
-      );
+      void leaveAgent();
     } catch (error) {
       void vscode.window.showWarningMessage(userMessage(error));
     } finally {

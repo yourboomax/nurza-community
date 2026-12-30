@@ -1,4 +1,5 @@
 const assert = require("node:assert/strict");
+const { existsSync, readFileSync } = require("node:fs");
 const { writeFile } = require("node:fs/promises");
 const { setTimeout: delay } = require("node:timers/promises");
 const vscode = require("vscode");
@@ -17,6 +18,62 @@ async function findPanel() {
   assert.fail("Panel pratinjau NURZA belum muncul.");
 }
 
+// The real view provider with a page that acts as the user.
+async function agentTask() {
+  const panel = require("../out/agentPanel");
+  const original = panel.agentHtml;
+  panel.agentHtml = () => `<script>
+    const host = acquireVsCodeApi();
+    let active = false, sent = false;
+    addEventListener("message", ({data: m}) => {
+      if (m.type === "active" && m.file && !sent) { sent = true; host.postMessage({type:"task", text:"Perbaiki total", file:true}); }
+      if (m.type === "ask") {
+        host.postMessage({type:"answer", id:99, choice:"yes"});
+        host.postMessage({type:"answer", id:m.id, choice:"yes"});
+        host.postMessage({type:"answer", id:m.id, choice:"no"});
+      }
+      if (m.type === "change") active = m;
+      if (m.type === "done" && !("before" in active)) host.postMessage({type:"compare", id:active.id});
+    });
+    host.postMessage({type:"ready"});
+  </script>`;
+  const root = vscode.workspace.workspaceFolders[0].uri;
+  const file = vscode.Uri.joinPath(root, "total.js");
+  const editor = await vscode.window.showTextDocument(file);
+  editor.selection = new vscode.Selection(0, 0, 0, 6);
+  await vscode.commands.executeCommand("nurza.agent");
+  let diff;
+  for (let i = 0; i < 100 && !diff; i++) {
+    await delay(100);
+    diff = vscode.window.tabGroups.all
+      .flatMap((g) => g.tabs)
+      .find(
+        (t) =>
+          t.input instanceof vscode.TabInputTextDiff &&
+          t.label.includes("total.js"),
+      );
+  }
+  if (!diff) {
+    const log = process.env.NURZA_FAKE_LOG;
+    const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs);
+    assert.fail(
+      "Agent comparison must open. " +
+        JSON.stringify({
+          tabs: tabs.map((t) => t.label),
+          active: vscode.window.activeTextEditor?.document.uri.path,
+          cli: existsSync(log) ? readFileSync(log, "utf8") : "not started",
+        }),
+    );
+  }
+  const after = await vscode.workspace.openTextDocument(diff.input.modified);
+  assert.match(after.getText(), /a \+ b/);
+  assert.equal(after.languageId, "javascript");
+  const saved = await vscode.workspace.fs.readFile(file);
+  assert.match(Buffer.from(saved).toString(), /a \+ b/);
+  await vscode.window.tabGroups.close(diff);
+  panel.agentHtml = original;
+}
+
 exports.run = async () => {
   assert.equal(vscode.workspace.isTrusted, true);
   const ext = vscode.extensions.getExtension("yourboomax.nurza");
@@ -33,10 +90,12 @@ exports.run = async () => {
   await ext.activate();
   actions.comparisons = install;
   assert.ok(ext.isActive);
-  const commands = (await vscode.commands.getCommands(true)).filter((id) =>
-    id.startsWith("nurza."),
+  // VS Code adds its own nurza.agentView.* commands for the panel.
+  const commands = (await vscode.commands.getCommands(true)).filter(
+    (id) => id.startsWith("nurza.") && !id.startsWith("nurza.agentView."),
   );
   assert.deepEqual(commands.sort(), [
+    "nurza.agent",
     "nurza.ask",
     "nurza.community",
     "nurza.edit",
@@ -47,6 +106,7 @@ exports.run = async () => {
     "nurza.signOut",
     "nurza.tests",
   ]);
+  await agentTask();
   // Stub only the authentication check in this isolated host. No request may be sent.
   const client = require("../out/client");
   const original = client.session;

@@ -14,10 +14,17 @@ export function comparisons(context: vscode.ExtensionContext) {
     }),
     new vscode.Disposable(() => documents.clear()),
   );
-  return function pair() {
+  /** A file name lets the editor pick the language of the comparison. */
+  return function pair(name = "") {
     const id = randomUUID();
-    const left = vscode.Uri.from({ scheme, path: "/" + id + "/sebelum" });
-    const right = vscode.Uri.from({ scheme, path: "/" + id + "/sesudah" });
+    const left = vscode.Uri.from({
+      scheme,
+      path: "/" + id + "/sebelum/" + name,
+    });
+    const right = vscode.Uri.from({
+      scheme,
+      path: "/" + id + "/sesudah/" + name,
+    });
     let closed = false;
     const closeDiff = () => {
       const tabs = vscode.window.tabGroups.all
@@ -37,7 +44,7 @@ export function comparisons(context: vscode.ExtensionContext) {
       async open(
         before: string,
         after: string,
-        language: string,
+        language: string | undefined,
         column?: vscode.ViewColumn,
       ) {
         if (closed) return;
@@ -46,7 +53,7 @@ export function comparisons(context: vscode.ExtensionContext) {
         for (const uri of [left, right]) {
           const doc = await vscode.workspace.openTextDocument(uri);
           if (closed) return;
-          if (doc.languageId !== language)
+          if (language && doc.languageId !== language)
             await vscode.languages.setTextDocumentLanguage(doc, language);
         }
         if (closed) return;
@@ -54,7 +61,7 @@ export function comparisons(context: vscode.ExtensionContext) {
           "vscode.diff",
           left,
           right,
-          "NURZA · Sebelum ↔ Sesudah",
+          name ? `NURZA · ${name}` : "NURZA · Sebelum ↔ Sesudah",
           { preview: true, preserveFocus: true, viewColumn: column },
         );
         if (closed) closeDiff();

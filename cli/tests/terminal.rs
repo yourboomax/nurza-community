@@ -110,3 +110,23 @@ fn stream_keeps_unicode_without_terminal_controls() {
     assert!(opaque(&"x".repeat(43)));
     assert!(!opaque(&"?".repeat(43)));
 }
+
+#[test]
+fn bridge_writes_only_protocol_lines() {
+    // A home folder is never a project, so this ends before any account check.
+    let home = std::env::home_dir().unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_nurza"))
+        .args(["agent", "--bridge"])
+        .current_dir(home)
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    assert!(!out.status.success());
+    let text = String::from_utf8(out.stdout).unwrap();
+    let events: Vec<serde_json::Value> = text
+        .lines()
+        .map(|l| serde_json::from_str(l).unwrap())
+        .collect();
+    assert_eq!(events.last().unwrap()["type"], "failed");
+    assert_eq!(events.last().unwrap()["version"], 1);
+}

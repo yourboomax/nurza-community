@@ -10,7 +10,7 @@ use std::{
     process::ExitCode,
 };
 
-const HELP: &str = "NURZA · Terminal 0.2.0
+const HELP: &str = "NURZA · Terminal 0.3.0
 Universitas Nurdin Hamzah · Inisiatif UNH IT Center
 
   nurza                         Sesi interaktif, setiap pertanyaan berdiri sendiri
@@ -97,28 +97,30 @@ fn account(command: &str, browser: bool) -> Outcome<()> {
     if !io::stderr().is_terminal() {
         return Err("Gunakan terminal interaktif untuk login.");
     }
-    let token=api.login(|code|{
-        eprintln!("Buka {CONFIRM}\nMasuk dan konfirmasi kode terminal {code} dalam 5 menit.\nJangan bagikan kode ini. Tekan Ctrl+C untuk batal.");
-        if browser && open::that_detached(CONFIRM).is_err(){eprintln!("Buka alamat di atas melalui browser.")}
-    },Api::wait)?;
+    info(connect(&api, &key, |code| {
+        eprintln!(
+            "Buka {CONFIRM}\nMasuk dan konfirmasi kode terminal {code} dalam 5 menit.\nJangan bagikan kode ini. Tekan Ctrl+C untuk batal."
+        );
+        if browser && open::that_detached(CONFIRM).is_err() {
+            eprintln!("Buka alamat di atas melalui browser.")
+        }
+    })?);
+    Ok(())
+}
+/// Pair this device and keep the grant in the system credential store.
+fn connect(api: &Api, key: &Entry, show: impl FnOnce(&str)) -> Outcome<Link> {
+    let token = api.login(show, Api::wait)?;
     let finish = || -> Outcome<Link> {
         let link = api.session(&token)?;
-        if stored(&key)?.is_some() {
+        if stored(key)?.is_some() {
             return Err("Sambungan lain sudah aktif. Periksa 'nurza status'.");
         }
         key.set_password(&token).map_err(|_| VAULT)?;
         Ok(link)
     };
-    match finish() {
-        Ok(link) => {
-            info(link);
-            Ok(())
-        }
-        Err(err) => {
-            let _ = api.logout(&token);
-            Err(err)
-        }
-    }
+    finish().inspect_err(|_| {
+        let _ = api.logout(&token);
+    })
 }
 fn confirm() -> Outcome<()> {
     if !io::stderr().is_terminal() {

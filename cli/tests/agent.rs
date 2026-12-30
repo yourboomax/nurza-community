@@ -2,6 +2,7 @@ use nurza_cli::{
     BUSY, Outcome, PROTOCOL,
     agent::{
         Agent, Brain, Call, Choice, Mode, Reply, STOPPED, Screen,
+        bridge::{Panel, listen, serve},
         guard::{MARK, plain, private, redact, resolve},
         project::{Pending, Project},
         shell::Shell,
@@ -630,4 +631,157 @@ fn command_results_need_approval_and_a_refusal_leaves_no_trace() {
     assert!(!results[1].contains("baru.txt") && results[1].contains("a - b"));
     assert_eq!(p.read("src/total.js"), format!("{original}x\n"));
     assert_eq!(user.asked.len(), 5);
+}
+
+/// Run the bridge with prepared input lines and collect its events.
+fn bridge(p: &Place, brain: &dyn Brain, input: &[Value], mode: Mode) -> Vec<Value> {
+    let stop: &'static AtomicBool = Box::leak(Box::new(AtomicBool::new(false)));
+    let text: String = input.iter().map(|v| format!("{v}\n")).collect();
+    let inbox = listen(std::io::Cursor::new(text), stop);
+    // Every line, and the end of the input, has arrived before the first task.
+    std::thread::sleep(Duration::from_millis(50));
+    let mut out = Vec::new();
+    let mut a = agent(p, mode, stop);
+    let _ = serve(
+        &mut a,
+        brain,
+        &mut Panel::new(&mut out, inbox),
+        stop,
+        &AtomicBool::new(false),
+    );
+    String::from_utf8(out)
+        .unwrap()
+        .lines()
+        .map(|l| serde_json::from_str(l).unwrap())
+        .collect()
+}
+struct Live {
+    lines: std::sync::mpsc::Receiver<Vec<u8>>,
+    rest: Vec<u8>,
+}
+impl std::io::Read for Live {
+    fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+        if self.rest.is_empty() {
+            self.rest = self.lines.recv().unwrap_or_default();
+        }
+        let n = self.rest.len().min(buffer.len());
+        buffer[..n].copy_from_slice(&self.rest[..n]);
+        self.rest.drain(..n);
+        Ok(n)
+    }
+}
+/// Answers the way an editor would, after seeing each event.
+struct Editor {
+    send: std::sync::mpsc::Sender<Vec<u8>>,
+    reply: fn(&Value) -> Vec<Value>,
+    seen: std::rc::Rc<RefCell<Vec<Value>>>,
+}
+impl std::io::Write for Editor {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        for line in bytes.split(|b| *b == b'\n').filter(|l| !l.is_empty()) {
+            let event: Value = serde_json::from_slice(line).unwrap();
+            for message in (self.reply)(&event) {
+                let _ = self.send.send(format!("{message}\n").into_bytes());
+            }
+            self.seen.borrow_mut().push(event);
+        }
+        Ok(bytes.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+fn converse(p: &Place, brain: &dyn Brain, reply: fn(&Value) -> Vec<Value>) -> Vec<Value> {
+    let (send, lines) = std::sync::mpsc::channel();
+    let stop: &'static AtomicBool = Box::leak(Box::new(AtomicBool::new(false)));
+    let seen = std::rc::Rc::new(RefCell::new(Vec::new()));
+    let editor = Editor {
+        send,
+        reply,
+        seen: seen.clone(),
+    };
+    // LineWriter hands over one complete event at a time.
+    let mut panel = Panel::new(
+        std::io::LineWriter::with_capacity(1 << 20, editor),
+        listen(
+            Live {
+                lines,
+                rest: vec![],
+            },
+            stop,
+        ),
+    );
+    let mut a = agent(p, Mode::Ask, stop);
+    let _ = serve(&mut a, brain, &mut panel, stop, &AtomicBool::new(false));
+    seen.take()
+}
+fn kinds(events: &[Value]) -> Vec<&str> {
+    events.iter().map(|e| e["type"].as_str().unwrap()).collect()
+}
+#[test]
+fn a_closed_editor_or_early_stop_never_leaves_the_agent_working() {
+    let p = place();
+    let task = json!({"type":"task","text":"Perbaiki"});
+    // The scripted brain panics when asked, so no step may be requested.
+    let brain = Script::new(vec![]);
+    let events = bridge(&p, &brain, std::slice::from_ref(&task), Mode::Auto);
+    assert_eq!(events.last().unwrap()["message"], STOPPED);
+    let events = bridge(&p, &brain, &[task, json!({"type":"stop"})], Mode::Auto);
+    assert_eq!(events.last().unwrap()["message"], STOPPED);
+    assert!(brain.bodies.borrow().is_empty());
+    // An unreadable message ends the session.
+    let events = bridge(
+        &p,
+        &brain,
+        &[json!({"type":"task"}), json!({"type":"undo"})],
+        Mode::Auto,
+    );
+    assert_eq!(kinds(&events), ["ready"]);
+}
+#[test]
+fn editor_answers_apply_only_to_the_open_question() {
+    let p = place();
+    let original = p.read("src/total.js");
+    let brain = Script::new(vec![
+        calls(&[("edit_file", fix())]),
+        done(),
+        calls(&[("edit_file", fix())]),
+        done(),
+    ]);
+    let events = converse(&p, &brain, |event| match event["type"].as_str().unwrap() {
+        "ready" => vec![json!({"type":"task","text":"Satu"})],
+        // A late or guessed answer, then the real one.
+        "ask" if event["id"] == 1 => vec![
+            json!({"type":"answer","id":0,"choice":"yes"}),
+            json!({"type":"answer","id":2,"choice":"yes"}),
+            json!({"type":"answer","id":1,"choice":"no"}),
+            json!({"type":"answer","id":2,"choice":"yes"}),
+        ],
+        "ask" => vec![json!({"type":"answer","id":event["id"],"choice":"yes"})],
+        "done" if event["changed"].as_array().unwrap().is_empty() => {
+            vec![json!({"type":"task","text":"Dua"})]
+        }
+        "done" => vec![json!({"type":"undo"})],
+        "undone" => vec![json!({"type":"new"}), json!({"type":"mode","mode":"salah"})],
+        _ => vec![],
+    });
+    let kinds = kinds(&events);
+    assert_eq!(kinds.iter().filter(|k| **k == "ask").count(), 2);
+    let done: Vec<_> = events.iter().filter(|e| e["type"] == "done").collect();
+    assert_eq!(done[0]["changed"], json!([]));
+    assert_eq!(done[1]["changed"], json!(["src/total.js"]));
+    let change = events.iter().find(|e| e["type"] == "change").unwrap();
+    assert_eq!(change["before"], original);
+    assert!(
+        change["lines"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|l| l[0] == "+")
+    );
+    assert_eq!(
+        events.iter().find(|e| e["type"] == "undone").unwrap()["restored"],
+        json!(["src/total.js"])
+    );
+    assert_eq!(p.read("src/total.js"), original);
 }

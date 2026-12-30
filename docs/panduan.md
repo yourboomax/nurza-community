@@ -28,6 +28,12 @@ Pilih **Pengaturan → Memori & akses offline**. Mode **Tanya dulu** meminta per
 
 ## VS Code
 
+### Agen di panel samping
+
+Pasang [NURZA CLI](../cli/README.md), lalu buka folder proyek dan pilih ikon NURZA di bilah kiri. Tulis tugas, pilih mode dan klik **Kirim**. Saat pertama kali, klik **Masuk** dan setujui kodenya sebagai **Terminal (CLI)** di web. Agen menampilkan setiap perubahan dan meminta izin sesuai mode. **Hentikan** menghentikan langkah, **Undo** mengembalikan sesi terakhir. [Mode dan batas akses](../extensions/vscode/README.md#let-the-agent-work-on-a-project).
+
+### Kode pilihan
+
 Pratinjau ekstensi mewajibkan akun terdaftar. Jalankan **NURZA: Masuk** dari palet perintah. Di web, masuk ke akunmu lalu pilih **Pengaturan → VS Code dan CLI**. Ketik hanya kode dari perangkat sendiri. Bila menu belum muncul di situs resmi, penyambungan belum tersedia di sana.
 
 Pilih **NURZA: Ubah kode pilihan** untuk meninjau perubahan. Klik **Terapkan** hanya jika sudah sesuai. Undo mengembalikan kode sebelumnya.

@@ -3,6 +3,34 @@ use crate::clean;
 use similar::{ChangeTag, TextDiff};
 use std::io::{self, IsTerminal, Write};
 
+/// Changed lines with their surroundings: '@' position, '-', '+' or ' '.
+pub fn lines(before: &str, after: &str) -> Vec<(char, String)> {
+    let diff = TextDiff::from_lines(before, after);
+    let mut lines = Vec::new();
+    for group in diff.grouped_ops(3) {
+        lines.push(('@', format!("baris {}", group[0].new_range().start + 1)));
+        for part in group.iter().flat_map(|op| diff.iter_changes(op)) {
+            let sign = match part.tag() {
+                ChangeTag::Delete => '-',
+                ChangeTag::Insert => '+',
+                ChangeTag::Equal => ' ',
+            };
+            // Show hidden characters instead of letting them disappear.
+            let text = part
+                .value()
+                .trim_end_matches(['\n', '\r'])
+                .chars()
+                .map(|c| match crate::forbidden(c) {
+                    true => format!("<U+{:04X}>", c as u32),
+                    false => c.to_string(),
+                })
+                .collect();
+            lines.push((sign, text));
+        }
+    }
+    lines
+}
+
 pub struct Terminal {
     color: bool,
     interactive: bool,
@@ -38,30 +66,15 @@ impl Terminal {
         };
         let title = self.paint("1", &format!("{action} {}", clean(name)));
         self.line(&title);
-        let diff = TextDiff::from_lines(before.unwrap_or(""), after.unwrap_or(""));
-        let mut lines = Vec::new();
-        for group in diff.grouped_ops(3) {
-            let start = format!("  @@ baris {}", group[0].new_range().start + 1);
-            lines.push(self.paint("36", &start));
-            for part in group.iter().flat_map(|op| diff.iter_changes(op)) {
-                let (sign, code) = match part.tag() {
-                    ChangeTag::Delete => ("-", "31"),
-                    ChangeTag::Insert => ("+", "32"),
-                    ChangeTag::Equal => (" ", "2"),
-                };
-                // Show hidden characters instead of letting them disappear.
-                let text: String = part
-                    .value()
-                    .trim_end_matches(['\n', '\r'])
-                    .chars()
-                    .map(|c| match crate::forbidden(c) {
-                        true => format!("<U+{:04X}>", c as u32),
-                        false => c.to_string(),
-                    })
-                    .collect();
-                lines.push(self.paint(code, &format!("  {sign} {text}")));
-            }
-        }
+        let lines: Vec<String> = lines(before.unwrap_or(""), after.unwrap_or(""))
+            .into_iter()
+            .map(|(sign, text)| match sign {
+                '@' => self.paint("36", &format!("  @@ {text}")),
+                '-' => self.paint("31", &format!("  - {text}")),
+                '+' => self.paint("32", &format!("  + {text}")),
+                _ => self.paint("2", &format!("    {text}")),
+            })
+            .collect();
         for line in lines.iter().take(limit) {
             println!("{line}");
         }

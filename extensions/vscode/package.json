@@ -1,8 +1,8 @@
 {
   "name": "nurza",
   "displayName": "NURZA",
-  "version": "0.3.0",
-  "description": "Tanya, tinjau, bandingkan, dan terapkan usulan perubahan ke kode pilihan dengan akun NURZA.",
+  "version": "0.4.0",
+  "description": "Agen yang mengubah dan menguji proyekmu, serta bantuan untuk kode pilihan, dengan akun NURZA.",
   "publisher": "yourboomax",
   "homepage": "https://github.com/yourboomax/nurza-community/tree/main/extensions/vscode",
   "repository": {
@@ -30,7 +30,9 @@
     "ui"
   ],
   "main": "./out/extension.js",
-  "activationEvents": ["onUri"],
+  "activationEvents": [
+    "onUri"
+  ],
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": false
@@ -41,6 +43,11 @@
   },
   "contributes": {
     "commands": [
+      {
+        "command": "nurza.agent",
+        "title": "Buka agen",
+        "category": "NURZA"
+      },
       {
         "command": "nurza.ask",
         "title": "Tanya tentang kode pilihan",
@@ -128,6 +135,36 @@
           "group": "tools@4"
         }
       ]
+    },
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "nurza",
+          "title": "NURZA",
+          "icon": "media/agent.svg"
+        }
+      ]
+    },
+    "views": {
+      "nurza": [
+        {
+          "type": "webview",
+          "id": "nurza.agentView",
+          "name": "Agen",
+          "icon": "media/agent.svg"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "NURZA",
+      "properties": {
+        "nurza.cliPath": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "markdownDescription": "Jalur lengkap ke NURZA CLI. Kosongkan untuk mencari di `~/.local/bin`, `~/.cargo/bin` dan Homebrew. Proyek tidak bisa mengubah pengaturan ini."
+        }
+      }
     }
   },
   "scripts": {
@@ -138,7 +175,7 @@
     "files": "vsce ls --no-dependencies",
     "test:host": "npm run compile && node tests/host.cjs",
     "test:api": "npm run compile && node tests/fixture.cjs",
-    "test:panel": "npm run compile && node tests/webview.cjs"
+    "test:panel": "npm run compile && node tests/webview.cjs && node tests/agent-panel.cjs"
   },
   "files": [
     "out/extension.js",
@@ -151,7 +188,11 @@
     "out/panel.js",
     "out/review.js",
     "out/changes.js",
-    "out/editor.js"
+    "out/editor.js",
+    "out/agent.js",
+    "out/agentPanel.js",
+    "out/runner.js",
+    "media/agent.svg"
   ],
   "devDependencies": {
     "@types/node": "^22.0.0",
