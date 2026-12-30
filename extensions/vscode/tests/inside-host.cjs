@@ -28,6 +28,7 @@ exports.run = async () => {
   );
   assert.deepEqual(commands.sort(), [
     "nurza.ask",
+    "nurza.community",
     "nurza.explain",
     "nurza.open",
     "nurza.review",

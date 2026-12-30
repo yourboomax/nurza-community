@@ -19,6 +19,8 @@
 
 *The web app on desktop and mobile. The Rust conversation is a prepared example.*
 
+**Build here.** This is the home of the [React and TypeScript web app](src/App.tsx), [Rust desktop client](desktop/src-tauri/src/main.rs), and [TypeScript VS Code extension](extensions/vscode/src/extension.ts). Fork this repository and send your [pull request](CONTRIBUTING.md) directly to `main`.
+
 ## Choose a client
 
 | Client | What you can do | Where to start |

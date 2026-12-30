@@ -17,6 +17,8 @@
 
 *Tampilan web di komputer dan ponsel dengan percakapan rekaan.*
 
+**Kembangkan fitur langsung di sini.** Kode [web React dan TypeScript](src/App.tsx), [desktop Rust](desktop/src-tauri/src/main.rs), serta [ekstensi VS Code TypeScript](extensions/vscode/src/extension.ts) berada di repo ini. Buat fork, lalu ajukan [pull request](docs/kontribusi.md) ke `main` di NURZA Community.
+
 ## Pilih aplikasi
 
 | Aplikasi | Kegunaan | Mulai |

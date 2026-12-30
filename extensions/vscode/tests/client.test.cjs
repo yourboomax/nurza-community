@@ -285,3 +285,13 @@ test("A failed logout clears local access and explains how to revoke it on the w
   );
   assert.equal(await vault.get(), undefined);
 });
+
+test("Project metadata and the community command point to the same public client repository", () => {
+  const { community, home } = require("../out/client");
+  const pkg = require("../package.json");
+  assert.equal(community, "https://github.com/yourboomax/nurza-community");
+  assert.equal(pkg.repository.url, community + ".git");
+  assert.equal(pkg.homepage, community + "/tree/main/extensions/vscode");
+  assert.equal(pkg.bugs.url, community + "/issues");
+  assert.equal(home, "https://nurza.ai.id/chat");
+});

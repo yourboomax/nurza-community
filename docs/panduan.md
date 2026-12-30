@@ -2,6 +2,10 @@
 
 [English](README.md) · **Bahasa Indonesia** · [Buka NURZA](https://nurza.ai.id/chat) · [Berkontribusi](kontribusi.md)
 
+## Ikut mengembangkan NURZA
+
+Buka **Pengaturan → NURZA Community**, menu **NURZA → NURZA Community di GitHub** di desktop, atau perintah **NURZA: Buka NURZA Community di GitHub** di VS Code. Ketiganya menuju [repo yang sama](https://github.com/yourboomax/nurza-community). Tautan tidak menyertakan pertanyaan, kode pilihan atau informasi akun. Gunakan data rekaan untuk laporan publik.
+
 ## Memulai percakapan
 
 Buka **Obrolan baru** dan jelaskan hasil yang kamu inginkan. Sebutkan tanggal, versi atau batas panjang jika perlu. Lanjutkan topik yang sama di percakapan itu. Mulai chat baru untuk topik lain.
