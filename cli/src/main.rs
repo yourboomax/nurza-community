@@ -5,7 +5,7 @@ use nurza_cli::{CONFIRM, LOGIN, Outcome, SIZE, opaque, prompt};
 use std::{
     env,
     fs::File,
-    io::{self, IsTerminal, Read, Write},
+    io::{self, BufRead, BufReader, IsTerminal, Read, Write},
     process::ExitCode,
 };
 
@@ -18,6 +18,7 @@ Universitas Nurdin Hamzah · Inisiatif UNH IT Center
   nurza ask \"pertanyaan\"       Kirim pertanyaan Coding sementara
   cat contoh.rs | nurza ask \"jelaskan fungsi ini\"
   nurza ask --preview \"cek fungsi ini\" < contoh.rs
+  nurza edit                    Ubah kode yang disorot di VS Code melalui ekstensi
   nurza logout                  Cabut sambungan dan hapus akses lokal
   nurza --version               Versi CLI
 
@@ -118,17 +119,45 @@ fn confirm() -> Outcome<()> {
     }
     eprint!("Kirim cuplikan di atas ke NURZA? [y/N] ");
     io::stderr().flush().map_err(|_| OUTPUT)?;
-    let mut yes = [0; 1];
     let path = if cfg!(windows) { "CONIN$" } else { "/dev/tty" };
-    File::open(path)
-        .and_then(|mut tty| tty.read_exact(&mut yes))
+    let tty = File::open(path).map_err(|_| CANCEL)?;
+    consent(BufReader::new(tty))
+}
+fn consent(mut input: impl BufRead) -> Outcome<()> {
+    // Consume the whole response. A word that happens to start with y is not consent.
+    let mut reply = String::new();
+    input
+        .by_ref()
+        .take(64)
+        .read_line(&mut reply)
         .map_err(|_| CANCEL)?;
-    if yes[0].eq_ignore_ascii_case(&b'y') {
+    if reply.ends_with('\n')
+        && matches!(
+            reply.trim().to_ascii_lowercase().as_str(),
+            "y" | "yes" | "ya"
+        )
+    {
         Ok(())
     } else {
         Err(CANCEL)
     }
 }
+const EDIT: &str = "vscode://yourboomax.nurza/edit";
+fn edit(args: &[String], launch: impl FnOnce(&str) -> io::Result<()>) -> Outcome<()> {
+    if !args.is_empty() {
+        return Err(
+            "Gunakan 'nurza edit' tanpa argumen. Pilih kode dan tulis instruksi di VS Code.",
+        );
+    }
+    launch(EDIT).map_err(
+        |_| "Tidak bisa membuka VS Code. Gunakan perintah 'NURZA: Ubah kode pilihan' di editor.",
+    )?;
+    eprintln!(
+        "Lanjutkan di VS Code dengan ekstensi NURZA. Jika tidak muncul, pilih kode lalu jalankan 'NURZA: Ubah kode pilihan'."
+    );
+    Ok(())
+}
+
 fn send(value: &str) -> Outcome<()> {
     let api = Api::new()?;
     let v = vault()?;
@@ -222,6 +251,7 @@ fn run() -> Outcome<()> {
         }
         Some("status" | "logout") if a.len() == 1 => account(&a[0], false),
         Some("ask") => ask(&a[1..]),
+        Some("edit") => edit(&a[1..], |url| open::that(url)),
         _ => Err("Perintah tidak dikenal. Lihat 'nurza --help'."),
     }
 }
@@ -232,5 +262,34 @@ fn main() -> ExitCode {
             eprintln!("NURZA · {e}");
             ExitCode::FAILURE
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn editor_link_never_contains_user_text_or_credentials() {
+        let mut sent = String::new();
+        edit(&[], |url| {
+            sent.push_str(url);
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(sent, "vscode://yourboomax.nurza/edit");
+        assert!(edit(&["file.rs".into()], |_| panic!("opened with arguments")).is_err());
+        assert!(edit(&[], |_| Err(io::Error::other("no editor"))).is_err());
+    }
+    #[test]
+    fn require_a_complete_unambiguous_answer() {
+        for value in ["y\n", "Y\r\n", "yes\n", "Ya\n"] {
+            assert!(consent(value.as_bytes()).is_ok());
+        }
+        for value in ["", "\n", "N\n", "y", "y no\n", "yesterday\n", "y\0\n"] {
+            assert_eq!(consent(value.as_bytes()), Err(CANCEL));
+        }
+        let mut lines = &b"no\nyes\n"[..];
+        assert_eq!(consent(&mut lines), Err(CANCEL));
+        assert!(consent(&mut lines).is_ok());
     }
 }

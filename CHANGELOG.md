@@ -4,6 +4,8 @@
 
 ### Client previews
 
+- Run `nurza edit` from a terminal to open a reviewed edit in VS Code. The handoff carries no code, instruction, path or credential. The editor asks for confirmation and checks its own account.
+- A terminal confirmation now requires a complete affirmative reply. VS Code discards its temporary comparison with the panel and refuses a selection that changed during sign-in.
 - Rust terminal client with local preview, device authorization and temporary coding requests.
 - VS Code 0.3.0 adds reviewed selection edits with native comparisons and Undo.
 - Web authorization identifies the CLI and VS Code separately. Each connection can be revoked independently.

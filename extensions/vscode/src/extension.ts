@@ -13,6 +13,7 @@ import {
 import { panelHtml } from "./panel";
 import { review } from "./review";
 import { capture, comparisons } from "./editor";
+import { editorLink } from "./changes";
 import {
   tasks,
   type Task,
@@ -133,15 +134,25 @@ export function activate(context: vscode.ExtensionContext) {
     const stamp = epoch;
     choosing = true;
     try {
+      const editor = vscode.window.activeTextEditor;
+      if (!editor || editor.selection.isEmpty)
+        throw new Notice("Sorot satu potongan kode terlebih dahulu.");
+      const { document, selection } = editor;
+      const version = document.version;
       const connection = await signedIn(
         context.secrets,
         AbortSignal.timeout(15000),
       );
       if (stamp !== epoch || !vscode.workspace.isTrusted) return;
-      const editor = vscode.window.activeTextEditor;
-      if (!editor || editor.selection.isEmpty)
-        throw new Notice("Sorot satu potongan kode terlebih dahulu.");
-      const { document, selection } = editor;
+      if (
+        vscode.window.activeTextEditor !== editor ||
+        document.isClosed ||
+        document.version !== version ||
+        !editor.selection.isEqual(selection)
+      )
+        throw new Notice(
+          "Pilihan berubah saat memeriksa akun. Sorot ulang kode.",
+        );
       checkContext(
         vscode.workspace.isTrusted,
         document.uri.path,
@@ -270,6 +281,31 @@ export function activate(context: vscode.ExtensionContext) {
       vscode.commands.registerCommand("nurza." + task, () => start(task)),
     );
   context.subscriptions.push(
+    vscode.window.registerUriHandler({
+      handleUri: editorLink(
+        () =>
+          vscode.workspace.isTrusted &&
+          !leaving &&
+          !signing &&
+          !choosing &&
+          !opened,
+        async () => {
+          const action = "Ubah kode pilihan";
+          return (
+            (await vscode.window.showInformationMessage(
+              "Buka NURZA untuk kode yang dipilih di jendela ini?",
+              {
+                modal: true,
+                detail:
+                  "Lanjutkan hanya jika Anda baru menjalankan nurza edit. Periksa jendela dan pilihan kode sebelum mengirim.",
+              },
+              action,
+            )) === action
+          );
+        },
+        () => start("edit"),
+      ),
+    }),
     vscode.commands.registerCommand("nurza.signIn", signIn),
     vscode.commands.registerCommand("nurza.signOut", signOut),
     vscode.commands.registerCommand("nurza.community", () =>

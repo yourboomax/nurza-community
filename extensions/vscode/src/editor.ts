@@ -18,6 +18,21 @@ export function comparisons(context: vscode.ExtensionContext) {
     const id = randomUUID();
     const left = vscode.Uri.from({ scheme, path: "/" + id + "/sebelum" });
     const right = vscode.Uri.from({ scheme, path: "/" + id + "/sesudah" });
+    let closed = false;
+    const closeDiff = () => {
+      const tabs = vscode.window.tabGroups.all
+        .flatMap((group) => group.tabs)
+        .filter(
+          (tab) =>
+            tab.input instanceof vscode.TabInputTextDiff &&
+            tab.input.original.toString() === left.toString() &&
+            tab.input.modified.toString() === right.toString(),
+        );
+      if (tabs.length)
+        void vscode.window.tabGroups
+          .close(tabs, true)
+          .then(undefined, () => {});
+    };
     return {
       async open(
         before: string,
@@ -25,13 +40,16 @@ export function comparisons(context: vscode.ExtensionContext) {
         language: string,
         column?: vscode.ViewColumn,
       ) {
+        if (closed) return;
         documents.set(left.toString(), before);
         documents.set(right.toString(), after);
         for (const uri of [left, right]) {
           const doc = await vscode.workspace.openTextDocument(uri);
+          if (closed) return;
           if (doc.languageId !== language)
             await vscode.languages.setTextDocumentLanguage(doc, language);
         }
+        if (closed) return;
         await vscode.commands.executeCommand(
           "vscode.diff",
           left,
@@ -39,8 +57,11 @@ export function comparisons(context: vscode.ExtensionContext) {
           "NURZA · Sebelum ↔ Sesudah",
           { preview: true, preserveFocus: true, viewColumn: column },
         );
+        if (closed) closeDiff();
       },
       dispose() {
+        closed = true;
+        closeDiff();
         documents.delete(left.toString());
         documents.delete(right.toString());
       },

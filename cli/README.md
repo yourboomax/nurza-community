@@ -33,6 +33,18 @@ The command prints the exact prompt. No account check or network request occurs.
 
 The CLI uses the operating system credential store through [keyring](https://docs.rs/keyring/3.6.3/keyring/). macOS uses Keychain. Windows uses Credential Manager. Linux uses its kernel keyring, which can clear credentials when a session ends. The macOS Apple Silicon build has been tested. No plaintext fallback is provided. If account linking is unavailable, the client remains signed out.
 
+## Start an edit in VS Code
+
+With the [NURZA extension](../extensions/vscode/README.md) installed in VS Code desktop, select a block in a trusted project. In a local terminal, run the following command without arguments.
+
+```sh
+nurza edit
+```
+
+Confirm the request in the correct VS Code window. Describe your change there. Review the snippet and instruction before sending, compare the result and choose **Terapkan** to apply it. Undo in the source file reverses the edit.
+
+This command opens a fixed [VS Code link](https://code.visualstudio.com/api/references/activation-events#onuri). It ignores stdin and passes no text, file names, paths or account data. It never writes a file. The extension requires its own registered account connection, even if the terminal is signed in. If your desktop has no handler or opens the wrong window, cancel and run **NURZA: Ubah kode pilihan** from the intended window instead.
+
 ## Ask a question
 
 ```sh
@@ -41,7 +53,7 @@ cat example.rs | nurza ask "Suggest a boundary test"
 nurza
 ```
 
-In interactive mode each question starts a fresh temporary conversation. Type `/exit` to leave or press Ctrl+C to stop. Piped input is shown for confirmation before sending. `--yes` permits sending piped input without a second prompt. Use it only for material you have already reviewed. `--preview` always takes priority. Limit the question to 1,000 characters and a snippet to 16,000 UTF-16 code units. The client accepts UTF-8 text. Remove secrets and personal information yourself.
+In interactive mode each question starts a fresh temporary conversation. Type `/exit` to leave or press Ctrl+C to stop. Piped input is shown for confirmation before sending. Type `y`, `yes` or `ya` and press Enter to confirm. A blank line cancels. `--yes` permits sending piped input without a second prompt. Use it only for material you have already reviewed. `--preview` always takes priority. Limit the question to 1,000 characters and a snippet to 16,000 UTF-16 code units. The client accepts UTF-8 text. Remove secrets and personal information yourself.
 
 ## Verify a change
 

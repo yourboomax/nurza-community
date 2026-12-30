@@ -22,7 +22,21 @@ fn run(args: &[&str], text: &str) -> Output {
 }
 #[test]
 fn help_version_and_preview_are_offline() {
-    assert!(run(&["--help"], "").status.success());
+    let help = run(&["--help"], "");
+    assert!(help.status.success());
+    assert!(
+        String::from_utf8(help.stdout)
+            .unwrap()
+            .contains("nurza edit")
+    );
+    let edit = run(&["edit", "filename.txt"], "do not forward this");
+    assert!(!edit.status.success());
+    assert!(edit.stdout.is_empty());
+    assert!(
+        !String::from_utf8(edit.stderr)
+            .unwrap()
+            .contains("filename.txt")
+    );
     assert!(run(&["--version"], "").status.success());
     let out = run(&["ask", "--preview", "Jelaskan ini"], "fn main() {}");
     assert!(out.status.success());

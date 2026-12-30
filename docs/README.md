@@ -43,6 +43,8 @@ The editor preview requires a registered account. Select **NURZA: Masuk** in the
 
 Select **NURZA: Ubah kode pilihan** to [review an edit](../extensions/vscode/README.md#edit-a-selection). Check the comparison before selecting **Terapkan**. Use Undo in the source file to revert.
 
+With the extension installed, select code and run `nurza edit` from a local terminal to [start the same edit in VS Code](../cli/README.md#start-an-edit-in-vs-code). The extension asks for your approval before accessing the selected text.
+
 ## Use the CLI
 
 [Install the terminal client](../cli/README.md), then use `nurza login` to link your own account. Choose **Terminal (CLI)** in the approval form. Use `nurza ask --preview` to check text locally before sending it.

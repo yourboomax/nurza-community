@@ -30,6 +30,7 @@
     "ui"
   ],
   "main": "./out/extension.js",
+  "activationEvents": ["onUri"],
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": false

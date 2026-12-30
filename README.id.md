@@ -26,7 +26,7 @@
 | [Web](src/) | Melanjutkan pertanyaan, menelusuri rujukan, membaca dokumen dan mengelola preferensi. | [Buka web](https://nurza.ai.id/chat) · [Panduan pengembangan](docs/development.md) |
 | [Desktop](desktop/) | Membuka NURZA di jendela tersendiri dengan menu bawaan dan pintasan papan ketik. | [Bangun dengan Rust dan Tauri](desktop/README.md) |
 | [Terminal](cli/) | Ajukan pertanyaan lewat terminal atau teruskan teks dari perintah lain. | [Pasang CLI Rust](cli/README.md) |
-| [VS Code](extensions/vscode/) | Memilih kode, meninjau teks yang akan dikirim lalu meminta penjelasan, ulasan atau usulan tes. | [Bangun ekstensi](extensions/vscode/README.md) |
+| [VS Code](extensions/vscode/) | Minta penjelasan atau usulan perubahan, periksa perbedaan, lalu terapkan dan batalkan dengan Undo. | [Bangun ekstensi](extensions/vscode/README.md) |
 
 Web sudah dapat digunakan. Desktop, CLI dan VS Code masih berupa pratinjau kode sumber. Desktop sudah diuji di Mac dengan Apple Silicon. **Permintaan AI di VS Code dan CLI wajib memakai akun NURZA terdaftar** dan memerlukan layanan penyambungan akun yang sesuai.
 
@@ -39,7 +39,7 @@ cargo install --locked --path cli
 nurza ask --preview "Jelaskan fungsi ini"
 ```
 
-Di VS Code, pilih kode dan jalankan **NURZA: Ubah kode pilihan**. Periksa perbandingan lalu klik **Terapkan**. Gunakan Undo bila ingin kembali.
+Pasang ekstensi lalu sorot kode di VS Code. Jalankan `nurza edit` dari terminal atau pilih **NURZA: Ubah kode pilihan** di editor. Tulis instruksi di VS Code. Periksa perbandingan lalu klik **Terapkan**. Gunakan Undo bila ingin kembali.
 
 ## Coba fiturnya
 
