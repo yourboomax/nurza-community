@@ -157,20 +157,12 @@ fn update() -> Outcome<()> {
     let mut installer = if cfg!(windows) {
         let mut c = Command::new("powershell");
         c.args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command"]);
-        c.arg(concat!(
-            "irm ",
-            "https://nurza.ai.id/install.ps1",
-            " | iex"
-        ));
+        c.arg("irm https://nurza.ai.id/install.ps1 | iex");
         c
     } else {
         let mut c = Command::new("/bin/sh");
         c.arg("-c");
-        c.arg(concat!(
-            "set -e; s=$(curl -fsSL ",
-            "https://nurza.ai.id/install.sh",
-            "); printf '%s\\n' \"$s\" | sh"
-        ));
+        c.arg("set -e; s=$(curl -fsSL https://nurza.ai.id/install.sh); printf '%s\\n' \"$s\" | sh");
         c
     };
     // Replace the copy that is running, wherever it was installed.
