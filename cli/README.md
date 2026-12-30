@@ -2,19 +2,35 @@
 
 Ask coding questions from a terminal, or let `nurza agent` work through a task in your project. The agent reads the code, edits files, runs your tests and tries again until it is done. Other commands only see the question and text you pipe to them. For reviewed changes inside an editor, use [NURZA for VS Code](../extensions/vscode/README.md#edit-a-selection).
 
-**Source preview 0.3.0.** Sending a question or a task requires a registered NURZA account and a service that supports terminal pairing and the agent. The help, version and preview commands work offline.
+## Install
 
-## Install from this repository
-
-Use stable Rust 1.92 or later with Cargo. Run from the repository root.
+**macOS and Linux**
 
 ```sh
-cargo install --locked --path cli
-nurza --version
-nurza --help
+curl -fsSL https://github.com/yourboomax/nurza-community/releases/latest/download/install.sh | sh
 ```
 
-Cargo normally places the executable under `$HOME/.cargo/bin`. Use `cargo uninstall nurza-cli` to remove a Cargo installation. Sign out before uninstalling.
+**Windows PowerShell**
+
+```powershell
+irm https://github.com/yourboomax/nurza-community/releases/latest/download/install.ps1 | iex
+```
+
+Then open a new terminal in a project folder and run `nurza`. Your browser opens for sign-in the first time.
+
+| System | Builds |
+| --- | --- |
+| macOS | Apple Silicon and Intel |
+| Linux | x86-64 and ARM64, static binary for any distribution |
+| Windows 10, 11 and Server | x86-64 and ARM64 |
+
+Every release is installed on each of these systems in GitHub Actions with the same command before it becomes the latest version. The installer checks the SHA-256 checksum and needs no administrator rights. It installs to `~/.local/bin`, or `%LOCALAPPDATA%\Programs\nurza` on Windows, and adds the folder to your PATH. Set `NURZA_VERSION`, `NURZA_INSTALL_DIR` or `NURZA_NO_MODIFY_PATH=1` to change that. The files also have [build provenance](https://docs.github.com/actions/security-for-github-actions/using-artifact-attestations). Windows builds are not code signed, so a manual download can show a SmartScreen warning.
+
+Update with `nurza update`. To uninstall, run `nurza logout` and delete the `nurza` program and the `.nurza` folder in your home folder.
+
+### Build from source
+
+With Rust 1.92 or newer, run `cargo install --locked --path cli` from the repository root. On Linux you also need a C compiler, `pkg-config` and the OpenSSL headers.
 
 ## Try it offline
 
@@ -26,25 +42,26 @@ The command prints the exact prompt. No account check or network request occurs.
 
 ## Connect an account
 
-1. Run `nurza login`. Use `nurza login --open` to also open the official site in your default browser.
-2. Visit [NURZA](https://nurza.ai.id/chat#cli), sign in and open **Pengaturan → VS Code dan CLI**. Select **Terminal (CLI)**. Enter only the code from your own terminal within five minutes. Never approve a code sent by someone else.
-3. Run `nurza status` and match the six-character connection identifier on the web. Each terminal login has its own grant. The CLI does not reuse an editor or browser credential.
-4. Run `nurza logout` to revoke access and clear your local credential. If offline, also revoke the connection from web settings. A link ends when its approving web session expires or is revoked, and after at most 30 days.
+1. Run `nurza`, or `nurza login`. The browser opens with the code filled in.
+2. Sign in or create an account. Compare the code with your terminal and choose **Izinkan**. Never approve a code someone else sent you.
+3. Return to the terminal. It continues by itself.
 
-The CLI uses the operating system credential store through [keyring](https://docs.rs/keyring/3.6.3/keyring/). macOS uses Keychain. Windows uses Credential Manager. Linux uses its kernel keyring, which can clear credentials when a session ends. The macOS Apple Silicon build has been tested. No plaintext fallback is provided. If account linking is unavailable, the client remains signed out.
+Over SSH, open the address shown on any device. `nurza login --no-browser` never opens a browser. `nurza status` shows the connection and `nurza logout` revokes it. You can also revoke it in **Pengaturan → VS Code dan CLI** on the web. A connection ends with the web session that approved it, and after at most 30 days.
+
+The sign-in is stored in the macOS Keychain, Windows Credential Manager, or on Linux in `~/.nurza/credentials`, readable only by your user.
 
 ## Let the agent work on a project
 
 ```sh
 cd your-project
-nurza agent
-nurza agent "Fix the failing test and explain the cause"
-nurza agent --auto "Add input validation to the signup form and test it"
+nurza
+nurza "Fix the failing test and explain the cause"
+nurza --auto "Add input validation to the signup form and test it"
 ```
 
 | Mode | Edits | Commands |
 | --- | --- | --- |
-| `nurza agent` | Shows a diff and asks | Asks |
+| `nurza` | Shows a diff and asks | Asks |
 | `--edit` | Applied after showing the diff | Asks |
 | `--auto` | Applied after showing the diff | Run without asking in a disposable copy (macOS) |
 | `--plan` | None. Reads and proposes a plan | None |
@@ -61,7 +78,7 @@ To use the agent in a side panel, install [NURZA for VS Code](../extensions/vsco
 - `.env` files, keys, credentials and `.git` are never read or changed by its file tools. Likely secrets in other files and in output are masked. This filter is not perfect.
 - On macOS, commands run in a temporary copy inside a system sandbox. They have no internet, cannot read your other folders or usual database ports, and cannot write to the project or `.git`. Changed source files are shown as a diff and then copied back. Local servers on other ports remain reachable.
 - Installing packages, Git writes and local databases need full access to the real project. NURZA asks every time, even with `--auto`. Read the command before you approve it.
-- Linux and Windows have no sandbox yet. Every command asks and runs in the real project. Only Apple Silicon has been tested.
+- Linux and Windows have no sandbox yet. Every command asks and runs in the real project, even with `--auto`.
 - `NURZA.md`, `AGENTS.md` or `CLAUDE.md` in the project root can describe your conventions.
 
 The model can be wrong. Review the result with `git diff` before you commit.
@@ -83,10 +100,10 @@ This command opens a fixed [VS Code link](https://code.visualstudio.com/api/refe
 ```sh
 nurza ask "Explain borrowing in Rust with a small example"
 cat example.rs | nurza ask "Suggest a boundary test"
-nurza
+nurza chat
 ```
 
-In interactive mode each question starts a fresh temporary conversation. Type `/exit` to leave or press Ctrl+C to stop. Piped input is shown for confirmation before sending. Type `y`, `yes` or `ya` and press Enter to confirm. A blank line cancels. `--yes` permits sending piped input without a second prompt. Use it only for material you have already reviewed. `--preview` always takes priority. Limit the question to 1,000 characters and a snippet to 16,000 UTF-16 code units. The client accepts UTF-8 text. Remove secrets and personal information yourself.
+In `nurza chat` each question starts a fresh temporary conversation. Type `/exit` to leave or press Ctrl+C to stop. Piped input is shown for confirmation before sending. Type `y`, `yes` or `ya` and press Enter to confirm. A blank line cancels. `--yes` permits sending piped input without a second prompt. Use it only for material you have already reviewed. `--preview` always takes priority. Limit the question to 1,000 characters and a snippet to 16,000 UTF-16 code units. The client accepts UTF-8 text. Remove secrets and personal information yourself.
 
 ## Verify a change
 

@@ -7,14 +7,18 @@ export function EditorLinks({
   owner,
   name,
   initial,
+  request = "",
 }: {
   owner: string;
   name: string;
   initial: "cli" | "vscode";
+  /** A code filled in by the link from the terminal or editor. */
+  request?: string;
 }) {
   const [client, choose] = useState(initial);
   const label = client === "cli" ? "CLI" : "VS Code";
   const [code, enter] = useState("");
+  const [asked, answer] = useState(request);
   const [links, show] = useState<EditorDevice[]>();
   const [notice, tell] = useState("");
   const [busy, wait] = useState(false);
@@ -63,17 +67,20 @@ export function EditorLinks({
       clearTimeout(timer);
     };
   }, [links, owner, busy]);
-  async function change(remove?: string) {
-    if (busy || (!remove && !valid)) return;
+  async function change(remove?: string, value = code) {
+    if (busy || (!remove && !/^[A-HJ-NP-Z2-9]{8}$/.test(value))) return;
     wait(true);
     warn("");
     tell("");
     try {
       const list = remove
         ? await api.revokeEditor(owner, remove)
-        : await api.allowEditor(owner, code, client);
+        : await api.allowEditor(owner, value, client);
       show(list);
-      if (!remove) enter("");
+      if (!remove) {
+        enter("");
+        answer("");
+      }
       tell(
         remove
           ? "Akses editor dicabut."
@@ -93,10 +100,41 @@ export function EditorLinks({
   return (
     <div className="editor-links">
       <p>
-        Akun <b>{name}</b> hanya memberi akses ke chat Coding sementara. VS Code
-        dan CLI tidak bisa membaca riwayat, memori, atau berkas akun.
+        Akun <b>{name}</b> memberi akses ke chat Coding sementara dan agen
+        pemrograman. VS Code dan CLI tidak bisa membaca riwayat, memori, atau
+        berkas akun.
       </p>
+      {asked && (
+        <section className="editor-request" aria-labelledby="editor-request">
+          <h3 id="editor-request">
+            Izinkan {client === "cli" ? "NURZA CLI" : "VS Code"} masuk?
+          </h3>
+          <p>Pastikan kode ini sama dengan yang tampil di perangkat Anda.</p>
+          <output>{asked.slice(0, 4) + "-" + asked.slice(4)}</output>
+          <p>
+            Jangan izinkan jika Anda tidak baru saja menjalankan NURZA, atau
+            jika tautan ini dikirim orang lain.
+          </p>
+          <div>
+            <button
+              className="primary"
+              disabled={busy}
+              onClick={() => void change(undefined, asked)}
+            >
+              Izinkan
+            </button>
+            <button
+              className="secondary"
+              disabled={busy}
+              onClick={() => answer("")}
+            >
+              Bukan saya
+            </button>
+          </div>
+        </section>
+      )}
       <form
+        hidden={!!asked}
         autoComplete="off"
         onSubmit={(e) => {
           e.preventDefault();

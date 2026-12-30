@@ -238,11 +238,7 @@ impl Shell {
                     .env("GOCACHE", self.temporary.join("go"));
                 c
             }
-            _ if cfg!(windows) => {
-                let mut c = Command::new("cmd");
-                c.args(["/C", command]);
-                c
-            }
+            _ if cfg!(windows) => windows_shell(command),
             _ => {
                 let mut c = Command::new("/bin/sh");
                 c.args(["-c", command]);
@@ -254,7 +250,7 @@ impl Shell {
                 cmd.env_remove(name);
             }
         }
-        cmd.current_dir(folder)
+        cmd.current_dir(simple(folder))
             .env("NO_COLOR", "1")
             .env("CI", "1")
             .env("PYTHONDONTWRITEBYTECODE", "1")
@@ -322,7 +318,33 @@ impl Drop for Shell {
         let _ = std::fs::remove_dir_all(&self.temporary);
     }
 }
+#[cfg(windows)]
+fn windows_shell(command: &str) -> Command {
+    use std::os::windows::process::CommandExt;
+    let mut c = Command::new("cmd");
+    // cmd has its own quoting rules. Pass the approved text unchanged.
+    c.args(["/D", "/S", "/C"]).raw_arg(format!("\"{command}\""));
+    c
+}
+#[cfg(not(windows))]
+fn windows_shell(_: &str) -> Command {
+    unreachable!("only used on Windows")
+}
+/// cmd cannot start in the long form (\\\\?\\C:\\…) of a Windows path.
+fn simple(path: &Path) -> PathBuf {
+    match path.to_str().and_then(|p| p.strip_prefix(r"\\?\")) {
+        Some(short) if short.as_bytes().get(1) == Some(&b':') => short.into(),
+        _ => path.to_owned(),
+    }
+}
 fn kill(child: &mut Child) {
+    // Also end programs that the command started.
+    #[cfg(windows)]
+    let _ = Command::new("taskkill")
+        .args(["/T", "/F", "/PID", &child.id().to_string()])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
     #[cfg(unix)]
     let _ = Command::new("/bin/kill")
         .args(["-KILL", "--", &format!("-{}", child.id())])

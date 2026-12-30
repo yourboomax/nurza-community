@@ -87,7 +87,9 @@ export function activate(context: vscode.ExtensionContext) {
                 );
                 if (choice !== "Buka NURZA" || controller.signal.aborted)
                   return false;
-                return vscode.env.openExternal(vscode.Uri.parse(connectPage));
+                return vscode.env.openExternal(
+                  vscode.Uri.parse(connectPage + "/" + code),
+                );
               },
               controller.signal,
             );

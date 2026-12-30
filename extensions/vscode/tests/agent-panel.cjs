@@ -127,6 +127,15 @@ async function run() {
       await ask.getByRole("button", { name: "Tolak" }).click();
       assert.deepEqual(await last(), { type: "answer", id: 4, choice: "no" });
       assert.equal(await ask.getByRole("button").count(), 0);
+      await say({ type: "signin" });
+      await p.getByRole("button", { name: "Masuk" }).click();
+      assert.deepEqual(await last(), { type: "login" });
+      await say({ type: "code", code: "TERM-2345" });
+      await p.getByText("TERM-2345").waitFor();
+      await p.getByRole("button", { name: "Salin kode" }).click();
+      assert.deepEqual(await last(), { type: "copy" });
+      await p.getByRole("button", { name: "Buka browser" }).click();
+      assert.deepEqual(await last(), { type: "browser" });
       await p.getByRole("button", { name: "Buka perbandingan" }).click();
       assert.deepEqual(await last(), { type: "compare", id: 7 });
       await p.getByRole("button", { name: "Hentikan" }).click();

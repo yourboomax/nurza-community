@@ -40,7 +40,7 @@ Pilih **Pengaturan → Memori & akses offline**. Mode **Tanya dulu** meminta per
 
 ### Agen di panel samping
 
-Pasang [NURZA CLI](../cli/README.md), lalu buka folder proyek dan pilih ikon NURZA di bilah kiri. Tulis tugas, pilih mode dan klik **Kirim**. Saat pertama kali, klik **Masuk** dan setujui kodenya sebagai **Terminal (CLI)** di web. Agen menampilkan setiap perubahan dan meminta izin sesuai mode. **Hentikan** menghentikan langkah, **Undo** mengembalikan sesi terakhir. [Mode dan batas akses](../extensions/vscode/README.md#let-the-agent-work-on-a-project).
+Pasang [NURZA CLI](../cli/README.md), lalu buka folder proyek dan pilih ikon NURZA di bilah kiri. Tulis tugas, pilih mode dan klik **Kirim**. Saat pertama kali, klik **Masuk**, cocokkan kode di browser dan klik **Izinkan**. Agen menampilkan setiap perubahan dan meminta izin sesuai mode. **Hentikan** menghentikan langkah, **Undo** mengembalikan sesi terakhir. [Mode dan batas akses](../extensions/vscode/README.md#let-the-agent-work-on-a-project).
 
 ### Kode pilihan
 
@@ -50,7 +50,7 @@ Pilih **NURZA: Ubah kode pilihan** untuk meninjau perubahan. Klik **Terapkan** h
 
 ## Terminal
 
-[Pasang CLI](../cli/README.md), jalankan `nurza login` dan pilih **Terminal (CLI)** di pengaturan sambungan web. Gunakan `nurza ask --preview` untuk memeriksa teks tanpa mengirimnya.
+[Pasang CLI](../cli/README.md#install) dengan satu perintah, lalu ketik `nurza` di folder proyek. Browser terbuka untuk masuk. Cocokkan kodenya dan klik **Izinkan**. Gunakan `nurza ask --preview` untuk memeriksa teks tanpa mengirimnya.
 
 ### Agen di proyek
 

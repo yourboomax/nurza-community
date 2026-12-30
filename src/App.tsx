@@ -56,8 +56,12 @@ export function App(){
    if(page==='konfirmasi'&&hash)history.replaceState(null,'',route)
    modal(null)
    if(!m.ready)return
-   if(page==='chat'&&(hash==='vscode'||hash==='cli')&&m.identity.accounts){
-     try{sessionStorage.setItem('nurza:editor-intent',JSON.stringify({until:Date.now()+300000,kind:hash}))}catch{}
+   // Terminal atau editor dapat mengisi kodenya. Pengguna tetap membandingkan dan menyetujui.
+   // Bentuk /chat#cli masih dipakai oleh CLI dan ekstensi versi lama.
+   const client=page==='chat'?hash:page
+   if((client==='cli'||client==='vscode')&&m.identity.accounts){
+     const code=page==='chat'?'':id.toUpperCase().replace('-','')
+     try{sessionStorage.setItem('nurza:editor-intent',JSON.stringify({until:Date.now()+300000,kind:client,code}))}catch{}
      go(m.account?'/chat':'/masuk',true)
      return
    }
@@ -72,7 +76,7 @@ export function App(){
    try{
      const intent=JSON.parse(sessionStorage.getItem('nurza:editor-intent')||'null')
      sessionStorage.removeItem('nurza:editor-intent')
-     if(intent?.until>Date.now())show({type:'editor',target:intent.kind==='cli'?'cli':'vscode'})
+     if(intent?.until>Date.now())show({type:'editor',target:(intent.kind==='cli'?'cli':'vscode')+':'+(/^[A-HJ-NP-Z2-9]{8}$/.test(intent.code)?intent.code:'')})
    }catch{}
  },[page,hash,m.ready,m.account?.id,m.welcome,m.recoveryCode,m.privateChat])
  useEffect(()=>{

@@ -27,26 +27,26 @@
 | --- | --- | --- |
 | [Web](src/) | Ask follow-ups, compare references, read documents and manage preferences. | [Use the web app](https://nurza.ai.id/chat) · [Develop locally](docs/development.md) |
 | [Desktop](desktop/) | Open NURZA in its own window with native menus, keyboard shortcuts and a connection screen. | [Build with Rust and Tauri](desktop/README.md) |
-| [Terminal](cli/) | Let an agent edit files and run tests in your project, or ask a question from your shell. | [Install the Rust CLI](cli/README.md) |
+| [Terminal](cli/) | Let an agent edit files and run tests in your project, or ask a question from your shell. | [Install the CLI](cli/README.md#install) |
 | [VS Code](extensions/vscode/) | Give the agent a task in a side panel, review its changes and undo them. Or edit one selection. | [Build the extension](extensions/vscode/README.md) |
 
-The web app is available today. Desktop, CLI and VS Code are source previews. The desktop and terminal builds have been tested on Apple Silicon. **AI requests from VS Code and the CLI require a registered account** and a compatible release of the account-linking service.
+The web app is available today. The CLI and VS Code extension are [preview releases](https://github.com/yourboomax/nurza-community/releases). Desktop is a source preview tested on Apple Silicon. **AI requests from VS Code and the CLI require a registered account.**
 
 ### From your terminal
 
-With Rust installed, try a local preview from the repository root.
+**macOS and Linux**
 
 ```sh
-cargo install --locked --path cli
-nurza ask --preview "How do I test a Rust function?"
+curl -fsSL https://github.com/yourboomax/nurza-community/releases/latest/download/install.sh | sh
 ```
 
-After [signing in](cli/README.md#connect-an-account), give the agent a task inside a project. It shows each change, asks before applying it and can be undone.
+**Windows PowerShell**
 
-```sh
-nurza agent "Fix the failing test"
-nurza undo
+```powershell
+irm https://github.com/yourboomax/nurza-community/releases/latest/download/install.ps1 | iex
 ```
+
+Open a project folder and run `nurza`. The browser opens for [sign-in](cli/README.md#connect-an-account) the first time. The agent shows each change, asks before applying it and can be undone with `nurza undo`.
 
 To edit in VS Code, select a block in a trusted project and run `nurza edit` in your terminal. Describe the change in the editor, check the diff, then choose **Terapkan**.
 

@@ -131,7 +131,7 @@ export function Dialogs({model:m,modal,page,id,initialFile,theme,onTheme,lang}:P
      </div>
    </>}
    {page==='preferences'&&account&&!m.privateChat&&<Preferences key={account.id} owner={account.id} threads={m.data.threads} onChange={m.dismissMemory}/>}
-   {page==='editor'&&account&&!m.privateChat&&<EditorLinks key={account.id} owner={account.id} name={account.name} initial={id==="cli"?"cli":"vscode"}/>}
+   {page==='editor'&&account&&!m.privateChat&&<EditorLinks key={account.id} owner={account.id} name={account.name} initial={id?.startsWith("cli")?"cli":"vscode"} request={id?.split(":")[1]}/>}
    {page==='sessions'&&<div className="devices">{devices.map(d=><div key={d.id}><Monitor/><span>{d.label}<small>{d.current?'Perangkat ini':new Date(d.seen).toLocaleString('id-ID')}</small></span>{!d.current&&<button className="secondary" onClick={()=>void revoke(d.id)} disabled={busy}>Keluar</button>}</div>)}{busy&&<small>Memuat…</small>}</div>}
    {page==='privacy'&&<>
     <p className="privacy-summary">{m.privateChat?'Chat sementara tidak muncul di riwayat.':account?'Riwayat chat Anda tersimpan di akun NURZA.':'Sebagai tamu, riwayat chat Anda tersimpan di browser ini.'}</p>

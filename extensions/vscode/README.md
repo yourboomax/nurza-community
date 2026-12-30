@@ -1,15 +1,15 @@
 # NURZA for Visual Studio Code
 
-**Preview 0.4.0 · A registered NURZA account is required.** Let the agent work through a task in your project, or ask about one selection. You can also explain a function, review code or suggest tests.
+**Preview 0.4.1 · A registered NURZA account is required.** Let the agent work through a task in your project, or ask about one selection. You can also explain a function, review code or suggest tests.
 
 ## Let the agent work on a project
 
-The agent uses the [NURZA CLI](https://github.com/yourboomax/nurza-community/tree/main/cli#install-from-this-repository) 0.3.0 or newer. Install it first. The extension looks in `~/.local/bin`, `~/.cargo/bin` and Homebrew. Set **NURZA: Cli Path** in your user settings for another location. A project cannot change this setting, and a CLI inside the project is refused.
+The agent uses the [NURZA CLI](https://github.com/yourboomax/nurza-community/tree/main/cli#install) 0.3.0 or newer. Install it first. The extension finds the standard install folder on each system, `~/.cargo/bin` and Homebrew. Set **NURZA: Cli Path** in your user settings for another location. A project cannot change this setting, and a CLI inside the project is refused.
 
 1. Commit your work. Open a trusted project folder on your computer.
 2. Select the NURZA icon in the Activity Bar, or run **NURZA: Buka agen**.
 3. Describe the task and choose **Kirim**. The name and selected lines of the active file are included unless you clear the checkbox.
-4. The first time, choose **Masuk** and approve the code as **Terminal (CLI)** on the web. Then decide whether to trust the folder.
+4. The first time, choose **Masuk**, compare the code in your browser and choose **Izinkan**. Then decide whether to trust the folder.
 5. Review each step in the panel. **Buka perbandingan** opens the change in the diff editor.
 
 | Mode | Edits | Commands |

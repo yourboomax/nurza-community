@@ -130,3 +130,22 @@ fn bridge_writes_only_protocol_lines() {
     assert_eq!(events.last().unwrap()["type"], "failed");
     assert_eq!(events.last().unwrap()["version"], 1);
 }
+#[test]
+fn unknown_words_do_not_start_the_agent() {
+    for args in [
+        &["lgoin"][..],
+        &["login", "extra"],
+        &["status", "x"],
+        &["update", "x"],
+    ] {
+        let out = run(args, "");
+        assert!(!out.status.success(), "{args:?}");
+        assert!(!String::from_utf8(out.stderr).unwrap().contains("Agent"));
+    }
+    // Without a terminal nobody can approve steps or a sign-in.
+    for args in [&[][..], &["perbaiki tes ini"], &["--auto", "tugas"]] {
+        let out = run(args, "");
+        assert!(!out.status.success(), "{args:?}");
+        assert!(out.stdout.is_empty() && !out.stderr.is_empty(), "{args:?}");
+    }
+}

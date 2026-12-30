@@ -707,9 +707,10 @@ impl Project {
     pub fn context(&self) -> String {
         let files = self.files();
         let mut out = format!(
-            "Folder: {}\nSistem: {}\nBerkas ({}):\n{}\n",
+            "Folder: {}\nSistem: {} (perintah dijalankan {})\nBerkas ({}):\n{}\n",
             self.root.file_name().unwrap_or_default().to_string_lossy(),
             std::env::consts::OS,
+            if cfg!(windows) { "cmd.exe" } else { "sh" },
             files.len(),
             files
                 .iter()

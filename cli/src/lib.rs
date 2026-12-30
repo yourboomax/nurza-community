@@ -6,7 +6,7 @@ use std::sync::LazyLock;
 
 pub type Outcome<T> = Result<T, &'static str>;
 pub const SITE: &str = "https://nurza.ai.id";
-pub const CONFIRM: &str = "https://nurza.ai.id/chat#cli";
+pub const CONFIRM: &str = "https://nurza.ai.id/cli";
 pub const LOGIN: &str = "Akun NURZA diperlukan. Jalankan 'nurza login'.";
 pub const PROTOCOL: &str = "Balasan NURZA tidak lengkap atau tidak dikenal.";
 pub const NETWORK: &str =

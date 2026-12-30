@@ -202,3 +202,29 @@ test("CLI and VS Code authorizations are kept separate and can be revoked indepe
     await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
   ).toBe(true);
 });
+
+test("A link from the terminal fills in the code but never approves it", async ({
+  page,
+}) => {
+  await page.goto("/cli/TERM-2345");
+  await expect(page).toHaveURL(/\/masuk$/);
+  await signUp(page);
+  const dialog = page.getByRole("dialog", { name: /VS Code dan CLI/ });
+  const revoke = dialog.getByRole("button", { name: /Cabut akses CLI/ });
+  await expect(dialog.getByText("TERM-2345")).toBeVisible();
+  await expect(dialog).toContainText("Belum ada editor");
+  await expect(dialog.getByLabel("Kode dari CLI")).toBeHidden();
+  expect(page.url()).not.toContain("TERM");
+  await dialog.getByRole("button", { name: "Izinkan" }).click();
+  await expect(revoke).toBeVisible();
+  await expect(dialog.getByText("TERM-2345")).toHaveCount(0);
+
+  await page.goto("/cli/TERM-2345");
+  await dialog.getByRole("button", { name: "Bukan saya" }).click();
+  await expect(dialog.getByLabel("Kode dari CLI")).toHaveValue("");
+  await expect(revoke).toHaveCount(1);
+  // Anything other than a code is ignored.
+  await page.goto("/cli/<b>x");
+  await expect(dialog.getByLabel("Kode dari CLI")).toHaveValue("");
+  await expect(dialog.getByRole("button", { name: "Izinkan" })).toHaveCount(0);
+});
