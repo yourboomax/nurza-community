@@ -11,7 +11,7 @@ test("Semua perintah membuat salinan pilihan dengan instruksi yang terlihat", ()
     assert.equal(preview.lines, 2);
     assert.ok(preview.prompt.includes("tanpa pencarian web"));
     assert.ok(preview.prompt.endsWith("```javascript\n" + code + "\n```"));
-    assert.equal(preview.prompt.includes("Kenapa tiga?"), task === "ask");
+    assert.equal(preview.prompt.includes("Kenapa tiga?"), task === "ask" || task === "edit");
   }
 });
 

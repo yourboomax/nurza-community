@@ -1,0 +1,105 @@
+import * as vscode from "vscode";
+import { randomUUID } from "node:crypto";
+import { ensureCurrent } from "./changes";
+import { checkContext, Notice } from "./selection";
+
+export function comparisons(context: vscode.ExtensionContext) {
+  const documents = new Map<string, string>();
+  const scheme = "nurza-change";
+  context.subscriptions.push(
+    vscode.workspace.registerTextDocumentContentProvider(scheme, {
+      provideTextDocumentContent(uri) {
+        return documents.get(uri.toString()) ?? "";
+      },
+    }),
+    new vscode.Disposable(() => documents.clear()),
+  );
+  return function pair() {
+    const id = randomUUID();
+    const left = vscode.Uri.from({ scheme, path: "/" + id + "/sebelum" });
+    const right = vscode.Uri.from({ scheme, path: "/" + id + "/sesudah" });
+    return {
+      async open(
+        before: string,
+        after: string,
+        language: string,
+        column?: vscode.ViewColumn,
+      ) {
+        documents.set(left.toString(), before);
+        documents.set(right.toString(), after);
+        for (const uri of [left, right]) {
+          const doc = await vscode.workspace.openTextDocument(uri);
+          if (doc.languageId !== language)
+            await vscode.languages.setTextDocumentLanguage(doc, language);
+        }
+        await vscode.commands.executeCommand(
+          "vscode.diff",
+          left,
+          right,
+          "NURZA · Sebelum ↔ Sesudah",
+          { preview: true, preserveFocus: true, viewColumn: column },
+        );
+      },
+      dispose() {
+        documents.delete(left.toString());
+        documents.delete(right.toString());
+      },
+    };
+  };
+}
+
+export function capture(editor: vscode.TextEditor) {
+  const { document, selection, viewColumn } = editor;
+  if (!["file", "untitled", "vscode-remote"].includes(document.uri.scheme))
+    throw new Notice(
+      "Buka file kode biasa atau dokumen baru untuk menerapkan perubahan.",
+    );
+  checkContext(
+    vscode.workspace.isTrusted,
+    document.uri.path,
+    editor.selections.length,
+  );
+  const source = document.getText(selection);
+  const version = document.version;
+  function verify(valid: () => boolean) {
+    checkContext(vscode.workspace.isTrusted, document.uri.path, 1);
+    ensureCurrent(
+      {
+        isClosed: document.isClosed,
+        version: document.version,
+        getText: () => document.getText(selection),
+      },
+      version,
+      source,
+      valid(),
+    );
+  }
+  return {
+    source,
+    viewColumn,
+    verify,
+    async apply(code: string, valid: () => boolean) {
+      verify(valid);
+      const target = await vscode.window.showTextDocument(document, {
+        viewColumn,
+        preserveFocus: true,
+      });
+      verify(valid);
+      if (target.document !== document)
+        throw new Notice("Dokumen berubah. Pilih ulang kode.");
+      const text =
+        document.eol === vscode.EndOfLine.CRLF
+          ? code.replaceAll("\n", "\r\n")
+          : code;
+      // VS Code rejects a version conflict between edit and commit.
+      const success = await target.edit(
+        (edit) => edit.replace(selection, text),
+        { undoStopBefore: true, undoStopAfter: true },
+      );
+      if (!success)
+        throw new Notice(
+          "Editor tidak dapat mengubah pilihan. Periksa apakah file hanya-baca.",
+        );
+    },
+  };
+}

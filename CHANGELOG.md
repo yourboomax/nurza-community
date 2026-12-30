@@ -4,6 +4,10 @@
 
 ### Client previews
 
+- Rust terminal client with local preview, device authorization and temporary coding requests.
+- VS Code 0.3.0 adds reviewed selection edits with native comparisons and Undo.
+- Web authorization identifies the CLI and VS Code separately. Each connection can be revoked independently.
+
 - Open the same public contribution repository from web settings, the desktop menu or the VS Code Command Palette without sending the current chat or selection.
 - The React and TypeScript web client includes a local simulation, account file storage with a 200 MB limit, and tests for Chromium and mobile WebKit.
 - The Rust and Tauri desktop client adds a dedicated window with native menus and keyboard shortcuts.

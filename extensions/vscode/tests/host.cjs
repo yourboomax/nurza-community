@@ -55,7 +55,7 @@ async function testHost() {
     assert.equal(code, 0, "Extension Host berhenti " + (signal || code));
     const report = JSON.parse(await readFile(stamp, "utf8"));
     assert.equal(report.panels, 3);
-    assert.equal(report.commands, 8);
+    assert.equal(report.commands, 9);
     console.log(
       "Lulus di VS Code",
       report.version,

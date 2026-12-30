@@ -12,6 +12,7 @@ import {
 } from "./client";
 import { panelHtml } from "./panel";
 import { review } from "./review";
+import { capture, comparisons } from "./editor";
 import {
   tasks,
   type Task,
@@ -23,6 +24,7 @@ import {
 } from "./selection";
 
 export function activate(context: vscode.ExtensionContext) {
+  const comparison = comparisons(context);
   let opened: vscode.WebviewPanel | undefined;
   let choosing = false;
   let signing: AbortController | undefined;
@@ -151,13 +153,20 @@ export function activate(context: vscode.ExtensionContext) {
       )
         throw new Notice("Sorot maksimal 16.000 karakter.");
       // Capture only what was selected at the time the command was chosen.
-      const source = document.getText(selection);
+      const edit = task === "edit" ? capture(editor) : undefined;
+      const source = edit?.source ?? document.getText(selection);
       let question: string | undefined;
-      if (task === "ask") {
+      if (task === "ask" || task === "edit") {
         question = await vscode.window.showInputBox({
-          title: "NURZA · Tanya tentang kode pilihan",
+          title:
+            task === "edit"
+              ? "NURZA · Ubah kode pilihan"
+              : "NURZA · Tanya tentang kode pilihan",
           prompt: "Anda bisa meninjau semuanya sebelum mengirim.",
-          placeHolder: "Apa penyebab hasilnya kosong?",
+          placeHolder:
+            task === "edit"
+              ? "Misalnya, tangani nilai kosong tanpa mengubah tipe hasil."
+              : "Apa penyebab hasilnya kosong?",
           validateInput: (value) =>
             value.trim() && value.length <= questionLimit
               ? undefined
@@ -184,25 +193,55 @@ export function activate(context: vscode.ExtensionContext) {
         "media",
         "nurza.png",
       );
+      const pair = edit ? comparison() : undefined;
+      const valid = () =>
+        stamp === epoch &&
+        vscode.workspace.isTrusted &&
+        opened === panel &&
+        panel.visible;
       const session = review({
+        change:
+          edit && pair
+            ? {
+                before: edit.source,
+                compare: async (after) => {
+                  edit.verify(valid);
+                  await pair.open(
+                    edit.source,
+                    after,
+                    document.languageId,
+                    edit.viewColumn,
+                  );
+                },
+                apply: async (after, signal) => {
+                  edit.verify(valid);
+                  const current = await signedIn(context.secrets, signal);
+                  if (current !== connection || signal.aborted)
+                    throw new Notice(
+                      "Sambungan berubah. Buka ulang pilihan kode.",
+                    );
+                  await edit.apply(after, () => valid() && !signal.aborted);
+                },
+              }
+            : undefined,
         preview,
-        trusted: () =>
-          vscode.workspace.isTrusted && opened === panel && panel.visible,
+        trusted: valid,
         close: () => panel.dispose(),
-        send: (value, signal, update) =>
-          ask(
+        send: (value, signal, update) => {
+          edit?.verify(valid);
+          return ask(
             value,
             context.secrets,
             signal,
             update,
             connection,
             fetch,
-            () =>
-              stamp === epoch &&
-              vscode.workspace.isTrusted &&
-              opened === panel &&
-              panel.visible,
-          ),
+            () => {
+              edit?.verify(valid);
+              return valid();
+            },
+          );
+        },
         render: (state) => {
           if (opened === panel && panel.visible)
             void panel.webview.postMessage(state).then(undefined, () => {});
@@ -213,6 +252,7 @@ export function activate(context: vscode.ExtensionContext) {
       );
       panel.onDidDispose(() => {
         session.dispose();
+        pair?.dispose();
         receive.dispose();
         if (opened === panel) opened = undefined;
       });

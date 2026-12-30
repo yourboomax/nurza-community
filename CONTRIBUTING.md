@@ -2,13 +2,13 @@
 
 **English** · [Bahasa Indonesia](docs/kontribusi.md) · [User guide](docs/README.md) · [Examples](examples/README.md)
 
-You can improve the web client, the Rust desktop app, the VS Code extension, documentation, translations and answer examples. For a new feature, explain the user problem and your proposed behavior. Small, focused pull requests are easier to test.
+You can improve the web client, the Rust desktop app, the [terminal CLI](cli/README.md), the VS Code extension, documentation, translations and answer examples. For a new feature, explain the user problem and your proposed behavior. Small, focused pull requests are easier to test.
 
 Start with the [local sandbox](docs/development.md) and the [client code map](ARCHITECTURE.md). For a desktop or editor change, follow the [Rust](desktop/README.md) or [VS Code](extensions/vscode/README.md) test instructions.
 
 ## Where your change goes
 
-All three clients use this repository. Target `yourboomax/nurza-community:main`, including for a feature that spans multiple clients. Include a minimal example in the sandbox for new data or behavior. No access to another repository is required to contribute. If a change also needs service support, document what the client should do while support is unavailable.
+All four clients use this repository. Target `yourboomax/nurza-community:main`, including for a feature that spans multiple clients. Include a minimal example in the sandbox for new data or behavior. No access to another repository is required to contribute. If a change also needs service support, document what the client should do while support is unavailable.
 
 ## Send a pull request
 

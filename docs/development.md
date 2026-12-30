@@ -34,7 +34,7 @@ The simulation does not perform live inference or search. External references an
 1. Open [the registration page](http://127.0.0.1:4185/daftar) in the demo. Use a fictional name and an address such as `demo@example.com`. Only addresses ending in `@example.com` are accepted.
 2. Select **Lanjutkan → Buka tautan uji → Konfirmasi dan lanjutkan**. No email is sent. Choose **Lewati** if prompted.
 3. In **+ → Berkas akun**, choose a small text file and save it. Saving the same bytes twice should count once. Download it, compare it with the original and delete it. The meter should return to its previous value. The limit is 200,000,000 bytes per account.
-4. In **Pengaturan → VS Code**, use `TEST-2345` to exercise the local approval and revocation screens. This example code only changes the simulated UI. It cannot sign in an extension.
+4. In **Pengaturan → VS Code dan CLI**, use `TEST-2345` to exercise the local approval and revocation screens. This example code only changes the simulated UI. It cannot sign in an extension.
 5. Stop the process to discard its in-memory account data. Clear site data in the test profile to remove device preferences and any offline copies.
 
 ## Test the web client
@@ -51,11 +51,12 @@ In PowerShell set `$env:CI = 'true'` before `npm run test:ui`. On Linux the brow
 
 `npm run check` validates example structure and local documentation links, runs the Node tests and builds the TypeScript web client. It does not evaluate the truth of an answer. The documentation check uses the Git index, so stage new linked files first. For a documentation-only change, use `node scripts/links.mjs` and `node scripts/examples.mjs`.
 
-## Work on desktop or VS Code
+## Work on desktop, CLI or VS Code
 
 | Target | Setup and verification |
 | --- | --- |
 | [Rust desktop](../desktop/README.md) | Install Rust and the Tauri prerequisites. Use the debug `--demo` flag to connect to the local sandbox. A normal launch opens the official site. Run the Rust checks and native smoke test separately. |
+| [Terminal CLI](../cli/README.md) | Run the Rust tests. Try a local prompt with `nurza ask --preview`. In the web sandbox use `TERM-2345` for terminal approval. |
 | [VS Code](../extensions/vscode/README.md) | Install the extension dependencies and run the unit, API and panel checks. The host test uses a disposable profile. A running extension requires an approved registered account and a compatible official service. |
 
 ## Prepare a pull request

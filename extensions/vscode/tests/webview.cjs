@@ -81,6 +81,35 @@ async function run() {
         "stop",
         "close",
       ]);
+      await p.evaluate(
+        (before) =>
+          window.postMessage(
+            {
+              phase: "done",
+              message: "Usulan uji.",
+              answer: "",
+              proposal: {
+                before,
+                after:
+                  "fn luas(sisi: u32) -> Option<u32> {\n    sisi.checked_mul(sisi)\n}",
+              },
+            },
+            "*",
+          ),
+        payload,
+      );
+      await p.getByRole("button", { name: "Buka perbandingan" }).click();
+      await p.getByRole("button", { name: "Terapkan" }).click();
+      assert.equal(await p.locator("#before").textContent(), payload);
+      assert.equal(await p.locator("img,a").count(), 0);
+      assert.equal(
+        await p.evaluate(() => document.body.scrollWidth <= innerWidth + 1),
+        true,
+      );
+      assert.deepEqual(await p.evaluate(() => window.actions.slice(-2)), [
+        "compare",
+        "apply",
+      ]);
       assert.deepEqual(traffic, []);
       await p.close();
       console.log(

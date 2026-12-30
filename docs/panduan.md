@@ -28,7 +28,13 @@ Pilih **Pengaturan → Memori & akses offline**. Mode **Tanya dulu** meminta per
 
 ## VS Code
 
-Pratinjau ekstensi mewajibkan akun terdaftar. Jalankan **NURZA: Masuk** dari palet perintah. Di web, masuk ke akunmu lalu pilih **Pengaturan → VS Code**. Ketik hanya kode dari perangkat sendiri. Bila menu belum muncul di situs resmi, penyambungan belum tersedia di sana.
+Pratinjau ekstensi mewajibkan akun terdaftar. Jalankan **NURZA: Masuk** dari palet perintah. Di web, masuk ke akunmu lalu pilih **Pengaturan → VS Code dan CLI**. Ketik hanya kode dari perangkat sendiri. Bila menu belum muncul di situs resmi, penyambungan belum tersedia di sana.
+
+Pilih **NURZA: Ubah kode pilihan** untuk meninjau perubahan. Klik **Terapkan** hanya jika sudah sesuai. Undo mengembalikan kode sebelumnya.
+
+## Terminal
+
+[Pasang CLI](../cli/README.md), jalankan `nurza login` dan pilih **Terminal (CLI)** di pengaturan sambungan web. Gunakan `nurza ask --preview` untuk memeriksa teks tanpa mengirimnya.
 
 ## Melaporkan masalah
 

@@ -1,0 +1,98 @@
+use nurza_cli::{LOGIN, PROTOCOL, code, opaque, prompt, reply};
+use std::{
+    io::Write,
+    process::{Command, Output, Stdio},
+};
+fn run(args: &[&str], text: &str) -> Output {
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_nurza"))
+        .args(args)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    if !text.is_empty() {
+        cmd.stdin
+            .take()
+            .unwrap()
+            .write_all(text.as_bytes())
+            .unwrap()
+    }
+    cmd.wait_with_output().unwrap()
+}
+#[test]
+fn help_version_and_preview_are_offline() {
+    assert!(run(&["--help"], "").status.success());
+    assert!(run(&["--version"], "").status.success());
+    let out = run(&["ask", "--preview", "Jelaskan ini"], "fn main() {}");
+    assert!(out.status.success());
+    assert_eq!(
+        String::from_utf8(out.stdout).unwrap().trim_end(),
+        prompt("Jelaskan ini", Some("fn main() {}")).unwrap()
+    );
+    assert_eq!(
+        run(&["ask", "--preview", "Contoh?"], "").stdout,
+        b"Contoh?\n"
+    );
+}
+#[test]
+fn invalid_inputs_do_not_reach_the_service() {
+    for text in [
+        "\u{1b}[31mcode",
+        "\u{202e}file",
+        "password=example",
+        "test\u{0000}",
+    ] {
+        let out = run(&["ask", "--preview", "sample"], text);
+        assert!(!out.status.success());
+        assert!(out.stdout.is_empty());
+        assert!(!String::from_utf8(out.stderr).unwrap().contains(text))
+    }
+    assert!(!run(&["ask", "--bad"], "").status.success());
+    assert!(prompt(&"q".repeat(1001), None).is_err());
+    assert!(prompt("example", Some(&"a".repeat(16001))).is_err());
+    assert!(prompt("example", Some(&"🍎".repeat(8001))).is_err());
+    assert!(prompt("example", Some("```\n~~~")).is_err());
+}
+#[test]
+fn noninteractive_stdin_requires_consent() {
+    let result = run(&["ask", "test input"], "let a=1;");
+    assert!(!result.status.success());
+    assert!(String::from_utf8(result.stderr).unwrap().contains("--yes"))
+}
+#[test]
+fn reject_incomplete_or_oversized_stream() {
+    let check = |s: &str| reply(s.as_bytes(), |_| Ok(()));
+    assert_eq!(
+        check("data: {\"type\":\"delta\",\"text\":\"text\"}\n"),
+        Err(PROTOCOL)
+    );
+    assert_eq!(
+        check("data: {\"type\":\"error\",\"status\":401}\n"),
+        Err(LOGIN)
+    );
+    assert_eq!(check("data: {\"type\":\"done\"}\n"), Err(PROTOCOL));
+    assert_eq!(check("data: nope\n"), Err(PROTOCOL));
+    assert_eq!(
+        check(&format!(
+            "data: {{\"type\":\"delta\",\"text\":\"{}\"}}\n",
+            "q".repeat(160001)
+        )),
+        Err(PROTOCOL)
+    )
+}
+#[test]
+fn stream_keeps_unicode_without_terminal_controls() {
+    let text = ": keep-alive\n\ndata: {\"type\":\"delta\",\"text\":\"Hai 🎉\\u001b\"}\r\n\ndata: {\"type\":\"delta\",\"text\":\"!\"}\n\ndata: {\"type\":\"done\"}\n\n";
+    let mut s = String::new();
+    reply(text.as_bytes(), |p| {
+        s.push_str(p);
+        Ok(())
+    })
+    .unwrap();
+    assert_eq!(s, "Hai 🎉!");
+    assert!(code("ABCDEFG2"));
+    assert!(!code("0IO11111"));
+    assert!(opaque(&"x".repeat(43)));
+    assert!(!opaque(&"?".repeat(43)));
+}

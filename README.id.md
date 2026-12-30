@@ -17,7 +17,7 @@
 
 *Tampilan web di komputer dan ponsel dengan percakapan rekaan.*
 
-**Kembangkan fitur langsung di sini.** Kode [web React dan TypeScript](src/App.tsx), [desktop Rust](desktop/src-tauri/src/main.rs), serta [ekstensi VS Code TypeScript](extensions/vscode/src/extension.ts) berada di repo ini. Buat fork, lalu ajukan [pull request](docs/kontribusi.md) ke `main` di NURZA Community.
+**Kembangkan fitur langsung di sini.** Kode [web React dan TypeScript](src/App.tsx), [desktop Rust](desktop/src-tauri/src/main.rs), [CLI Rust](cli/src/main.rs), serta [ekstensi VS Code TypeScript](extensions/vscode/src/extension.ts) berada di repo ini. Buat fork, lalu ajukan [pull request](docs/kontribusi.md) ke `main` di NURZA Community.
 
 ## Pilih aplikasi
 
@@ -25,9 +25,21 @@
 | --- | --- | --- |
 | [Web](src/) | Melanjutkan pertanyaan, menelusuri rujukan, membaca dokumen dan mengelola preferensi. | [Buka web](https://nurza.ai.id/chat) · [Panduan pengembangan](docs/development.md) |
 | [Desktop](desktop/) | Membuka NURZA di jendela tersendiri dengan menu bawaan dan pintasan papan ketik. | [Bangun dengan Rust dan Tauri](desktop/README.md) |
+| [Terminal](cli/) | Ajukan pertanyaan lewat terminal atau teruskan teks dari perintah lain. | [Pasang CLI Rust](cli/README.md) |
 | [VS Code](extensions/vscode/) | Memilih kode, meninjau teks yang akan dikirim lalu meminta penjelasan, ulasan atau usulan tes. | [Bangun ekstensi](extensions/vscode/README.md) |
 
-Web sudah dapat digunakan. Desktop dan VS Code masih berupa pratinjau kode sumber. Desktop sudah diuji di Mac dengan Apple Silicon. **VS Code wajib memakai akun NURZA terdaftar** dan memerlukan layanan penyambungan akun yang sesuai.
+Web sudah dapat digunakan. Desktop, CLI dan VS Code masih berupa pratinjau kode sumber. Desktop sudah diuji di Mac dengan Apple Silicon. **Permintaan AI di VS Code dan CLI wajib memakai akun NURZA terdaftar** dan memerlukan layanan penyambungan akun yang sesuai.
+
+## Dari terminal
+
+Jalankan di direktori utama repo dengan Rust terpasang. Pratinjau ini tidak mengirim data.
+
+```sh
+cargo install --locked --path cli
+nurza ask --preview "Jelaskan fungsi ini"
+```
+
+Di VS Code, pilih kode dan jalankan **NURZA: Ubah kode pilihan**. Periksa perbandingan lalu klik **Terapkan**. Gunakan Undo bila ingin kembali.
 
 ## Coba fiturnya
 

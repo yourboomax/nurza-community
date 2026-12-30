@@ -45,7 +45,11 @@ pre {white-space:pre-wrap; overflow-wrap:anywhere; margin:0; tab-size:4; word-br
   unicode-bidi:plaintext;
 }
 #answer {font:inherit; user-select:text; unicode-bidi:plaintext}
-#result {margin:1.5em 0 0}
+#result, #proposal {margin:1.5em 0 0}
+#proposal h3 {font-size:.95em; margin:14px 0 6px}
+#proposal pre {padding:12px; max-height:42vh; overflow:auto; border-inline-start:3px solid; border-radius:3px; font:var(--vscode-editor-font-size,13px)/1.6 var(--vscode-editor-font-family,monospace); unicode-bidi:plaintext}
+#before {background:var(--vscode-diffEditor-removedTextBackground,#cd31311f);border-color:var(--vscode-gitDecoration-deletedResourceForeground,#aa3939)}
+#after {background:var(--vscode-diffEditor-insertedTextBackground,#1592561f);border-color:var(--vscode-gitDecoration-addedResourceForeground,#177043)}
 #state {font-size:.95em; margin:1em 0; color:var(--vscode-descriptionForeground,#64666c)}
 #state.error{color:var(--vscode-errorForeground,#a32227)}
 .actions {margin-top:1.2em}
@@ -57,8 +61,8 @@ button {
 }
 button:hover {background:var(--vscode-button-secondaryHoverBackground,#d9dbe2)}
 button:active {filter:brightness(.93)}
-#confirm {background:var(--vscode-button-background,#2055b0);color:var(--vscode-button-foreground,white)}
-#confirm:hover {background:var(--vscode-button-hoverBackground,#17428d)}
+#confirm, #apply {background:var(--vscode-button-background,#2055b0);color:var(--vscode-button-foreground,white)}
+#confirm:hover, #apply:hover {background:var(--vscode-button-hoverBackground,#17428d)}
 :focus-visible {outline:2px solid var(--vscode-focusBorder,#4683ec); outline-offset:3px}
 [hidden] {display:none!important}
 footer {margin-top:2em; padding-top:1em; font-size:.9em; border-top:1px solid var(--vscode-panel-border,#ddd)}
@@ -95,19 +99,31 @@ footer {margin-top:2em; padding-top:1em; font-size:.9em; border-top:1px solid va
       <h2 id="heading">Jawaban NURZA</h2>
       <pre id="answer" tabindex="0"></pre>
     </section>
+    <section id="proposal" hidden aria-labelledby="changes">
+      <h2 id="changes">Perubahan yang diusulkan</h2>
+      <h3 id="previous">Sebelum</h3>
+      <pre id="before" tabindex="0" aria-labelledby="previous"></pre>
+      <h3 id="next">Sesudah</h3>
+      <pre id="after" tabindex="0" aria-labelledby="next"></pre>
+      <p class="muted">Hanya pilihan semula yang akan diganti. Periksa hasilnya dan gunakan Undo untuk membatalkan.</p>
+      <div class="actions">
+        <button id="compare" type="button">Buka perbandingan</button>
+        <button id="apply" type="button">Terapkan</button>
+      </div>
+    </section>
   </main>
   <footer>Inisiatif UNH IT Center · Periksa kode sebelum digunakan.</footer>
   <script nonce="${nonce}">
   (() => {
     const editor = acquireVsCodeApi();
     const byId = id => document.getElementById(id);
-    for (const button of ["confirm", "stop", "close"]) {
+    for (const button of ["confirm", "stop", "close", "compare", "apply"]) {
       byId(button).addEventListener("click", event => {
         if (event.isTrusted) editor.postMessage(button);
       });
     }
     window.addEventListener("message", event => {
-      const {phase, message, answer} = event.data || {};
+      const {phase, message, answer, proposal} = event.data || {};
       if (!["review","pending","failed","done","stopped"].includes(phase)) return;
       const reviewing = phase === "review";
       const wasReviewing = !byId("confirm").hidden;
@@ -123,6 +139,11 @@ footer {margin-top:2em; padding-top:1em; font-size:.9em; border-top:1px solid va
       byId("state").className = phase === "failed" ? "error" : "";
       byId("result").hidden = !answer;
       byId("answer").textContent = answer || "";
+      const editable = phase === "done" && typeof proposal?.before === "string" && typeof proposal?.after === "string";
+      byId("proposal").hidden = !editable;
+      byId("before").textContent = editable ? proposal.before : "";
+      byId("after").textContent = editable ? proposal.after : "";
+      if (editable && wasPending) byId("before").focus();
     });
     editor.postMessage("ready");
   })();

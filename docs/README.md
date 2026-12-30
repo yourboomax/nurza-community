@@ -39,7 +39,13 @@ Open **Pengaturan → Memori & akses offline** to review notes. Choose **Tanya d
 
 ## Use VS Code
 
-The editor preview requires a registered account. Select **NURZA: Masuk** in the Command Palette and approve the code on your own device in **Pengaturan → VS Code**. If that menu is unavailable on the live site, pairing is not enabled there yet. Never share a code or approve someone else's device.
+The editor preview requires a registered account. Select **NURZA: Masuk** in the Command Palette and approve the code on your own device in **Pengaturan → VS Code dan CLI**. If that menu is unavailable on the live site, pairing is not enabled there yet. Never share a code or approve someone else's device.
+
+Select **NURZA: Ubah kode pilihan** to [review an edit](../extensions/vscode/README.md#edit-a-selection). Check the comparison before selecting **Terapkan**. Use Undo in the source file to revert.
+
+## Use the CLI
+
+[Install the terminal client](../cli/README.md), then use `nurza login` to link your own account. Choose **Terminal (CLI)** in the approval form. Use `nurza ask --preview` to check text locally before sending it.
 
 ## Report an answer
 

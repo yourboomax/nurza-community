@@ -1,8 +1,8 @@
 {
   "name": "nurza",
   "displayName": "NURZA",
-  "version": "0.2.0",
-  "description": "Hubungkan akun NURZA, tinjau kode pilihan dan tanyakan setelah Anda menyetujuinya.",
+  "version": "0.3.0",
+  "description": "Tanya, tinjau, bandingkan, dan terapkan usulan perubahan ke kode pilihan dengan akun NURZA.",
   "publisher": "yourboomax",
   "homepage": "https://github.com/yourboomax/nurza-community/tree/main/extensions/vscode",
   "repository": {
@@ -43,6 +43,12 @@
       {
         "command": "nurza.ask",
         "title": "Tanya tentang kode pilihan",
+        "category": "NURZA",
+        "enablement": "editorHasSelection && isWorkspaceTrusted"
+      },
+      {
+        "command": "nurza.edit",
+        "title": "Ubah kode pilihan",
         "category": "NURZA",
         "enablement": "editorHasSelection && isWorkspaceTrusted"
       },
@@ -105,6 +111,10 @@
           "group": "tools@1"
         },
         {
+          "command": "nurza.edit",
+          "group": "tools@1.5"
+        },
+        {
           "command": "nurza.explain",
           "group": "tools@2"
         },
@@ -138,7 +148,9 @@
     "LICENSE.txt",
     "CHANGELOG.md",
     "out/panel.js",
-    "out/review.js"
+    "out/review.js",
+    "out/changes.js",
+    "out/editor.js"
   ],
   "devDependencies": {
     "@types/node": "^22.0.0",

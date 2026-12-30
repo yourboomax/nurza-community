@@ -10,7 +10,7 @@ export type Quota={limit:number;used:number;remaining:number}
 export type Access=Identity&{registered:boolean;transferred:boolean;recoveryCode?:string}
 export type MemberForm={mode:AuthMode;name:string;username:string;password:string;code:string}
 export type Identity = {accounts:boolean;authMode?:'public';emailLogin?:boolean;googleLogin?:boolean;quota?:Quota|null;account:Account|null; threads:Chat[]; preview:boolean; online:boolean; research:boolean; pictures?:'native'|'illustration'|false}
-export type EditorDevice={id:string;createdAt:string;expires:string;active:boolean}
+export type EditorDevice={id:string;client?:"cli"|"vscode";createdAt:string;expires:string;active:boolean}
 export type Device = {id:string;label:string;current:boolean;seen:string}
 export type Ticket = {email:string; previewLink?:string}
 export class RequestError extends Error {
@@ -80,7 +80,7 @@ export const api={
  saveMemory:(owner:string,text:string,id?:string,previous?:string)=>json<import('../../shared/memory.ts').MemoryNote[]>('account/memories'+(id?'/'+id:''),id?'PUT':'POST',{text,previous},owner),
  deleteMemory:(owner:string,id:string,previous?:string)=>json<import('../../shared/memory.ts').MemoryNote[]>('account/memories/'+id,'DELETE',{previous},owner),
  editors:(owner:string)=>json<EditorDevice[]>('account/editor','GET',undefined,owner),
- allowEditor:(owner:string,code:string)=>json<EditorDevice[]>('account/editor','POST',{code,confirm:true},owner),
+ allowEditor:(owner:string,code:string,client:'cli'|'vscode')=>json<EditorDevice[]>('account/editor','POST',{code,confirm:true,...(client==='cli'?{client}:{})},owner),
  revokeEditor:(owner:string,id:string)=>json<EditorDevice[]>('account/editor/'+id,'DELETE',{},owner),
  devices:(owner:string)=>json<Device[]>('account/sessions','GET',undefined,owner),
  revoke:(owner:string,id:string)=>json('account/sessions/'+id,'DELETE',{},owner),

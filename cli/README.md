@@ -1,0 +1,55 @@
+# NURZA CLI
+
+Run temporary coding conversations from a terminal. The Rust client reads the question and any text you deliberately pipe to it. It never walks your project, applies edits or runs a reply. For reviewed changes inside an editor, use [NURZA for VS Code](../extensions/vscode/README.md#edit-a-selection).
+
+**Source preview 0.1.0.** Sending a question requires a registered NURZA account and a service that supports terminal pairing. The help, version and preview commands work offline.
+
+## Install from this repository
+
+Use stable Rust 1.92 or later with Cargo. Run from the repository root.
+
+```sh
+cargo install --locked --path cli
+nurza --version
+nurza --help
+```
+
+Cargo normally places the executable under `$HOME/.cargo/bin`. Use `cargo uninstall nurza-cli` to remove a Cargo installation. Sign out before uninstalling.
+
+## Try it offline
+
+```sh
+printf '%s\n' 'fn double(x: u32) -> u32 { x * 2 }' | nurza ask --preview "What happens on overflow?"
+```
+
+The command prints the exact prompt. No account check or network request occurs. Use sample data. Shell history, terminal scrollback and process arguments may be visible to other tools on your device.
+
+## Connect an account
+
+1. Run `nurza login`. Use `nurza login --open` to also open the official site in your default browser.
+2. Visit [NURZA](https://nurza.ai.id/chat#cli), sign in and open **Pengaturan → VS Code dan CLI**. Select **Terminal (CLI)**. Enter only the code from your own terminal within five minutes. Never approve a code sent by someone else.
+3. Run `nurza status` and match the six-character connection identifier on the web. Each terminal login has its own grant. The CLI does not reuse an editor or browser credential.
+4. Run `nurza logout` to revoke access and clear your local credential. If offline, also revoke the connection from web settings. A link ends when its approving web session expires or is revoked, and after at most 30 days.
+
+The CLI uses the operating system credential store through [keyring](https://docs.rs/keyring/3.6.3/keyring/). macOS uses Keychain. Windows uses Credential Manager. Linux uses its kernel keyring, which can clear credentials when a session ends. The macOS Apple Silicon build has been tested. No plaintext fallback is provided. If account linking is unavailable, the client remains signed out.
+
+## Ask a question
+
+```sh
+nurza ask "Explain borrowing in Rust with a small example"
+cat example.rs | nurza ask "Suggest a boundary test"
+nurza
+```
+
+In interactive mode each question starts a fresh temporary conversation. Type `/exit` to leave or press Ctrl+C to stop. Piped input is shown for confirmation before sending. `--yes` permits sending piped input without a second prompt. Use it only for material you have already reviewed. `--preview` always takes priority. Limit the question to 1,000 characters and a snippet to 16,000 UTF-16 code units. The client accepts UTF-8 text. Remove secrets and personal information yourself.
+
+## Verify a change
+
+```sh
+cargo fmt --manifest-path cli/Cargo.toml --check
+cargo clippy --manifest-path cli/Cargo.toml --locked --all-targets -- -D warnings
+cargo test --manifest-path cli/Cargo.toml --locked
+cargo build --manifest-path cli/Cargo.toml --locked --release
+```
+
+The suite uses local fixtures for device approval, streaming and revocation. The tests make no live account changes. [Public contribution guide](../CONTRIBUTING.md) · [License](../LICENSE)
