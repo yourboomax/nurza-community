@@ -108,11 +108,13 @@ async function verify(vault: Vault, signal: AbortSignal, network: Network) {
     );
     const state = (await response.json()) as {
       connected?: boolean;
+      client?: string;
       id?: string;
       expires?: string;
     };
     if (
       state?.connected !== true ||
+      (state.client !== undefined && state.client !== "vscode") ||
       typeof state.id !== "string" ||
       !/^[a-f0-9-]{36}$/.test(state.id) ||
       !state.expires ||

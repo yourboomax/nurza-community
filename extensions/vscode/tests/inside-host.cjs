@@ -21,7 +21,17 @@ exports.run = async () => {
   assert.equal(vscode.workspace.isTrusted, true);
   const ext = vscode.extensions.getExtension("yourboomax.nurza");
   assert.ok(ext);
+  // Exercise the actual provider registered by activation, without handling a real OS link.
+  const actions = require("../out/editor");
+  const install = actions.comparisons;
+  let pair;
+  actions.comparisons = (context) => {
+    const create = install(context);
+    pair = create();
+    return create;
+  };
   await ext.activate();
+  actions.comparisons = install;
   assert.ok(ext.isActive);
   const commands = (await vscode.commands.getCommands(true)).filter((id) =>
     id.startsWith("nurza."),
@@ -77,7 +87,37 @@ exports.run = async () => {
   editor.selection = new vscode.Selection(line.range.start, line.range.end);
   const change = capture(editor);
   const newer = "const second = first + 9;";
+  await pair.open(line.text, newer, doc.languageId, vscode.ViewColumn.One);
+  const diff = vscode.window.tabGroups.all
+    .flatMap((group) => group.tabs)
+    .find(
+      (tab) =>
+        tab.input instanceof vscode.TabInputTextDiff &&
+        tab.input.original.scheme === "nurza-change",
+    );
+  assert.ok(diff, "Native selection comparison must open");
+  assert.equal(
+    (await vscode.workspace.openTextDocument(diff.input.original)).getText(),
+    line.text,
+  );
+  assert.equal(
+    (await vscode.workspace.openTextDocument(diff.input.modified)).getText(),
+    newer,
+  );
+  assert.equal(doc.getText(), source);
   await change.apply(newer, () => true);
+  pair.dispose();
+  const diffOpen = () =>
+    vscode.window.tabGroups.all.some((group) =>
+      group.tabs.some(
+        (tab) =>
+          tab.input instanceof vscode.TabInputTextDiff &&
+          tab.input.original.toString() === diff.input.original.toString(),
+      ),
+    );
+  for (let i = 0; i < 60 && diffOpen(); i++) await delay(50);
+  assert.ok(!diffOpen(), "Discard the temporary diff when its panel closes");
+  assert.ok(!doc.isClosed);
   assert.equal(doc.getText(), source.replace("first + 4", "first + 9"));
   await assert.rejects(() => change.apply("ignored", () => true), /berubah/);
   await vscode.commands.executeCommand("undo");

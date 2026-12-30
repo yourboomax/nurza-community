@@ -41,6 +41,8 @@ cargo install --locked --path cli
 nurza ask --preview "How do I test a Rust function?"
 ```
 
+To edit in VS Code, select a block in a trusted project and run `nurza edit` in your terminal. Describe the change in the editor, check the diff, then choose **Terapkan**.
+
 [Sign in and ask a question](cli/README.md#connect-an-account) · [Edit a selection in VS Code](extensions/vscode/README.md#edit-a-selection)
 
 ## Explore the features

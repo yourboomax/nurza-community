@@ -295,3 +295,21 @@ test("Project metadata and the community command point to the same public client
   assert.equal(pkg.bugs.url, community + "/issues");
   assert.equal(home, "https://nurza.ai.id/chat");
 });
+
+test("VS Code never adopts a grant labeled for another client", async () => {
+  const state = await ok().json();
+  const current = secrets(secret());
+  assert.equal(
+    await session(current, signal(), async () =>
+      Response.json({ ...state, client: "vscode" }),
+    ),
+    id,
+  );
+  await assert.rejects(
+    session(current, signal(), async () =>
+      Response.json({ ...state, client: "cli" }),
+    ),
+    (error) => error.message === loginMessage,
+  );
+  assert.equal(await current.get(), undefined);
+});

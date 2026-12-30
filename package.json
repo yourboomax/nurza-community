@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Web, desktop and Visual Studio Code clients for NURZA",
+  "description": "Web, desktop, terminal and Visual Studio Code clients for NURZA",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/yourboomax/nurza-community.git"

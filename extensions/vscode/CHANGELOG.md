@@ -2,6 +2,8 @@
 
 ## 0.3.0 · Preview
 
+- Start a selection edit from the terminal with `nurza edit` and confirm in the editor.
+- Discard the temporary diff when closing its panel and reject selections changed during sign-in.
 - Review a replacement in the panel or native diff view.
 - Apply a single selection in one undoable edit after confirming the account and document version.
 

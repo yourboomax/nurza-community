@@ -99,3 +99,63 @@ test("A closed, modified or untrusted document is never the target", () => {
   ])
     assert.throws(() => ensureCurrent(...args), Notice);
 });
+
+test("Terminal requests cannot supply code or trigger an edit without approval", async () => {
+  const { editorLink } = require("../out/changes");
+  const pkg = require("../package.json");
+  assert.ok(pkg.activationEvents.includes("onUri"));
+  const link = {
+    scheme: "vscode",
+    authority: pkg.publisher + "." + pkg.name,
+    path: "/edit",
+    query: "",
+    fragment: "",
+  };
+  let approved = false,
+    trusted = true,
+    asked = 0,
+    started = 0;
+  const open = editorLink(
+    () => trusted,
+    async () => {
+      asked++;
+      return approved;
+    },
+    async () => {
+      started++;
+    },
+  );
+  for (const change of [
+    { scheme: "https" },
+    { authority: "another.id" },
+    { path: "/apply" },
+    { path: "/edit/f.rs" },
+    { query: "code=x" },
+    { fragment: "text" },
+  ])
+    await open({ ...link, ...change });
+  assert.equal(asked, 0);
+  await open(link);
+  assert.equal(asked, 1);
+  assert.equal(started, 0);
+  approved = true;
+  trusted = false;
+  await open(link);
+  assert.equal(asked, 1);
+  trusted = true;
+  await Promise.all([open(link), open(link)]);
+  assert.equal(asked, 2);
+  assert.equal(started, 1);
+  const changed = editorLink(
+    () => trusted,
+    async () => {
+      trusted = false;
+      return true;
+    },
+    async () => {
+      started++;
+    },
+  );
+  await changed(link);
+  assert.equal(started, 1);
+});

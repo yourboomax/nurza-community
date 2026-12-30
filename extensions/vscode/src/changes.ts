@@ -48,3 +48,39 @@ export function ensureCurrent(
       "Dokumen, sesi atau ruang kerja berubah. Pilih ulang kode. Tidak ada perubahan diterapkan.",
     );
 }
+
+type Link = {
+  scheme: string;
+  authority: string;
+  path: string;
+  query: string;
+  fragment: string;
+};
+
+// Any application can open a URI. Accept only a request to show the local
+// editor prompt. An external URI can never supply a task, selection or grant.
+export function editorLink(
+  available: () => boolean,
+  allow: () => PromiseLike<boolean>,
+  start: () => Promise<void>,
+) {
+  let asking = false;
+  return async (uri: Link) => {
+    if (
+      asking ||
+      uri.scheme !== "vscode" ||
+      uri.authority !== "yourboomax.nurza" ||
+      uri.path !== "/edit" ||
+      uri.query !== "" ||
+      uri.fragment !== "" ||
+      !available()
+    )
+      return;
+    asking = true;
+    try {
+      if ((await allow()) && available()) await start();
+    } finally {
+      asking = false;
+    }
+  };
+}

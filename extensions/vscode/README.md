@@ -24,6 +24,10 @@ The extension accepts one selection up to 16,000 characters and a question up to
 
 The extension refuses incomplete or ambiguous code blocks. It checks the current document version, workspace trust and account connection again. If the document changed, select the code again. Closing the panel discards the proposal. It never edits another file or runs the generated code.
 
+### Start from your terminal
+
+With the [NURZA CLI](https://github.com/yourboomax/nurza-community/tree/main/cli) installed, select code in the active VS Code window and run `nurza edit`. Approve the request only if you just started it. This opens the same edit command with no attached text or credential. The editor uses its own account connection. If you have several windows open, check the active selection before continuing.
+
 ## Disconnect
 
 Choose **NURZA: Keluar** in the editor or **Pengaturan → VS Code dan CLI → Cabut** on the web. VS Code stores the connection in SecretStorage. The grant expires after at most 30 days or when the approving web session ends, whichever comes first. It cannot read saved chats, memories or account files. **Buka NURZA di browser** opens the website without forwarding a selection.
