@@ -1,105 +1,251 @@
-import {useState,useEffect,useRef,useLayoutEffect} from 'react'
-import {ArrowRight,ChevronDown,Menu,X,Plus,Minus} from 'lucide-react'
-import {Invitation} from '../components/Invitation'
-import {Brand,University} from '../components/Brand'
-import {Composer,Suggestions} from '../components/chat/Composer'
-import {Current} from '../components/Current'
-import {type Common} from '../chat/useSession'
-import {Film} from '../vision/Film'
-import {Story} from '../vision/Story'
-import {team} from '../vision/team'
-import {go} from '../lib/navigation'
-import campus from '../assets/gedung-unh.webp'
-import poster from '../vision/world.jpg'
+import { useState } from 'react'
+import {
+  ArrowRight,
+  BookOpen,
+  ChevronDown,
+  FileText,
+  Image,
+  MessagesSquare,
+  ShieldCheck,
+  SlidersHorizontal,
+  UserRound,
+} from 'lucide-react'
+import { Brand, University } from '../components/Brand'
+import { Composer, Suggestions } from '../components/chat/Composer'
+import { Current } from '../components/Current'
+import type { Common } from '../chat/useSession'
+import { Film } from '../vision/Film'
+import { Story } from '../vision/Story'
+import { team } from '../vision/team'
+import { Reader } from '../guide/Reader'
+import { useLabels, type ReaderLanguage } from '../guide/language'
+import campus from '../assets/kampus-senja.webp'
+import river from '../assets/batanghari.webp'
 
-const questions=[
- ['Bagaimana cara mulai mengobrol?', 'Ketik pertanyaan Anda di halaman ini. Tekan Enter atau tombol kirim. Gunakan Shift dan Enter untuk membuat baris baru. Sebagai tamu, Anda punya 10 pesan per profil browser, termasuk chat sementara. Setelah itu, masuk atau daftar gratis untuk melanjutkan.'],
- ['Apa manfaat membuat akun?', 'Riwayat bisa dibuka di perangkat lain setelah Anda masuk. Saat membuat akun, Anda bisa memilih untuk memindahkan chat tamu di browser ini. Chat sementara tidak disimpan.'],
- ['Apa bedanya Riset, Coding, dan Reasoning?', 'Klik tombol + di kolom chat. Coding ada di menu Lainnya. Riset menelusuri dan membandingkan sumber web. Coding membantu menyusun atau memperbaiki kode. Reasoning menampilkan ringkasan langkah penyelesaian. Tingkat Default, Medium, dan High dapat dipilih secara terpisah.'],
- ['Bisakah NURZA membuat gambar?', 'Klik + lalu Buat gambar untuk membuat ilustrasi. Mode Otomatis mengutamakan foto realistis jika Anda tidak menyebutkan gaya. Jika layanan foto belum tersedia, jatah pesan tidak berkurang. Anda bisa menambahkan foto referensi dan mengunduh hasil ilustrasi sebagai PNG. Unduh sebelum menutup tab, terutama saat memakai chat sementara.'],
- ['Berkas apa yang bisa saya gunakan?', 'Tekan tombol tambah untuk memilih foto, PDF berisi teks, DOCX, ZIP, berkas teks atau kode. Untuk ZIP, pilih dulu isinya di browser. Chat biasa mengirim cuplikan teks atau gambar yang diperkecil. Jika Anda memilih Simpan ke akun, berkas asli disimpan terpisah. Total 200 MB per akun.'],
- ['Bagaimana privasi chat saya?', 'Chat tamu disimpan di browser. Gunakan Chat sementara untuk percakapan tanpa riwayat. Pesan diproses penyedia AI, jadi hindari mengirim data pribadi atau kredensial.'],
-]
-export function Home({model,modal,hash}: Common&{hash:string}){
- const [mobile,show]=useState(false),[more,drop]=useState(false)
- const [active,select]=useState(0)
- const [raised,raise]=useState(false)
- const scroller=useRef<HTMLElement>(null)
- useLayoutEffect(()=>{
-  if(hash){
-    const jump=()=>{const el=document.getElementById(hash);if(el)scroller.current?.scrollTo({top:el.offsetTop-64,behavior:'instant'})}
-    jump();const id=window.setTimeout(jump,100);return()=>clearTimeout(id)
-  }
-  scroller.current?.scrollTo(0,0)
- },[hash])
- useEffect(()=>{
-  function escape(e:KeyboardEvent){if(e.key==='Escape'){show(false);drop(false)}}
-  const close=(e:PointerEvent)=>{if(!(e.target as HTMLElement).closest('.nav-more'))drop(false);if(!(e.target as HTMLElement).closest('.site-header'))show(false)}
-  document.addEventListener('keydown',escape);document.addEventListener('pointerdown',close)
-  return()=>{document.removeEventListener('keydown',escape);document.removeEventListener('pointerdown',close)}
- },[])
- function action(e:React.MouseEvent<HTMLElement>){
-   const a=(e.target as HTMLElement).closest('a')
-   if(!a)return
-   show(false);drop(false)
-   if(a.pathname==='/'&&a.hash){
-    e.preventDefault()
-    history.replaceState(null,'',a.hash)
-    const el=document.getElementById(a.hash.slice(1))
-    if(el)scroller.current?.scrollTo({top:el.offsetTop-64,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'})
-   }else if(a.getAttribute('href')==='/'){scroller.current?.scrollTo(0,0)}
- }
- function start(){
-   if(model.privateChat)model.ephemeral()
-   model.choose()
- }
- return <main className="front" ref={scroller} onScroll={e=>raise(e.currentTarget.scrollTop>50)}>
-   <header className={'site-header'+(raised?' raised':'')} onClick={action}>
-    <Brand/>
-    <nav className={'site-nav'+(mobile?' show':'')} aria-label="Navigasi utama">
-      <a href="/chat">Chat</a>
-      <a href="/#cerita">Cerita</a>
-      <a href="/#dokumentasi">Panduan</a>
-      <div className="nav-more"><button aria-expanded={more} onClick={()=>drop(!more)}>Tentang <ChevronDown size={14}/></button>
-        {more&&<div className="popup"><a href="/#visi">Visi NURZA</a><a href="/#kampus">Universitas Nurdin Hamzah</a><a href="/#tim">Tim pengembang</a><button onClick={()=>{drop(false);show(false);modal('privacy')}}>Privasi</button></div>}
+function Questions({ accounts }: { accounts: boolean }) {
+  const labels = useLabels()
+  const t = (id: string, en: string) => (labels.lang === 'id' ? id : en)
+  const [active, select] = useState('')
+  const questions = [
+    {
+      path: 'chat-pertama',
+      icon: MessagesSquare,
+      title: t('Bagaimana cara mulai mengobrol?', 'How do I start a conversation?'),
+      body: t(
+        'Tulis pertanyaan Anda di kolom pesan. Tekan Enter atau tombol kirim. Untuk membuat baris baru di komputer, tekan Shift dan Enter bersamaan. Sebagai tamu, Anda bisa mengirim 10 pesan per profil browser, termasuk chat sementara.',
+        'Type your question in the message box and press Enter or the send button. Hold Shift and press Enter for a new line on a computer. As a guest, you can send 10 messages per browser profile, including temporary chats.',
+      ),
+      link: t('Memulai chat pertama', 'Start your first chat'),
+    },
+    {
+      path: 'akun',
+      icon: UserRound,
+      title: t('Apa manfaat membuat akun?', 'Why create an account?'),
+      body: t(
+        'Setelah masuk, Anda bisa melanjutkan percakapan di perangkat lain. Saat mendaftar, Anda dapat memilih untuk membawa riwayat chat tamu dari browser ini. Chat sementara tetap di luar riwayat.',
+        'Sign in to continue a conversation on another device. When you register, you can bring over guest chat history from this browser. Temporary conversations stay out of your history.',
+      ),
+      link: t('Akun dan akses', 'Account access'),
+    },
+    {
+      path: 'mode',
+      icon: SlidersHorizontal,
+      title: t(
+        'Apa bedanya Riset, Coding, dan Reasoning?',
+        'How do Research, Coding, and Reasoning differ?',
+      ),
+      body: t(
+        'Riset membandingkan informasi dari sumber web. Coding membantu Anda membaca dan memperbaiki kode. Reasoning membantu memecahkan soal bertahap. Di beranda, pilih Otomatis di sebelah klip kertas untuk mengganti mode.',
+        'Research compares information from web sources. Coding helps you read and fix code. Reasoning works through a problem in steps. On the home page, select Automatic next to the paperclip to change modes.',
+      ),
+      link: t('Memilih mode jawaban', 'Compare chat modes'),
+    },
+    {
+      path: 'gambar',
+      icon: Image,
+      title: t('Bisakah NURZA membuat gambar?', 'Can NURZA create images?'),
+      body: t(
+        'Jika tersedia, pilih Buat gambar lewat ikon klip kertas. Jelaskan subjek dan suasananya, lalu tambahkan foto referensi jika perlu. Simpan hasilnya sebagai PNG sebelum menutup tab.',
+        'When available, choose Create image from the paperclip menu. Describe your subject and the mood you want, with an optional reference photo. Save the PNG before closing your tab.',
+      ),
+      link: t('Membuat gambar pertama', 'Create your first image'),
+    },
+    {
+      path: 'berkas',
+      icon: FileText,
+      title: t('Berkas apa yang bisa saya gunakan?', 'Which files can I attach?'),
+      body: t(
+        'Pilih ikon klip kertas untuk melampirkan foto, PDF, DOCX, ZIP, teks, atau kode. Anda bisa memilih isi ZIP yang ingin dibaca. Berkas asli yang Anda simpan ke akun memiliki kuota terpisah sebesar 200 MB.',
+        'Use the paperclip to attach photos, PDFs, DOCX files, ZIP archives, text, or code. You can select which items to read in a ZIP archive. Original files you save to your account share a separate 200 MB allowance.',
+      ),
+      link: t('Format dan batas ukuran', 'Formats and file size limits'),
+    },
+    {
+      path: 'privasi',
+      icon: ShieldCheck,
+      title: t('Bagaimana privasi chat saya?', 'How private are my chats?'),
+      body: t(
+        'Riwayat chat tamu tersimpan di browser ini. Pilih Chat sementara untuk mengobrol tanpa menyimpan riwayat. Penyedia AI tetap memproses pesan untuk menjawabnya. Hindari membagikan informasi pribadi atau kata sandi.',
+        'Guest history is stored in this browser. Choose a temporary chat to keep a conversation out of your history. AI providers still process your messages to generate answers. Keep personal details and passwords private.',
+      ),
+      link: t('Mengelola privasi', 'Manage chat privacy'),
+    },
+  ]
+  return (
+    <section id="dokumentasi" className="landing-questions" aria-labelledby="faq-title" tabIndex={-1}>
+      <h2 id="faq-title">{t('Pertanyaan umum', 'Frequently asked questions')}</h2>
+      <div className="answers">
+        {questions
+          .filter((q) => accounts || q.path !== 'akun')
+          .map(({ path, title, body, link, icon: Icon }) => {
+            const open = active === path
+            return (
+              <div key={path} className="answer">
+                <h3>
+                  <button
+                    type="button"
+                    onClick={() => select(open ? '' : path)}
+                    aria-expanded={open}
+                    aria-controls={'answer-' + path}
+                  >
+                    <Icon size={19} />
+                    {title}
+                    <ChevronDown size={18} />
+                  </button>
+                </h3>
+                <div id={'answer-' + path} hidden={!open}>
+                  <p>{body}</p>
+                  <a href={'/docs/' + path}>
+                    {link} <ArrowRight size={15} />
+                  </a>
+                </div>
+              </div>
+            )
+          })}
       </div>
-    </nav>
-    <div className="site-cta">
-     {model.account||!model.identity.accounts?<button className="primary" onClick={()=>go('/chat')}>{model.account?'Buka chat':'Mulai chat'} <ArrowRight size={16}/></button>:<><a className="plain" href="/masuk">Masuk</a><a className="primary" href="/daftar">Daftar gratis</a></>}
-     <button className="icon-btn mobile-trigger" aria-label={mobile?'Tutup menu':'Buka menu'} aria-expanded={mobile} onClick={()=>show(!mobile)}>{mobile?<X/>:<Menu/>}</button>
-    </div>
-   </header>
-   <section className="home-hero">
-     <div className="river-field"><Current/></div>
-     <div className="hero-inner">
-       <Invitation page="home"/>
-       <Composer {...{model,modal}} empty home/>
-       {!model.data.draft&&!model.data.files.length&&<Suggestions model={model}/>}
-     </div>
-     <div className="hero-edge"><University/></div>
-   </section>
-   <section className="story-intro editorial" id="visi">
-     <div className="editorial-row"><h2>Dari tepi Batanghari.</h2><p>Kenapa sungai berkelok? Satu pertanyaan kecil bisa membawa kita dari tepian sungai di Jambi ke cara kerja alam. Mulailah dari hal yang Anda lihat hari ini.</p></div>
-     <div className="film-poster"><img src={poster} loading="lazy" alt="Pemandangan bumi dalam film NURZA"/><Film/></div>
-   </section>
-   <Story/>
-   <section id="dokumentasi" className="guide editorial">
-     <h2>Panduan NURZA</h2>
-     <div>{questions.filter((_,i)=>model.identity.accounts||i!==1).map(([title,body],i)=><div className="faq-row" key={title}>
-       <h3><button aria-controls={'faq-'+i} aria-expanded={i===active} onClick={()=>select(active===i?-1:i)}>{title}{active===i?<Minus/>:<Plus/>}</button></h3>
-       <p id={'faq-'+i} hidden={active!==i}>{body}</p>
-     </div>)}</div>
-   </section>
-   <section id="kampus" className="editorial school">
-    <img src={campus} alt="Gedung Universitas Nurdin Hamzah" loading="lazy"/>
-    <div><University/><h2>AI dari Jambi,<br/>untuk siapa saja.</h2><p>NURZA dikembangkan di Universitas Nurdin Hamzah. Belajar, uji gagasan, atau tanyakan hal sederhana yang belum sempat Anda cari tahu.</p>
-      <button className="primary" onClick={start}>Mulai chat <ArrowRight size={17}/></button>
-    </div>
-   </section>
-   <footer className="home-footer" id="tim" onClick={action}>
-    <div className="project-credit"><Brand/><span>Inisiatif UNH IT Center</span></div>
-    {team.map(t=><div key={t.name}><span>{t.role}</span> {t.name}</div>)}
-    <div><a href="/#dokumentasi">Panduan</a><a href="/privasi.html" target="_self">Privasi</a><a href="/chat">Chat</a></div>
-   </footer>
- </main>
+      <a className="full-guide" href="/docs">
+        <BookOpen size={17} />
+        {t('Baca panduan lengkap', 'Read all guides')}
+        <ArrowRight size={15} className="reader-jump" />
+      </a>
+    </section>
+  )
+}
+
+export function Home({
+  model,
+  modal,
+  hash,
+  language,
+}: Common & { hash: string; language: ReaderLanguage }) {
+  const { labels, lang } = language
+  const t = (id: string, en: string) => (lang === 'id' ? id : en)
+  const chat = model.data.current ? '/chat/' + model.data.current : '/chat'
+  const intro = t(
+    'NURZA membantu Anda memahami materi, menyusun tulisan, dan membuat gambar dari ide sederhana.',
+    'Use NURZA to understand a new topic, work on a draft, or turn a simple idea into an image.',
+  )
+  return (
+    <Reader
+      model={model}
+      language={language}
+      route="/"
+      hash={hash}
+      title="Universitas Nurdin Hamzah"
+      description={intro}
+    >
+      <main id="isi" tabIndex={-1}>
+        <section className="landing-hero" aria-labelledby="landing-title">
+          <div className="river-field" aria-hidden="true">
+            <Current />
+          </div>
+          <University />
+          <h1 id="landing-title" tabIndex={-1}>
+            {t('Hari ini, kita bahas apa?', 'What’s on your mind today?')}
+          </h1>
+          <p>{intro}</p>
+          <Composer model={model} modal={modal} empty home />
+          {!model.data.draft && !model.data.files.length && <Suggestions model={model} />}
+        </section>
+        <section className="landing-screen" id="visi" aria-labelledby="film-title" tabIndex={-1}>
+          <img src={river} alt={labels.river} width="1983" height="793" fetchPriority="high" />
+          <div>
+            <h2 id="film-title">{t('Dari tepi Batanghari.', 'On the banks of the Batanghari.')}</h2>
+            <p>
+              {t(
+                'Kenapa sungai berkelok? Ikuti satu pertanyaan dari tepi sungai di Jambi.',
+                'Why do rivers bend? Follow a question from the riverbank in Jambi.',
+              )}
+            </p>
+            <Film />
+          </div>
+        </section>
+        <Story />
+        <Questions accounts={!!model.identity.accounts} />
+        <section className="landing-campus" id="kampus" aria-labelledby="campus-title" tabIndex={-1}>
+          <img
+            src={campus}
+            width="1881"
+            height="836"
+            alt={t(
+              'Ilustrasi kampus Universitas Nurdin Hamzah di Jambi, dengan dua gedung ungu saat senja.',
+              'Two purple buildings at Universitas Nurdin Hamzah in Jambi at dusk.',
+            )}
+            loading="lazy"
+          />
+          <div>
+            <University />
+            <h2 id="campus-title">
+              {t('AI dari Jambi,', 'AI from Jambi,')}
+              <br />
+              {t('untuk siapa saja.', 'for everyone.')}
+            </h2>
+            <p>
+              {t(
+                'NURZA dikembangkan di Universitas Nurdin Hamzah untuk membantu Anda belajar, menulis, dan menguji gagasan.',
+                'We built NURZA at Universitas Nurdin Hamzah to help you learn, write, and test your ideas.',
+              )}
+            </p>
+            <a className="reader-button" href={chat}>
+              {labels.chat}
+            </a>
+          </div>
+        </section>
+      </main>
+      <footer className="landing-footer" id="tim" tabIndex={-1}>
+        <div className="landing-credit">
+          <Brand label={labels.home + ' · NURZA'} to="/#isi" />
+          <span lang="id">Inisiatif UNH IT Center</span>
+          {team.map((person) => (
+            <div key={person.name}>
+              <span>{t(person.role, 'NURZA developer')}</span>
+              <strong>{person.name}</strong>
+            </div>
+          ))}
+        </div>
+        <nav aria-label={t('Produk', 'Product')}>
+          <h2>{t('Produk', 'Product')}</h2>
+          <a href={chat}>Chat</a>
+          <a href="/fitur">{labels.features}</a>
+          {model.identity.accounts && !model.account && <a href="/masuk">{labels.login}</a>}
+        </nav>
+        <nav aria-label={labels.help}>
+          <h2>{labels.help}</h2>
+          <a href="/docs">{labels.guides}</a>
+          <a href="/#dokumentasi">{labels.faq}</a>
+          <a href="/privasi.html" target="_self">
+            {labels.privacy}
+          </a>
+        </nav>
+        <nav aria-label={labels.about}>
+          <h2>{labels.about}</h2>
+          <a href="/#visi">{t('Film NURZA', 'NURZA film')}</a>
+          <a href="/#cerita">{t('Cerita Angso Duo', 'Angso Duo story')}</a>
+          <a href="https://unh.ac.id/" target="_blank" rel="noreferrer">
+            Universitas Nurdin Hamzah
+          </a>
+        </nav>
+      </footer>
+    </Reader>
+  )
 }

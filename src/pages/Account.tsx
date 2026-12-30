@@ -1,8 +1,8 @@
 import {useEffect,useRef,useState,type FormEvent} from 'react'
 import {ArrowLeft,ArrowRight,Check,Mail,LoaderCircle,X} from 'lucide-react'
 import {AnimatePresence,motion} from 'motion/react'
-import {Brand,University,Mark} from '../components/Brand'
-import {Current} from '../components/Current'
+import {RiverPanel} from '../components/RiverPanel'
+import {Brand,University} from '../components/Brand'
 
 import {AngsoDuo} from '../vision/AngsoDuo'
 import {api,errorText,type Ticket} from '../services/api'
@@ -36,7 +36,7 @@ export function AccountPage({model,modal,page,token}:Common&{page:'masuk'|'dafta
    <div className="auth-main">
     <div className="auth-top"><Brand/><a href="/" className="icon-btn" aria-label="Kembali ke beranda"><X/></a></div>
     <AnimatePresence mode="wait" initial={false}><motion.form key={title} className="auth-form" onSubmit={submit} initial={{opacity:0,y:10}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-7}} transition={{duration:.25}}>
-      <div className="auth-icon">{ticket?<Mail/>:confirming?<Check/>:<Mark size={46}/>}</div>
+      {(ticket||confirming)&&<div className="auth-icon">{ticket?<Mail/>:<Check/>}</div>}
       <h1>{title}</h1>
       {confirming?
        <p>Konfirmasi untuk melanjutkan di browser tempat Anda meminta tautan. Lanjutkan hanya jika Anda yang meminta email ini.</p>:
@@ -56,9 +56,9 @@ export function AccountPage({model,modal,page,token}:Common&{page:'masuk'|'dafta
       <div className="auth-separator"><span>atau</span></div>
       <a href="/chat" className="secondary auth-action">Lanjut sebagai tamu</a>
     </motion.form></AnimatePresence>
-    <div className="auth-bottom"><button onClick={()=>modal('privacy')}>Privasi</button><span>·</span><a href="/#dokumentasi">Bantuan</a></div>
+    <div className="auth-bottom"><button onClick={()=>modal('privacy')}>Privasi</button><span>·</span><a href="/docs/akun" target="_blank" rel="noreferrer">Bantuan</a></div>
    </div>
-   <div className="auth-visual"><Current/><University/><div><AngsoDuo/><p>Rasa ingin tahu<br/>membawa kita<br/><em>lebih jauh.</em></p></div><span>Batanghari, Jambi</span></div>
+   <RiverPanel/>
  </main>
 }
 
@@ -71,7 +71,6 @@ export function Welcome({name,done}:{name:string;done:()=>void}){
   return()=>{clearTimeout(timeout);node.close()}
  },[])
  return <dialog ref={dialog} className="welcome" onCancel={e=>{e.preventDefault();done()}} aria-labelledby="welcome">
-   <Current/>
    <div className="welcome-body"><AngsoDuo/><h1 id="welcome">Selamat datang, {name}</h1><p>Mari mulai percakapan pertama Anda.</p><University/></div>
    <button onClick={done}>Lewati <ArrowRight size={16}/></button>
  </dialog>

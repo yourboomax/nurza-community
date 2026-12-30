@@ -1,19 +1,22 @@
 import {useEffect,useRef,useState,type FormEvent} from 'react'
-import {HardDrive,ArrowLeft,ArrowUpRight,Bookmark,ChevronDown,ChevronRight,History,Image as ImageIcon,Clock3,Settings2,Globe,FileText,Keyboard,Link2,LogOut,MessageCircle,Monitor,Search,ShieldCheck,Trash2,X} from 'lucide-react'
+import {HardDrive,ArrowLeft,UsersRound,BookOpen,Bookmark,ChevronDown,ChevronRight,History,Image as ImageIcon,Clock3,Settings2,Globe,FileText,Keyboard,Link2,LogOut,MessageCircle,Monitor,Search,ShieldCheck,Trash2,X} from 'lucide-react'
 import {api,errorText,type Device} from '../services/api'
 import {Storage} from './Storage'
 import {EditorLinks} from './EditorLinks'
 import {Preferences} from './Preferences'
 import {makeLink} from '../services/files'
 import {focusChat,isMac} from '../lib/actions'
-import {prompts} from './chat/Composer'
+import {promptGroups} from './chat/prompts'
+import type {Language} from '../guide/language'
 import type {Common} from '../chat/useSession'
 import type {Overlay} from '../types'
 
 export type Theme='light'|'dark'|'system'
-const titles={search:'Cari chat',settings:'Pengaturan',preferences:'Memori & akses offline',saved:'Jawaban tersimpan',files:'Lampiran',storage:'Berkas akun',privacy:'Privasi',help:'Bantuan',rename:'Ubah nama chat',delete:'Hapus chat ini?',clear:'Hapus semua chat?',removeAccount:'Hapus akun?',link:'Tambahkan tautan',examples:'Contoh pertanyaan',editor:'VS Code dan CLI',sessions:'Perangkat aktif',shortcuts:'Pintasan keyboard',about:'Tentang NURZA',logout:'Keluar dari NURZA?'}
-type Props=Common&{page:Exclude<Overlay,null>;id?:string;initialFile?:File;theme:Theme;onTheme:(t:Theme)=>void}
-export function Dialogs({model:m,modal,page,id,initialFile,theme,onTheme}:Props){
+const titles={search:'Cari chat',settings:'Pengaturan',preferences:'Memori & akses offline',saved:'Jawaban tersimpan',files:'Lampiran',storage:'Berkas akun',privacy:'Privasi',rename:'Ubah nama chat',delete:'Hapus chat ini?',clear:'Hapus semua chat?',removeAccount:'Hapus akun?',link:'Tambahkan tautan',examples:'Contoh pertanyaan',editor:'VS Code dan CLI',sessions:'Perangkat aktif',shortcuts:'Pintasan keyboard',about:'Tentang NURZA',logout:'Keluar dari NURZA?'}
+type Props=Common&{lang:Language;page:Exclude<Overlay,null>;id?:string;initialFile?:File;theme:Theme;onTheme:(t:Theme)=>void}
+export function Dialogs({model:m,modal,page,id,initialFile,theme,onTheme,lang}:Props){
+ const en=lang==='en'&&(page==='link'||page==='examples')
+ const title=en?(page==='link'?'Add a link':'Sample prompts'):titles[page]
  const ref=useRef<HTMLDialogElement>(null)
  const t=m.data.threads.find(c=>c.id===id)
  const [value,set]=useState(page==='rename'?t?.title||'':page==='settings'?m.account?.name||'':'')
@@ -69,8 +72,8 @@ export function Dialogs({model:m,modal,page,id,initialFile,theme,onTheme}:Props)
    if(page==='removeAccount')await m.logout(false,text)
    if(page==='logout')await m.logout(all)
    if(page==='link'){
-     try{if(!m.attach([makeLink(value)])){fail('Lampiran penuh atau kedaluwarsa. Lepas salah satu dan coba lagi.');return}}
-     catch{fail('Masukkan alamat HTTPS yang valid.');return}
+     try{if(!m.attach([makeLink(value)])){fail(en?'Remove an attachment and try again.':'Lampiran penuh atau kedaluwarsa. Lepas salah satu dan coba lagi.');return}}
+     catch{fail(en?'Enter a valid HTTPS URL.':'Masukkan alamat HTTPS yang valid.');return}
      focusChat()
    }
    close()
@@ -84,15 +87,15 @@ export function Dialogs({model:m,modal,page,id,initialFile,theme,onTheme}:Props)
    finally{loading(false)}
  }
  const actions=(label:string,disabled=false)=><div className="actions">
-  <button type="button" className="secondary" onClick={close}>Batal</button>
-  <button className={danger?'danger':'primary'} disabled={busy||disabled}>{busy?'Memproses…':label}</button>
+  <button type="button" className="secondary" onClick={close}>{en?'Cancel':'Batal'}</button>
+  <button className={danger?'danger':'primary'} disabled={busy||disabled}>{busy?(en?'Processing…':'Memproses…'):label}</button>
  </div>
  return <dialog ref={ref} className={'pop-window '+page} aria-labelledby="modal-title" onCancel={e=>{e.preventDefault();close()}} onClick={e=>{if(e.target===ref.current)close()}}>
   <div className="pop-content">
    <div className="dialog-heading">
     {['preferences','editor','sessions','shortcuts','clear','removeAccount'].includes(page)&&<button className="icon-btn" onClick={()=>modal('settings')} aria-label="Kembali"><ArrowLeft/></button>}
-    <h2 id="modal-title">{titles[page]}</h2>
-    <button className="close icon-btn" type="button" aria-label="Tutup" onClick={close}><X/></button>
+    <h2 id="modal-title">{title}</h2>
+    <button className="close icon-btn" type="button" aria-label={en?'Close':'Tutup'} onClick={close}><X/></button>
    </div>
    {page==='storage'&&account&&!m.privateChat&&<Storage key={account.id} model={m} owner={account.id} initialFile={initialFile} close={close}/>}
    {page==='files'&&account&&!m.privateChat&&<button className="storage-shortcut" onClick={()=>modal('storage')}><HardDrive size={19}/>Berkas akun <span>200 MB</span><ChevronRight size={17}/></button>}
@@ -121,8 +124,8 @@ export function Dialogs({model:m,modal,page,id,initialFile,theme,onTheme}:Props)
        {account&&!m.privateChat&&<button onClick={()=>modal('editor')}><Monitor/>VS Code dan CLI<ChevronRight/></button>}
        {account&&<button onClick={()=>modal('sessions')}><Monitor/>Perangkat aktif<ChevronRight/></button>}
        <button onClick={()=>modal('shortcuts')}><Keyboard/>Pintasan keyboard<ChevronRight/></button>
-       <a href="/#dokumentasi" onClick={close}><ArrowUpRight/>Panduan NURZA<ChevronRight/></a>
-       <a href="https://github.com/yourboomax/nurza-community" target="_blank" rel="noopener noreferrer" aria-label="NURZA Community di GitHub, buka tab baru"><ArrowUpRight/>NURZA Community<ChevronRight/></a>
+       <a href="/docs" target={m.privateChat||m.data.files.length?'_blank':undefined} rel="noreferrer" onClick={close}><BookOpen/>Panduan NURZA<ChevronRight/></a>
+       <a href="https://github.com/yourboomax/nurza-community" target="_blank" rel="noopener noreferrer" aria-label="NURZA Community di GitHub, buka tab baru"><UsersRound/>NURZA Community<ChevronRight/></a>
        {!m.privateChat&&!!m.data.threads.length&&<button onClick={()=>modal('clear')} className="danger-text"><Trash2/>Hapus semua chat</button>}
        {account&&<><button onClick={()=>modal('logout')}><LogOut/>Keluar</button><button onClick={()=>modal('removeAccount')} className="danger-text"><Trash2/>Hapus akun</button></>}
      </div>
@@ -166,9 +169,9 @@ export function Dialogs({model:m,modal,page,id,initialFile,theme,onTheme}:Props)
     </div>
    </>}
    {page==='shortcuts'&&<div className="keys">{[['Cari chat',isMac()?'⌘ K':'Ctrl K'],['Chat baru',isMac()?'⇧ ⌘ O':'Ctrl Shift O'],['Kirim pesan','Enter'],['Baris baru','Shift Enter'],['Tutup menu','Esc']].map(([label,key])=><p key={key}>{label} <kbd>{key}</kbd></p>)}</div>}
-   {page==='examples'&&<div className="examples-list">{prompts.filter(p=>p.label!=='Buat gambar'||m.identity.pictures).map(({label,icon:Icon,items})=><div key={label}><h3><Icon size={18}/>{label}</h3>{items.map(text=><button key={text} onClick={()=>{m.update({draft:text});m.setMode(label==='Coding'?'coding':label==='Buat gambar'?'image':'chat');close();focusChat()}}>{text}</button>)}</div>)}</div>}
+   {page==='examples'&&<div className="examples-list">{promptGroups[lang].filter(p=>p.mode!=='image'||m.identity.pictures).map(({mode,label,icon:Icon,items})=><div key={label}><h3><Icon size={18}/>{label}</h3>{items.map(text=><button key={text} onClick={()=>{m.update({draft:text});m.setMode(mode);close();focusChat()}}>{text}</button>)}</div>)}</div>}
    {page==='rename'&&<form onSubmit={submit}><label>Nama chat<input required value={value} maxLength={100} onChange={e=>set(e.target.value)}/></label>{actions('Simpan',!value.trim())}</form>}
-   {page==='link'&&<form onSubmit={submit}><label><span><Link2 size={16}/> Tautan publik</span><input type="url" placeholder="https://contoh.id/artikel" maxLength={2000} required value={value} onChange={e=>set(e.target.value)}/></label><p>Gunakan halaman tanpa login. Jangan sertakan kode akses atau tautan privat.</p>{actions('Tambahkan',!value.trim())}</form>}
+   {page==='link'&&<form onSubmit={submit}><label><span><Link2 size={16}/> {en?'Public URL':'Tautan publik'}</span><input type="url" placeholder={en?'https://example.org/article':'https://contoh.id/artikel'} maxLength={2000} required value={value} onChange={e=>set(e.target.value)}/></label><p>{en?'Use a public page that opens without signing in. Leave out access codes and private links.':'Gunakan halaman tanpa login. Jangan sertakan kode akses atau tautan privat.'}</p>{actions(en?'Add':'Tambahkan',!value.trim())}</form>}
    {page==='logout'&&<form onSubmit={submit}><p>Riwayat akun Anda tetap tersimpan.</p><label className="checkbox"><input type="checkbox" checked={all} onChange={e=>everywhere(e.target.checked)}/> Keluar di semua perangkat</label>{actions('Keluar')}</form>}
    {danger&&<form onSubmit={submit}>
     <p>{page==='delete'?'“'+(t?.title||'')+'” beserta semua pesannya akan dihapus.':page==='clear'?'Seluruh riwayat, termasuk chat yang disematkan dan jawaban tersimpan, akan dihapus. Berkas akun tetap tersedia.':'Semua sesi akan diakhiri. Akun, semua percakapan dan berkas akun Anda akan dihapus.'} Tindakan ini tidak dapat dibatalkan.</p>

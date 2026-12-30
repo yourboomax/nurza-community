@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { Folder, FolderOpen, FolderPlus, Plus, X } from "lucide-react";
+import { Folder, FolderOpen, FolderPen, X } from "lucide-react";
 import { containsSecret } from "../../../shared/privacy.ts";
 import type { Chat } from "../../types";
 
@@ -21,7 +21,7 @@ export function Projects({ names, selected, create, choose }: ProjectsProps) {
           className="icon-btn"
           onClick={create}
         >
-          <Plus />
+          <FolderPen />
         </button>
       </div>
       {!names.length && (
@@ -97,7 +97,7 @@ export function ProjectEditor({ names, thread, accept, close }: EditorProps) {
           <X />
         </button>
         <h2 id={heading}>
-          <FolderPlus />
+          <Folder />
           {thread ? "Pindahkan ke proyek" : "Buat proyek"}
         </h2>
         <p>

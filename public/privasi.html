@@ -1,15 +1,68 @@
 <!doctype html>
-<html lang="id">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="referrer" content="no-referrer">
-<title>Privasi · NURZA</title>
-<style>body{max-width:38rem;margin:8vh auto;padding:1.5rem;font:1.12rem/1.6 system-ui;color:#191a20}a{color:#60389b}h1{line-height:1.2}</style>
-<main>
-  <img src="/mark.svg" alt="NURZA" width="48" height="48">
-  <h1>Privasi dan data uji</h1>
-  <p>Pratinjau lokal menggunakan akun dan jawaban simulasi. Gunakan hanya contoh rekaan. Saat proses uji berakhir, data dalam memori proses akan hilang. Data seperti chat tamu dan salinan offline dapat tetap ada di browser. Bersihkan data situs lokal setelah selesai.</p>
-  <p>Ketika menggunakan layanan resmi, baca <a href="https://nurza.ai.id/privasi.html" rel="noreferrer">Kebijakan privasi NURZA</a> sebelum membagikan informasi.</p>
-  <p><a href="/chat">Kembali ke chat</a></p>
-</main>
+<html lang="id" data-reader-language>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#0b0b0d">
+  <link rel="icon" href="/mark.svg" type="image/svg+xml">
+  <title>Privasi · NURZA</title>
+  <script src="/theme.js"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --paper: #0b0b0d;
+      --ink: #f5f5f7;
+      --body: #c5c5cb;
+      --accent: #c1aaff;
+      --line: #252528;
+    }
+    :root[data-theme="light"] {
+      color-scheme: light;
+      --paper: #fff;
+      --ink: #16161a;
+      --body: #43434c;
+      --accent: #6432b4;
+      --line: #e6e6ea;
+    }
+    :root:lang(en) [lang="id"], :root:lang(id) [lang="en"] { display:none }
+    body { margin:0; font:1rem/1.65 -apple-system,BlinkMacSystemFont,system-ui,sans-serif; background:var(--paper); color:var(--ink) }
+    header { border-bottom:1px solid var(--line) }
+    nav { max-width:1184px; margin:auto; display:flex; align-items:center; gap:24px; min-height:67px; padding:0 5%; font-size:.9rem }
+    nav a { text-decoration:none; color:var(--body); display:flex; align-items:center; min-height:44px }
+    nav a:hover { color:var(--ink) }
+    nav a:first-child { margin-right:auto; display:flex; align-items:center; gap:7px; font-size:1.16rem; font-weight:700; letter-spacing:-.05em; color:var(--ink) }
+    main { max-width:42rem; margin:clamp(52px,10vh,105px) auto; padding:0 max(22px,5vw) }
+    h1 { font-size:clamp(2.3rem,5vw,3.7rem); line-height:1.08; letter-spacing:-.052em; margin:0 0 32px; font-weight:590; text-wrap:balance }
+    p { color:var(--body); margin:0 0 24px; font-size:clamp(1rem,1.6vw,1.085rem); line-height:1.78; text-wrap:pretty }
+    a { color:var(--accent); text-underline-offset:4px }
+    a:focus-visible { outline:3px solid var(--accent); outline-offset:4px }
+    main>a { display:inline-flex; align-items:center; margin-top:14px; background:var(--ink); color:var(--paper); font-size:.92rem; font-weight:550; border-radius:10px; padding:0 19px; min-height:44px; text-decoration:none }
+    @media(max-width:400px) { nav {gap:14px} }
+  </style>
+</head>
+<body>
+  <header>
+    <nav>
+      <a href="/"><img src="/mark.svg" alt="" width="31" height="31">NURZA</a>
+      <a href="/fitur"><span lang="id">Fitur</span><span lang="en">Features</span></a>
+      <a href="/docs"><span lang="id">Panduan</span><span lang="en">Guides</span></a>
+    </nav>
+  </header>
+  <main>
+    <article lang="id">
+      <h1>Privasi dan data uji</h1>
+      <p>Pratinjau lokal menggunakan akun dan jawaban simulasi. Gunakan hanya contoh rekaan.</p>
+      <p>Saat proses uji berakhir, data dalam memori proses akan hilang. Data seperti chat tamu dan salinan offline dapat tetap ada di browser. Bersihkan data situs lokal setelah selesai.</p>
+      <p>Ketika menggunakan layanan resmi, baca <a href="https://nurza.ai.id/privasi.html" rel="noreferrer">Kebijakan privasi NURZA</a> sebelum membagikan informasi.</p>
+    </article>
+    <article lang="en">
+      <h1>Privacy and test data</h1>
+      <p>This local preview uses simulated accounts and replies. Use fictional examples only.</p>
+      <p>When the test process ends, data in its memory is lost. Guest conversations and offline copies can remain in your browser. Clear local site data when you finish testing.</p>
+      <p>Before sharing information with the official service, read the <a href="https://nurza.ai.id/privasi.html" rel="noreferrer">NURZA privacy policy</a>.</p>
+    </article>
+    <a href="/chat"><span lang="id">Kembali ke chat</span><span lang="en">Back to chat</span></a>
+  </main>
+</body>
 </html>

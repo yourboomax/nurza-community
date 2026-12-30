@@ -1,0 +1,163 @@
+.features {
+  max-width: 1280px;
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+.features-intro {
+  padding: clamp(48px, 5.25vw, 86px) 0 clamp(32px, 3vw, 50px);
+  text-align: center;
+}
+.features-intro .university { color: var(--text); font-size: .87rem; font-weight: 450; gap: 8px }
+.features-intro .university img { width: 22px; height: 22px }
+.features-intro h1 {
+  margin: 20px auto;
+  font-size: clamp(3rem, 5vw, 4.65rem);
+  line-height: 1.08;
+  letter-spacing: -.05em;
+  font-weight: 560;
+  text-wrap: balance;
+}
+.features-intro p {
+  max-width: 640px;
+  margin: auto;
+  color: var(--subtle);
+  font-size: clamp(1.05rem, 1.38vw, 1.27rem);
+  line-height: 1.54;
+  text-wrap: balance;
+}
+.features-choices {
+  width: fit-content;
+  margin: 0 auto 22px;
+  padding: 4px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 3px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 13px;
+}
+.features-choices button {
+  display: inline-flex;
+  padding: 0 16px;
+  gap: 8px;
+  align-items: center;
+  min-height: 38px;
+  border-radius: 9px;
+  font-size: .89rem;
+  font-weight: 480;
+  color: var(--subtle);
+}
+.features-choices button:hover { color: var(--ink) }
+.features-choices button[aria-pressed='true'] { background: var(--wash); color: var(--ink); box-shadow: inset 0 0 0 1px var(--edge) }
+.feature-stage {
+  isolation: isolate;
+  border-radius: 20px;
+  overflow: hidden;
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: clamp(430px, 34vw, 510px);
+  background: #0a0c19;
+  color: #fff;
+  --ink: #fff;
+  --paper: #101015;
+  --subtle: white;
+}
+.feature-stage > img, .feature-stage::after {
+  position: absolute;
+  z-index: -2;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 76% 38%;
+}
+.feature-stage > img, .feature-sample > div:first-child { animation: feature-in .36s ease }
+@keyframes feature-in { from {opacity: .35} }
+.feature-stage::after {
+  z-index: -1;
+  content: '';
+  background: linear-gradient(90deg, #0c0c18 0%, #0c0c18fa 26%, #0c0c18d1 42%, transparent 69%);
+  box-shadow: inset 0 0 0 1px #ffffff20;
+  border-radius: inherit;
+}
+.feature-sample {
+  padding: clamp(26px, 4.3vw, 66px);
+  width: min(max(53%, 468px), 640px);
+  display: grid;
+  gap: 32px;
+}
+.feature-sample h2 { font-size: .86rem; font-weight: 480; letter-spacing: -.015em; color: #bcbacd; margin-bottom: 22px }
+.feature-question {
+  font-size: clamp(1.4rem, 2vw, 1.84rem);
+  line-height: 1.27;
+  font-weight: 545;
+  text-wrap: pretty;
+  letter-spacing: -.037em;
+}
+.feature-answer { display: flex; gap: 13px; align-items: flex-start; color: #dfdeed; margin-top: 24px; line-height: 1.66 }
+.feature-answer .n-mark { color: #dbc7ff; margin-top: 2px; width: 24px; height: 24px }
+.feature-answer :is(ol,ul) { list-style: none; padding: 0; margin: 0 }
+.feature-answer strong { color: #fff; font-weight: 585; margin-right: 3px }
+.feature-answer li + li { margin-top: 5px }
+.feature-actions, .feature-actions a { display: flex; align-items: center; gap: 22px }
+.feature-actions a { font-size: .9rem; gap: 8px; color: #ebebf3; min-height: 42px }
+.feature-actions a:hover { text-decoration: underline; text-underline-offset: 4px }
+.feature-actions .reader-button { min-height: 42px }
+.features-tools { margin-block: clamp(72px, 8vw, 114px) }
+.features-tools h2 { font-size: clamp(2rem, 3.35vw, 2.93rem); font-weight: 550; letter-spacing: -.042em; text-wrap: balance; line-height: 1.12 }
+.features-tools > div { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4vw; margin-top: 42px }
+.features-tools a { padding: 26px 0 10px; border-top: 1px solid var(--edge) }
+.features-tools a:hover { border-color: var(--subtle) }
+.features-tools a > svg { color: var(--lilac) }
+.features-tools h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  letter-spacing: -.028em;
+  font-weight: 560;
+  margin: 20px 0 8px;
+  font-size: 1.16rem;
+}
+.features-tools :is(p, .reader-jump), .features-footer { color: var(--subtle) }
+.features-footer {
+  padding: 39px 0 max(52px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  display: flex;
+  gap: 20px;
+  align-items: center;
+  justify-content: space-between;
+  font-size: .875rem;
+}
+.features-footer div { display: grid; gap: 5px }
+.features-footer .brand { color: var(--ink) }
+.features-footer nav { display: flex; flex-wrap: wrap; column-gap: 28px; line-height: 2.7 }
+@media (max-width: 850px) {
+  .features-choices button { min-height: 44px; padding: 0 10px }
+  .features-tools > div { gap: 24px }
+  .feature-stage::after { background: linear-gradient(90deg, #0c0c18 0%, #0c0c18f5 32%, #0c0c18b3 54%, transparent 86%) }
+  .feature-stage > img { object-position: 64% 45% }
+}
+@media (max-width: 740px) {
+  .features-choices { background: none; border: 0; padding: 0; gap: 3px; max-width: 420px; margin-bottom: 16px }
+  .features-choices button { font-size: .82rem; gap: 6px; padding: 0 9px }
+  .features-intro { padding: 38px 0 24px }
+  .features-intro h1 { font-size: clamp(2.35rem, 8.7vw, 3.1rem); margin: 15px 0 }
+  .features-intro p { font-size: 1rem; text-wrap: pretty }
+  .feature-stage { display: block; min-height: 0; border-radius: 16px }
+  .feature-stage > img { position: relative; display: block; height: clamp(168px, 45vw, 255px); object-position: 76% 38% }
+  .feature-stage::after { background: linear-gradient(transparent max(95px, min(28vw, 180px)), #0a0c19 clamp(168px, 45vw, 255px)) }
+  .feature-sample { width: auto; padding: 0 21px 22px; gap: 22px }
+  .feature-sample h2 { margin-bottom: 13px }
+  .feature-question { font-size: 1.3rem }
+  .feature-answer { font-size: .96rem; margin-top: 18px; gap: 10px }
+  .feature-answer .n-mark { width: 20px; height: 20px }
+  .feature-actions { gap: 14px; flex-wrap: wrap }
+  .feature-actions .reader-button { min-height: 44px }
+  .features-tools > div { grid-template-columns: 1fr; gap: 18px; margin-top: 30px }
+  .features-tools a { padding: 21px 0 6px }
+  .features-tools h3 { margin-top: 9px }
+  .features-footer { flex-direction: column; align-items: flex-start; gap: 12px }
+  .features-footer nav { column-gap: 18px }
+}

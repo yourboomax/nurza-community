@@ -1,6 +1,8 @@
 import { CloudUpload, FileArchive, FileImage, FileText, Link2, X } from 'lucide-react'
+import { useLabels } from '../../guide/language'
 import type { Attachment } from '../../types'
 export function AttachmentChip({ file, onClose, onStore }: { file: Attachment; onClose?: () => void; onStore?: () => void }) {
+  const en = useLabels().lang === 'en'
   const content = (
     <>
       {file.thumb ? (
@@ -12,7 +14,7 @@ export function AttachmentChip({ file, onClose, onStore }: { file: Attachment; o
       )}
       <span>
         <b>{file.name}</b>
-        <small>{file.info}</small>
+        <small>{en && file.kind === 'link' ? 'HTTPS link' : file.info}</small>
       </span>
     </>
   )
@@ -25,9 +27,9 @@ export function AttachmentChip({ file, onClose, onStore }: { file: Attachment; o
       ) : (
         <span className="material">{content}</span>
       )}
-      {onStore && <button type="button" onClick={onStore} title="Simpan ke akun" aria-label={'Simpan '+file.name+' ke akun'}><CloudUpload size={17}/></button>}
+      {onStore && <button type="button" onClick={onStore} title={en?'Save to account':'Simpan ke akun'} aria-label={en?'Save '+file.name+' to your account':'Simpan '+file.name+' ke akun'}><CloudUpload size={17}/></button>}
       {onClose && (
-        <button type="button" onClick={onClose} aria-label={'Lepas ' + file.name}>
+        <button type="button" onClick={onClose} aria-label={(en ? 'Remove ' : 'Lepas ') + file.name}>
           <X size={15} />
         </button>
       )}

@@ -1,0 +1,204 @@
+.reader {
+  color-scheme: dark;
+  --bar: 68px;
+  --paper: #0b0b0d;
+  --ink: #f5f5f7;
+  --text: #c5c5cb;
+  --subtle: #a2a2ac;
+  --line: #252528;
+  --edge: #343438;
+  --surface: #131316;
+  --wash: #1c1c21;
+  --lilac: #c1aaff;
+  --tint: #211c2f;
+  --ring: #c9afff;
+  --gutter: clamp(20px, 3.1vw, 56px);
+  position: relative;
+  background: var(--paper);
+  color: var(--ink);
+  height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding-top: calc(var(--bar) + 25px);
+  scrollbar-width: thin;
+  scrollbar-color: var(--edge) transparent;
+  isolation: isolate;
+}
+.reader[data-scheme='light'] {
+  color-scheme: light;
+  --paper: #fff;
+  --ink: #16161a;
+  --text: #43434c;
+  --subtle: #60616d;
+  --line: #e6e6ea;
+  --edge: #d6d6dd;
+  --surface: #f8f8fa;
+  --wash: #f0f0f4;
+  --lilac: #6432b4;
+  --tint: #f1ebff;
+  --ring: #6039b9;
+}
+.reader svg:not(.n-mark) { stroke-width: 1.75 }
+.reader :is(h1, h2, main, section)[tabindex='-1']:focus { outline: none }
+.reader-skip {
+  position: fixed;
+  top: -100%;
+  z-index: 15;
+  padding: 10px 20px;
+  color: var(--paper);
+  background: var(--ink);
+}
+.reader-skip:focus { top: 6px; left: 8px }
+.reader-top {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+}
+.reader-bar, .reader-bar nav, .reader-actions, .drawer-head {
+  display: flex;
+  align-items: center;
+}
+.reader-bar {
+  height: calc(var(--bar) - 1px);
+  max-width: 1600px;
+  padding-inline: var(--gutter);
+  margin-inline: auto;
+}
+.reader .brand { font-size: 1.12rem; gap: 7px; letter-spacing: -.05em }
+.reader .n-mark { width: 30px; height: 30px }
+.reader-bar nav {
+  gap: clamp(20px, 2.1vw, 36px);
+  margin-left: clamp(36px, 4vw, 68px);
+  height: 100%;
+}
+.reader-bar nav a, .drawer-links a {
+  color: var(--subtle);
+  font-size: .885rem;
+  font-weight: 490;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  position: relative;
+}
+.reader-bar nav a { height: 100% }
+.reader nav a[aria-current], .reader nav a:hover { color: var(--ink) }
+.reader-bar nav a[aria-current]::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 2px;
+  background: var(--ink);
+}
+.reader-actions { margin-left: auto; gap: 14px }
+.reader-actions .reader-button { padding-inline: 19px }
+.landing-signin { display: inline-flex; align-items: center; min-height: 38px; padding-inline: 8px; font-size: .875rem; font-weight: 500 }
+.landing-signin:hover { color: var(--lilac) }
+.reader-language { display:flex; align-items: center }
+.reader-language::after { content: ''; height: 13px; width: 1px; background: var(--edge); order: 1 }
+.reader-language button {
+  font-size: .79rem;
+  min-width: 35px;
+  min-height: 38px;
+  color: var(--subtle);
+  font-weight: 480;
+  letter-spacing: .01em;
+}
+.reader-language button:last-child { order: 2 }
+.reader-language button:hover { color: var(--ink) }
+.reader-language button[aria-pressed='true'] { color: var(--ink); font-weight: 670 }
+.drawer-head .reader-theme { margin-left: auto }
+.reader-icon, .reader-copy, .reader-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: .85rem;
+  letter-spacing: -.015em;
+  border-radius: 9px;
+}
+.reader-button {
+  min-height: 38px;
+  font-weight: 560;
+  padding: 0 15px;
+  background: var(--ink);
+  color: var(--paper);
+  white-space: nowrap;
+}
+.reader-button:hover { opacity: .86 }
+.reader-button svg, .reader-jump { transition: transform .2s ease }
+.reader-button:hover svg, a:hover .reader-jump { transform: translateX(2px) }
+.reader-icon {
+  width: 38px;
+  height: 38px;
+  color: var(--text);
+}
+.reader-copy { min-height: 38px; color: var(--subtle); font-weight: 460 }
+.reader-icon svg { width: 18px; height: 18px }
+.reader-icon:hover { color: var(--ink); background: var(--wash) }
+.reader-copy:hover { color: var(--ink) }
+.reader-mobile { display: none }
+.reader :is(.reader-drawer, .guide-search) {
+  padding: 0;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--edge);
+}
+.reader :is(.reader-drawer, .guide-search)::backdrop { background: rgb(0 0 0 / 55%); backdrop-filter: blur(4px) }
+.reader:has(dialog[open]) { overflow: hidden }
+.reader .reader-drawer {
+  margin: 0;
+  width: min(340px, 91vw);
+  max-height: none;
+  height: 100%;
+  border-width: 0 1px 0 0;
+  overscroll-behavior: contain;
+}
+.reader-drawer > div { min-height: 100%; padding: 0 18px max(24px, env(safe-area-inset-bottom)) }
+.drawer-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--paper);
+  justify-content: space-between;
+  height: var(--bar);
+  border-bottom: 1px solid var(--line);
+}
+.drawer-links { margin-top: 12px; padding-inline: 10px }
+.reader-drawer[open] { animation: drawer-appear .2s ease-out }
+@keyframes drawer-appear { from { transform: translateX(-20px); opacity: .5 } }
+@media (max-width: 880px) {
+  .reader { --bar: 62px }
+  .reader-bar nav { display: none }
+  .reader-mobile { display: inline-flex }
+  .reader-bar > button { margin-left: -10px; margin-right: 6px }
+  .reader-actions { gap: 4px }
+  .reader-actions .reader-button { margin-left: 8px }
+  .reader-icon { width: 44px; height: 44px }
+  .reader-language button { min-height: 44px; min-width: 39px }
+  .reader-icon svg { width: 20px; height: 20px }
+  .reader-copy, .reader-button { min-height: 44px }
+}
+@media (max-width: 520px) {
+  .reader-actions .landing-signin { display: none }
+  .reader { --gutter: 19px }
+  .reader-bar { padding: 0 14px }
+  .reader-bar > button { margin-right: 0 }
+  .reader .brand { font-size: 1rem; gap: 5px }
+  .reader .n-mark { width: 26px }
+  .reader-actions { gap: 0 }
+  .reader-actions .reader-theme { display: none }
+  .reader-language button { min-width: 33px }
+  .reader-actions .reader-button { min-height: 36px; padding: 0 12px; font-size: .8rem; margin-left: 7px }
+}
+@media (max-width: 374px) {
+  .reader-bar .brand span { display: none }
+  .reader-bar .brand { width: 42px; justify-content: center }
+}
+@media (max-width: 360px) {
+  .reader-bar { padding-inline: 9px }
+  .reader-bar > button { margin-left: -5px }
+  .reader-bar .brand { width: 35px }
+  .reader-actions .reader-button { margin-left: 4px; padding-inline: 10px }
+}

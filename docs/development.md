@@ -21,6 +21,10 @@ Open [the demo](http://127.0.0.1:4185/chat). For hot reload, stop that process u
 
 | Input or action | Expected result |
 | --- | --- |
+| Visit `/#kampus` and reload | The campus illustration and **Buka chat** are visible. The FAQ is at `/#dokumentasi`. |
+| Open `/#cerita` and select **Dari kain ke kode** | The third chapter and its video frame appear. The video only loads after a visitor selects a chapter or presses play. |
+| Visit `/docs/berkas#batas` and select **EN** | The same section reads **File size limits**. Reload to verify the language choice. |
+| Open `/fitur`, choose **Write**, then **Try in chat** | The sample prompt appears as an unsent draft. Return to the guides to check for **Copy prompt**. |
 | Send `/sources` | A prepared reply includes a Rust reference. Reload to check the reference remains visible. |
 | Send `/slow` | The mock waits six seconds. Select **Hentikan**, then send a new question. |
 | Send `/error` | A simulated service failure lets you check recovery. |
@@ -33,7 +37,7 @@ The simulation does not perform live inference or search. External references an
 
 1. Open [the registration page](http://127.0.0.1:4185/daftar) in the demo. Use a fictional name and an address such as `demo@example.com`. Only addresses ending in `@example.com` are accepted.
 2. Select **Lanjutkan → Buka tautan uji → Konfirmasi dan lanjutkan**. No email is sent. Choose **Lewati** if prompted.
-3. In **+ → Berkas akun**, choose a small text file and save it. Saving the same bytes twice should count once. Download it, compare it with the original and delete it. The meter should return to its previous value. The limit is 200,000,000 bytes per account.
+3. In **Lampiran dan alat → Berkas akun**, choose a small text file and save it. Saving the same bytes twice should count once. Download it, compare it with the original and delete it. The meter should return to its previous value. The limit is 200,000,000 bytes per account.
 4. In **Pengaturan → VS Code dan CLI**, use `TEST-2345` to exercise the local approval and revocation screens. This example code only changes the simulated UI. It cannot sign in an extension.
 5. Stop the process to discard its in-memory account data. Clear site data in the test profile to remove device preferences and any offline copies.
 

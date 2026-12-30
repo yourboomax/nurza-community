@@ -21,11 +21,6 @@
 .suggestions button{font-size:.84rem;font-weight:480;letter-spacing:-.014em;text-align:left;border-radius:30px;display:flex;align-items:center;gap:8px;min-height:39px;padding:7px 15px;color:color-mix(in srgb,var(--fg) 82%,var(--muted));background:var(--glass);border:1px solid var(--stroke)}
 .suggestions :is(button:hover,button:focus-visible){background:var(--soft)}
 .suggestions svg{stroke-width:1.75}
-.suggest-list button:nth-child(1) svg{color:#368c78}
-.suggest-list button:nth-child(2) svg{color:#bf7e16}
-.suggest-list button:nth-child(3) svg{color:#966ce1}
-.suggest-list button:nth-child(4) svg{color:#b75da9}
-.suggest-list button:nth-child(5) svg{color:#c15644}
 .prompt-options{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;max-width:680px}
 .prompt-options div{display:flex;width:100%;justify-content:center}
 .prompt-options div button{font-weight:600}
