@@ -170,3 +170,35 @@ test("Settings point to Community without sending a draft or account context", a
     "sample-draft-781",
   );
 });
+
+test("CLI and VS Code authorizations are kept separate and can be revoked independently", async ({
+  page,
+}) => {
+  await page.goto("/chat#cli");
+  await expect(page).toHaveURL(/\/masuk$/);
+  await signUp(page);
+  const dialog = page.getByRole("dialog", { name: /VS Code dan CLI/ });
+  await expect(dialog.getByLabel("Aplikasi")).toHaveValue("cli");
+  await dialog.getByLabel("Kode dari CLI").fill("TEST-2345");
+  await dialog.getByRole("button", { name: "Hubungkan CLI" }).click();
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  await dialog.getByLabel("Kode dari CLI").fill("TERM-2345");
+  await dialog.getByRole("button", { name: "Hubungkan CLI" }).click();
+  await expect(
+    dialog.getByRole("button", { name: /Cabut akses CLI/ }),
+  ).toBeVisible();
+  await dialog.getByLabel("Aplikasi").selectOption("vscode");
+  await expect(dialog.getByLabel("Kode dari VS Code")).toHaveValue("");
+  await dialog.getByLabel("Kode dari VS Code").fill("TEST-2345");
+  await dialog.getByRole("button", { name: "Hubungkan VS Code" }).click();
+  const revoke = dialog.getByRole("button", { name: /Cabut akses VS Code/ });
+  await expect(revoke).toBeVisible();
+  await dialog.getByRole("button", { name: /Cabut akses CLI/ }).click();
+  await expect(
+    dialog.getByRole("button", { name: /Cabut akses CLI/ }),
+  ).toHaveCount(0);
+  await expect(revoke).toBeVisible();
+  expect(
+    await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+  ).toBe(true);
+});

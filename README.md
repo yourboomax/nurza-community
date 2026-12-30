@@ -19,7 +19,7 @@
 
 *The web app on desktop and mobile. The Rust conversation is a prepared example.*
 
-**Build here.** This is the home of the [React and TypeScript web app](src/App.tsx), [Rust desktop client](desktop/src-tauri/src/main.rs), and [TypeScript VS Code extension](extensions/vscode/src/extension.ts). Fork this repository and send your [pull request](CONTRIBUTING.md) directly to `main`.
+**Build here.** This is the home of the [React and TypeScript web app](src/App.tsx), [Rust desktop client](desktop/src-tauri/src/main.rs), [Rust CLI](cli/src/main.rs), and [TypeScript VS Code extension](extensions/vscode/src/extension.ts). Fork this repository and send your [pull request](CONTRIBUTING.md) directly to `main`.
 
 ## Choose a client
 
@@ -27,9 +27,21 @@
 | --- | --- | --- |
 | [Web](src/) | Ask follow-ups, compare references, read documents and manage preferences. | [Use the web app](https://nurza.ai.id/chat) · [Develop locally](docs/development.md) |
 | [Desktop](desktop/) | Open NURZA in its own window with native menus, keyboard shortcuts and a connection screen. | [Build with Rust and Tauri](desktop/README.md) |
-| [VS Code](extensions/vscode/) | Select code, check exactly what will be sent, then ask for an explanation, review or test. | [Build the extension](extensions/vscode/README.md) |
+| [Terminal](cli/) | Pipe a snippet into a temporary conversation, preview a prompt or ask from your shell. | [Install the Rust CLI](cli/README.md) |
+| [VS Code](extensions/vscode/) | Explain code, compare an edit, apply it to the original selection and undo it. | [Build the extension](extensions/vscode/README.md) |
 
-The web app is available today. The desktop and VS Code clients are source previews. The desktop preview has been tested on Apple Silicon. **VS Code requires a registered NURZA account** and a compatible release of the account-linking service.
+The web app is available today. Desktop, CLI and VS Code are source previews. The desktop and terminal builds have been tested on Apple Silicon. **AI requests from VS Code and the CLI require a registered account** and a compatible release of the account-linking service.
+
+### From your terminal
+
+With Rust installed, try a local preview from the repository root.
+
+```sh
+cargo install --locked --path cli
+nurza ask --preview "How do I test a Rust function?"
+```
+
+[Sign in and ask a question](cli/README.md#connect-an-account) · [Edit a selection in VS Code](extensions/vscode/README.md#edit-a-selection)
 
 ## Explore the features
 

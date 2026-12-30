@@ -1,5 +1,10 @@
 # NURZA for VS Code
 
+## 0.3.0 · Preview
+
+- Review a replacement in the panel or native diff view.
+- Apply a single selection in one undoable edit after confirming the account and document version.
+
 ## 0.2.0 · Preview
 
 - Require a registered account and explicit approval in the browser.

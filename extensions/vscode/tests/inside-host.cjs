@@ -29,6 +29,7 @@ exports.run = async () => {
   assert.deepEqual(commands.sort(), [
     "nurza.ask",
     "nurza.community",
+    "nurza.edit",
     "nurza.explain",
     "nurza.open",
     "nurza.review",
@@ -66,6 +67,23 @@ exports.run = async () => {
     panels++;
   }
   assert.equal(checked, 3);
+  // Exercise the real TextEditor transaction on an unsaved synthetic document.
+  const { capture } = require("../out/editor");
+  const editor = await vscode.window.showTextDocument(
+    doc,
+    vscode.ViewColumn.One,
+  );
+  const line = doc.lineAt(1);
+  editor.selection = new vscode.Selection(line.range.start, line.range.end);
+  const change = capture(editor);
+  const newer = "const second = first + 9;";
+  await change.apply(newer, () => true);
+  assert.equal(doc.getText(), source.replace("first + 4", "first + 9"));
+  await assert.rejects(() => change.apply("ignored", () => true), /berubah/);
+  await vscode.commands.executeCommand("undo");
+  assert.equal(doc.getText(), source);
+  await assert.rejects(() => change.apply("ignored", () => true), /berubah/);
+  assert.equal(doc.getText(), source);
   client.session = original;
   await writeFile(
     process.env.NURZA_TEST_RESULT,

@@ -3,7 +3,17 @@ import { CodeXml, Unplug } from "lucide-react";
 import { api, errorText, type EditorDevice } from "../services/api";
 import "./editor-links.css";
 
-export function EditorLinks({ owner, name }: { owner: string; name: string }) {
+export function EditorLinks({
+  owner,
+  name,
+  initial,
+}: {
+  owner: string;
+  name: string;
+  initial: "cli" | "vscode";
+}) {
+  const [client, choose] = useState(initial);
+  const label = client === "cli" ? "CLI" : "VS Code";
   const [code, enter] = useState("");
   const [links, show] = useState<EditorDevice[]>();
   const [notice, tell] = useState("");
@@ -38,7 +48,7 @@ export function EditorLinks({ owner, name }: { owner: string; name: string }) {
               .map((item) => item.id);
             tell(
               list.some((item) => ids.includes(item.id) && item.active)
-                ? "VS Code terhubung. Anda dapat kembali ke editor."
+                ? "Sambungan aktif. Kembali ke aplikasi Anda."
                 : "Sambungan dibatalkan atau kode kedaluwarsa.",
             );
           }
@@ -61,13 +71,13 @@ export function EditorLinks({ owner, name }: { owner: string; name: string }) {
     try {
       const list = remove
         ? await api.revokeEditor(owner, remove)
-        : await api.allowEditor(owner, code);
+        : await api.allowEditor(owner, code, client);
       show(list);
       if (!remove) enter("");
       tell(
         remove
           ? "Akses editor dicabut."
-          : "Akses disetujui. Kembali ke VS Code untuk menyelesaikan sambungan.",
+          : "Akses disetujui. Kembali ke aplikasi untuk menyelesaikan sambungan.",
       );
     } catch (error) {
       warn(errorText(error));
@@ -83,8 +93,8 @@ export function EditorLinks({ owner, name }: { owner: string; name: string }) {
   return (
     <div className="editor-links">
       <p>
-        Akun <b>{name}</b> hanya memberi akses ke chat Coding sementara.
-        Ekstensi tidak bisa membaca riwayat, memori, atau berkas akun.
+        Akun <b>{name}</b> hanya memberi akses ke chat Coding sementara. VS Code
+        dan CLI tidak bisa membaca riwayat, memori, atau berkas akun.
       </p>
       <form
         autoComplete="off"
@@ -93,11 +103,34 @@ export function EditorLinks({ owner, name }: { owner: string; name: string }) {
           void change();
         }}
       >
-        <label htmlFor="editor-code">Kode dari VS Code</label>
+        <label htmlFor="editor-client">Aplikasi</label>
+        <select
+          id="editor-client"
+          value={client}
+          disabled={busy}
+          onChange={(e) => {
+            choose(e.target.value === "cli" ? "cli" : "vscode");
+            enter("");
+            warn("");
+            tell("");
+          }}
+        >
+          <option value="vscode">VS Code</option>
+          <option value="cli">Terminal (CLI)</option>
+        </select>
+        <label htmlFor="editor-code">Kode dari {label}</label>
         <p id="editor-hint">
-          Pilih <b>NURZA: Masuk</b> di VS Code. Gunakan kode 8 karakter dari
-          perangkat Anda sendiri dalam 5 menit. Jangan masukkan kode dari orang
-          lain.
+          {client === "cli" ? (
+            <>
+              Jalankan <b>nurza login</b> di terminal.
+            </>
+          ) : (
+            <>
+              Pilih <b>NURZA: Masuk</b> di VS Code.
+            </>
+          )}{" "}
+          Gunakan kode 8 karakter dari perangkat Anda sendiri dalam 5 menit.
+          Jangan masukkan kode dari orang lain.
         </p>
         <input
           id="editor-code"
@@ -119,7 +152,7 @@ export function EditorLinks({ owner, name }: { owner: string; name: string }) {
         />
         <button className="primary" disabled={!valid || busy}>
           <CodeXml size={18} />
-          Hubungkan VS Code
+          Hubungkan {label}
         </button>
       </form>
       {notice && <p role="status">{notice}</p>}
@@ -134,7 +167,10 @@ export function EditorLinks({ owner, name }: { owner: string; name: string }) {
       {links?.map((link) => (
         <div className="editor-device" key={link.id}>
           <span>
-            <b>VS Code · {link.id.slice(0, 6)}</b>
+            <b>
+              {link.client === "cli" ? "CLI" : "VS Code"} ·{" "}
+              {link.id.slice(0, 6)}
+            </b>
             <small>Disetujui {format(link.createdAt)}</small>
             <small>
               {link.active ? "Terhubung" : "Menunggu editor"} hingga{" "}
@@ -144,7 +180,12 @@ export function EditorLinks({ owner, name }: { owner: string; name: string }) {
           <button
             disabled={busy}
             className="secondary"
-            aria-label={"Cabut akses VS Code " + link.id.slice(0, 6)}
+            aria-label={
+              "Cabut akses " +
+              (link.client === "cli" ? "CLI" : "VS Code") +
+              " " +
+              link.id.slice(0, 6)
+            }
             onClick={() => void change(link.id)}
           >
             <Unplug size={16} />

@@ -13,6 +13,8 @@ const names = [
   "extension/media/nurza.png",
   "extension/out/extension.js",
   "extension/out/client.js",
+  "extension/out/editor.js",
+  "extension/out/changes.js",
   "extension/out/panel.js",
   "extension/out/review.js",
   "extension/out/selection.js",

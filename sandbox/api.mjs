@@ -181,15 +181,18 @@ export function sandbox() {
       if (action === "GET account/editor") return send(user.editors);
       if (action === "POST account/editor") {
         if (
-          input.code !== "TEST2345" ||
+          input.code !== (input.client === "cli" ? "TERM2345" : "TEST2345") ||
           input.confirm !== true ||
-          user.editors.length
+          user.editors.some(
+            (item) => item.client === (input.client ?? "vscode"),
+          )
         )
           return fail(
-            "Kode uji lokal adalah TEST-2345. Cabut sambungan lama sebelum mencoba lagi.",
+            "Untuk demo, gunakan TEST-2345 di VS Code atau TERM-2345 di CLI. Cabut sambungan lama jika masih aktif.",
             422,
           );
         user.editors.push({
+          client: input.client === "cli" ? "cli" : "vscode",
           id: randomUUID(),
           createdAt: current(),
           expires: new Date(Date.now() + 3600000).toISOString(),

@@ -1,0 +1,25 @@
+[package]
+name = "nurza-cli"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.92"
+description = "NURZA from your terminal · UNH IT Center initiative"
+repository = "https://github.com/yourboomax/nurza-community"
+license-file = "../LICENSE"
+publish = false
+
+[[bin]]
+name = "nurza"
+path = "src/main.rs"
+
+[dependencies]
+reqwest = { version = "0.13", default-features = false, features = ["blocking", "native-tls", "json"] }
+serde_json = "1"
+keyring = { version = "3.6.3", features = ["apple-native", "windows-native", "linux-native"] }
+regex = "1"
+open = "5"
+time = { version = "0.3", features = ["parsing"] }
+
+[profile.release]
+strip = true
+lto = "thin"

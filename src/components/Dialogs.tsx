@@ -11,7 +11,7 @@ import type {Common} from '../chat/useSession'
 import type {Overlay} from '../types'
 
 export type Theme='light'|'dark'|'system'
-const titles={search:'Cari chat',settings:'Pengaturan',preferences:'Memori & akses offline',saved:'Jawaban tersimpan',files:'Lampiran',storage:'Berkas akun',privacy:'Privasi',help:'Bantuan',rename:'Ubah nama chat',delete:'Hapus chat ini?',clear:'Hapus semua chat?',removeAccount:'Hapus akun?',link:'Tambahkan tautan',examples:'Contoh pertanyaan',editor:'VS Code',sessions:'Perangkat aktif',shortcuts:'Pintasan keyboard',about:'Tentang NURZA',logout:'Keluar dari NURZA?'}
+const titles={search:'Cari chat',settings:'Pengaturan',preferences:'Memori & akses offline',saved:'Jawaban tersimpan',files:'Lampiran',storage:'Berkas akun',privacy:'Privasi',help:'Bantuan',rename:'Ubah nama chat',delete:'Hapus chat ini?',clear:'Hapus semua chat?',removeAccount:'Hapus akun?',link:'Tambahkan tautan',examples:'Contoh pertanyaan',editor:'VS Code dan CLI',sessions:'Perangkat aktif',shortcuts:'Pintasan keyboard',about:'Tentang NURZA',logout:'Keluar dari NURZA?'}
 type Props=Common&{page:Exclude<Overlay,null>;id?:string;initialFile?:File;theme:Theme;onTheme:(t:Theme)=>void}
 export function Dialogs({model:m,modal,page,id,initialFile,theme,onTheme}:Props){
  const ref=useRef<HTMLDialogElement>(null)
@@ -118,7 +118,7 @@ export function Dialogs({model:m,modal,page,id,initialFile,theme,onTheme}:Props)
        <button onClick={()=>modal('privacy')}><ShieldCheck/>Privasi<ChevronRight/></button>
        {account&&!m.privateChat&&<button onClick={()=>modal('storage')}><HardDrive/>Berkas akun<ChevronRight/></button>}
        {account&&!m.privateChat&&<button onClick={()=>modal('preferences')}><History/>Memori &amp; akses offline<ChevronRight/></button>}
-       {account&&!m.privateChat&&<button onClick={()=>modal('editor')}><Monitor/>VS Code<ChevronRight/></button>}
+       {account&&!m.privateChat&&<button onClick={()=>modal('editor')}><Monitor/>VS Code dan CLI<ChevronRight/></button>}
        {account&&<button onClick={()=>modal('sessions')}><Monitor/>Perangkat aktif<ChevronRight/></button>}
        <button onClick={()=>modal('shortcuts')}><Keyboard/>Pintasan keyboard<ChevronRight/></button>
        <a href="/#dokumentasi" onClick={close}><ArrowUpRight/>Panduan NURZA<ChevronRight/></a>
@@ -128,7 +128,7 @@ export function Dialogs({model:m,modal,page,id,initialFile,theme,onTheme}:Props)
      </div>
    </>}
    {page==='preferences'&&account&&!m.privateChat&&<Preferences key={account.id} owner={account.id} threads={m.data.threads} onChange={m.dismissMemory}/>}
-   {page==='editor'&&account&&!m.privateChat&&<EditorLinks key={account.id} owner={account.id} name={account.name}/>}
+   {page==='editor'&&account&&!m.privateChat&&<EditorLinks key={account.id} owner={account.id} name={account.name} initial={id==="cli"?"cli":"vscode"}/>}
    {page==='sessions'&&<div className="devices">{devices.map(d=><div key={d.id}><Monitor/><span>{d.label}<small>{d.current?'Perangkat ini':new Date(d.seen).toLocaleString('id-ID')}</small></span>{!d.current&&<button className="secondary" onClick={()=>void revoke(d.id)} disabled={busy}>Keluar</button>}</div>)}{busy&&<small>Memuat…</small>}</div>}
    {page==='privacy'&&<>
     <p className="privacy-summary">{m.privateChat?'Chat sementara tidak muncul di riwayat.':account?'Riwayat chat Anda tersimpan di akun NURZA.':'Sebagai tamu, riwayat chat Anda tersimpan di browser ini.'}</p>

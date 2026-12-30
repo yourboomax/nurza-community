@@ -46,8 +46,8 @@ export function App(){
    if(page==='konfirmasi'&&hash)history.replaceState(null,'',route)
    modal(null)
    if(!m.ready)return
-   if(page==='chat'&&hash==='vscode'&&m.identity.accounts){
-     try{sessionStorage.setItem('nurza:editor-intent',String(Date.now()+300000))}catch{}
+   if(page==='chat'&&(hash==='vscode'||hash==='cli')&&m.identity.accounts){
+     try{sessionStorage.setItem('nurza:editor-intent',JSON.stringify({until:Date.now()+300000,kind:hash}))}catch{}
      go(m.account?'/chat':'/masuk',true)
      return
    }
@@ -60,9 +60,9 @@ export function App(){
  useEffect(()=>{
    if(!m.ready||!m.account||m.privateChat||m.welcome||m.recoveryCode||page!=='chat'||hash)return
    try{
-     const until=Number(sessionStorage.getItem('nurza:editor-intent'))
+     const intent=JSON.parse(sessionStorage.getItem('nurza:editor-intent')||'null')
      sessionStorage.removeItem('nurza:editor-intent')
-     if(until>Date.now())show({type:'editor'})
+     if(intent?.until>Date.now())show({type:'editor',target:intent.kind==='cli'?'cli':'vscode'})
    }catch{}
  },[page,hash,m.ready,m.account?.id,m.welcome,m.recoveryCode,m.privateChat])
  useEffect(()=>{
