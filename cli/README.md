@@ -7,13 +7,13 @@ Ask coding questions from a terminal, or let `nurza agent` work through a task i
 **macOS and Linux**
 
 ```sh
-curl -fsSL https://github.com/yourboomax/nurza-community/releases/latest/download/install.sh | sh
+curl -fsSL https://nurza.ai.id/install.sh | sh
 ```
 
 **Windows PowerShell**
 
 ```powershell
-irm https://github.com/yourboomax/nurza-community/releases/latest/download/install.ps1 | iex
+irm https://nurza.ai.id/install.ps1 | iex
 ```
 
 Then open a new terminal in a project folder and run `nurza`. Your browser opens for sign-in the first time.

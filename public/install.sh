@@ -1,6 +1,6 @@
 #!/bin/sh
 # NURZA CLI installer for macOS and Linux.
-#   curl -fsSL https://github.com/yourboomax/nurza-community/releases/latest/download/install.sh | sh
+#   curl -fsSL https://nurza.ai.id/install.sh | sh
 #
 # NURZA_VERSION=v0.4.0          install one release instead of the latest
 # NURZA_INSTALL_DIR=~/bin       change the folder (default ~/.local/bin)

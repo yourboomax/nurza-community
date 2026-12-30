@@ -35,13 +35,13 @@ Web sudah dapat digunakan. CLI dan ekstensi VS Code tersedia sebagai [rilis prat
 **macOS dan Linux**
 
 ```sh
-curl -fsSL https://github.com/yourboomax/nurza-community/releases/latest/download/install.sh | sh
+curl -fsSL https://nurza.ai.id/install.sh | sh
 ```
 
 **Windows PowerShell**
 
 ```powershell
-irm https://github.com/yourboomax/nurza-community/releases/latest/download/install.ps1 | iex
+irm https://nurza.ai.id/install.ps1 | iex
 ```
 
 Buka folder proyek lalu ketik `nurza`. Saat pertama kali, browser terbuka untuk masuk. Agen menampilkan setiap perubahan, meminta izin sebelum menerapkannya, dan bisa dibatalkan dengan `nurza undo`. [Mode dan batas akses](cli/README.md#let-the-agent-work-on-a-project).

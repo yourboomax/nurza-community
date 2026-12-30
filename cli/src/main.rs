@@ -159,7 +159,7 @@ fn update() -> Outcome<()> {
         c.args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command"]);
         c.arg(concat!(
             "irm ",
-            "https://github.com/yourboomax/nurza-community/releases/latest/download/install.ps1",
+            "https://nurza.ai.id/install.ps1",
             " | iex"
         ));
         c
@@ -168,7 +168,7 @@ fn update() -> Outcome<()> {
         c.arg("-c");
         c.arg(concat!(
             "set -e; s=$(curl -fsSL ",
-            "https://github.com/yourboomax/nurza-community/releases/latest/download/install.sh",
+            "https://nurza.ai.id/install.sh",
             "); printf '%s\\n' \"$s\" | sh"
         ));
         c

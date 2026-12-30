@@ -101,6 +101,10 @@ jobs:
           mkdir project && cd project
           "$HOME/.local/bin/nurza" status 2>&1 | grep -q "nurza login"
           "$HOME/.local/bin/nurza" ask --preview "Contoh?" | grep -qx "Contoh?"
+      - name: The address in the guides serves this installer
+        run: |
+          curl -fsSL https://nurza.ai.id/install.sh | cmp - <(curl -fsSL "https://github.com/$GITHUB_REPOSITORY/releases/download/$NURZA_VERSION/install.sh")
+          curl -fsSL https://nurza.ai.id/install.ps1 | cmp - <(curl -fsSL "https://github.com/$GITHUB_REPOSITORY/releases/download/$NURZA_VERSION/install.ps1")
   try-containers:
     needs: prerelease
     strategy:
@@ -136,7 +140,8 @@ jobs:
       - name: Install twice with the published command
         run: |
           $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:NURZA_VERSION/install.ps1"
-          1..2 | ForEach-Object { irm $url | iex }
+          irm $url | iex
+          irm https://nurza.ai.id/install.ps1 | iex
           if ((nurza --version) -ne "nurza $($env:NURZA_VERSION.TrimStart('v'))") { throw 'Wrong version' }
       - name: Use it from a new process
         run: |

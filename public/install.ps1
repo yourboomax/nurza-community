@@ -1,5 +1,5 @@
 # NURZA CLI installer for Windows PowerShell 5.1 and PowerShell 7.
-#   irm https://github.com/yourboomax/nurza-community/releases/latest/download/install.ps1 | iex
+#   irm https://nurza.ai.id/install.ps1 | iex
 #
 # $env:NURZA_VERSION = 'v0.4.0'       install one release instead of the latest
 # $env:NURZA_INSTALL_DIR = 'D:\bin'   change the folder

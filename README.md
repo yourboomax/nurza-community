@@ -37,13 +37,13 @@ The web app is available today. The CLI and VS Code extension are [preview relea
 **macOS and Linux**
 
 ```sh
-curl -fsSL https://github.com/yourboomax/nurza-community/releases/latest/download/install.sh | sh
+curl -fsSL https://nurza.ai.id/install.sh | sh
 ```
 
 **Windows PowerShell**
 
 ```powershell
-irm https://github.com/yourboomax/nurza-community/releases/latest/download/install.ps1 | iex
+irm https://nurza.ai.id/install.ps1 | iex
 ```
 
 Open a project folder and run `nurza`. The browser opens for [sign-in](cli/README.md#connect-an-account) the first time. The agent shows each change, asks before applying it and can be undone with `nurza undo`.
