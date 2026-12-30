@@ -1,6 +1,7 @@
 //! Single-turn questions never inspect a working tree. Only `agent` reads a
 //! project, after the user has approved the folder.
 pub mod agent;
+pub mod keys;
 use regex::Regex;
 use std::sync::LazyLock;
 

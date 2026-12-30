@@ -3,7 +3,7 @@ mod api;
 mod screen;
 mod store;
 use api::{Api, Link};
-use nurza_cli::{CONFIRM, LOGIN, Outcome, SIZE, prompt};
+use nurza_cli::{CONFIRM, LOGIN, Outcome, SIZE, keys, prompt};
 use screen::{attended, show, tell, visible};
 use std::{
     env,
@@ -186,6 +186,7 @@ fn confirm() -> Outcome<()> {
     show("Kirim cuplikan di atas ke NURZA? [y/N] ");
     let path = if cfg!(windows) { "CONIN$" } else { "/dev/tty" };
     let tty = File::open(path).map_err(|_| CANCEL)?;
+    keys::steady(&tty);
     consent(BufReader::new(tty))
 }
 fn consent(mut input: impl BufRead) -> Outcome<()> {
@@ -341,6 +342,7 @@ fn run() -> Outcome<()> {
 fn main() -> ExitCode {
     #[cfg(windows)]
     let _ = enable_ansi_support::enable_ansi_support();
+    keys::steady(io::stdin());
     match run() {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {

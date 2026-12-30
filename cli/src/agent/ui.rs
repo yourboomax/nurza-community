@@ -84,6 +84,8 @@ impl Terminal {
         }
     }
     pub fn read(&self, prompt: &str) -> Option<String> {
+        // An approved command may have changed the terminal.
+        crate::keys::steady(io::stdin());
         print!("{prompt}");
         io::stdout().flush().ok()?;
         let mut line = String::new();

@@ -4,6 +4,7 @@
 
 ### Client previews
 
+- CLI 0.4.2 keeps Enter and Ctrl+C working in a terminal that another program left in raw mode.
 - Install the CLI with one command on macOS, Linux and Windows. `nurza` opens the agent and signs in through the browser when needed.
 - VS Code 0.4.0 adds a panel for the agent. It uses the installed CLI through `nurza agent --bridge`, new in CLI 0.3.0.
 - CLI 0.2.0 adds `nurza agent`. It reads a project, edits several files, runs tests and continues until the task is finished. It asks before changes by default. `--auto` runs commands in a disposable, sandboxed copy on macOS. `nurza undo` restores the latest session.
