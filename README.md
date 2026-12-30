@@ -28,7 +28,7 @@
 | [Web](src/) | Ask follow-ups, compare references, read documents and manage preferences. | [Use the web app](https://nurza.ai.id/chat) · [Develop locally](docs/development.md) |
 | [Desktop](desktop/) | Open NURZA in its own window with native menus, keyboard shortcuts and a connection screen. | [Build with Rust and Tauri](desktop/README.md) |
 | [Terminal](cli/) | Let an agent edit files and run tests in your project, or ask a question from your shell. | [Install the Rust CLI](cli/README.md) |
-| [VS Code](extensions/vscode/) | Explain code, compare an edit, apply it to the original selection and undo it. | [Build the extension](extensions/vscode/README.md) |
+| [VS Code](extensions/vscode/) | Give the agent a task in a side panel, review its changes and undo them. Or edit one selection. | [Build the extension](extensions/vscode/README.md) |
 
 The web app is available today. Desktop, CLI and VS Code are source previews. The desktop and terminal builds have been tested on Apple Silicon. **AI requests from VS Code and the CLI require a registered account** and a compatible release of the account-linking service.
 

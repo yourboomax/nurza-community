@@ -1,5 +1,6 @@
 //! The agent loop. The service proposes a step, this process checks it, asks
 //! when needed, runs it and returns the result until the task is finished.
+pub mod bridge;
 pub mod guard;
 pub mod project;
 pub mod shell;
@@ -163,6 +164,12 @@ impl<'a> Agent<'a> {
                 count = 0;
             }
             count += 1;
+            if self.stop.load(Ordering::SeqCst) {
+                if self.history.len() == start + 1 {
+                    self.history.truncate(start);
+                }
+                return Err(STOPPED);
+            }
             self.trim();
             let reply = match self.think(brain, screen) {
                 Ok(reply) => reply,

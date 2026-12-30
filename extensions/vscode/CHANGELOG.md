@@ -1,5 +1,10 @@
 # NURZA for VS Code
 
+## 0.4.0 · Preview
+
+- Work on a project with the NURZA agent in a side panel. Review changes in the diff editor, answer permission requests, stop a task and undo the latest session.
+- The agent runs through the NURZA CLI 0.3.0, with the same access rules and sandbox. A project cannot choose the CLI.
+
 ## 0.3.0 · Preview
 
 - Start a selection edit from the terminal with `nurza edit` and confirm in the editor.

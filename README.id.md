@@ -26,7 +26,7 @@
 | [Web](src/) | Melanjutkan pertanyaan, menelusuri rujukan, membaca dokumen dan mengelola preferensi. | [Buka web](https://nurza.ai.id/chat) · [Panduan pengembangan](docs/development.md) |
 | [Desktop](desktop/) | Membuka NURZA di jendela tersendiri dengan menu bawaan dan pintasan papan ketik. | [Bangun dengan Rust dan Tauri](desktop/README.md) |
 | [Terminal](cli/) | Minta agen mengubah berkas dan menjalankan tes di proyekmu, atau ajukan pertanyaan lewat terminal. | [Pasang CLI Rust](cli/README.md) |
-| [VS Code](extensions/vscode/) | Minta penjelasan atau usulan perubahan, periksa perbedaan, lalu terapkan dan batalkan dengan Undo. | [Bangun ekstensi](extensions/vscode/README.md) |
+| [VS Code](extensions/vscode/) | Beri tugas ke agen di panel samping, tinjau perubahannya dan batalkan dengan Undo. Bisa juga untuk satu potongan kode. | [Bangun ekstensi](extensions/vscode/README.md) |
 
 Web sudah dapat digunakan. Desktop, CLI dan VS Code masih berupa pratinjau kode sumber. Desktop sudah diuji di Mac dengan Apple Silicon. **Permintaan AI di VS Code dan CLI wajib memakai akun NURZA terdaftar** dan memerlukan layanan penyambungan akun yang sesuai.
 

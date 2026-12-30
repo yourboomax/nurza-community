@@ -41,6 +41,8 @@ Open **Pengaturan → Memori & akses offline** to review notes. Choose **Tanya d
 
 The editor preview requires a registered account. Select **NURZA: Masuk** in the Command Palette and approve the code on your own device in **Pengaturan → VS Code dan CLI**. If that menu is unavailable on the live site, pairing is not enabled there yet. Never share a code or approve someone else's device.
 
+To give the agent a whole task, open the [NURZA side panel](../extensions/vscode/README.md#let-the-agent-work-on-a-project).
+
 Select **NURZA: Ubah kode pilihan** to [review an edit](../extensions/vscode/README.md#edit-a-selection). Check the comparison before selecting **Terapkan**. Use Undo in the source file to revert.
 
 With the extension installed, select code and run `nurza edit` from a local terminal to [start the same edit in VS Code](../cli/README.md#start-an-edit-in-vs-code). The extension asks for your approval before accessing the selected text.

@@ -11,6 +11,10 @@ const names = [
   "extension/changelog.md",
   "extension/LICENSE.txt",
   "extension/media/nurza.png",
+  "extension/media/agent.svg",
+  "extension/out/agent.js",
+  "extension/out/agentPanel.js",
+  "extension/out/runner.js",
   "extension/out/extension.js",
   "extension/out/client.js",
   "extension/out/editor.js",
@@ -45,8 +49,11 @@ yauzl.open(file, { lazyEntries: true }, (error, zip) => {
           );
           assert.doesNotMatch(
             text,
-            /sourceMappingURL|127\.0\.0\.1|localhost|process\.env|server\/|\.env\.local|[A-Z_]+_(?:TOKEN|PASSWORD|API_KEY)|vscode\.workspace\.fs|child_process/,
+            /sourceMappingURL|127\.0\.0\.1|localhost|server\/|\.env\.local|[A-Z_]+_(?:TOKEN|PASSWORD|API_KEY)|vscode\.workspace\.fs/,
           );
+          // Only one module may start a program, and only the NURZA CLI.
+          if (path !== "extension/out/runner.js")
+            assert.doesNotMatch(text, /process\.env|child_process/);
         }
         if (path === "extension/package.json") {
           const bundled = JSON.parse(text);
@@ -61,6 +68,11 @@ yauzl.open(file, { lazyEntries: true }, (error, zip) => {
             bundled.contributes.commands.some(
               (entry) => entry.command === "nurza.community",
             ),
+          );
+          // A workspace must not choose the program that guards it.
+          assert.equal(
+            bundled.contributes.configuration.properties["nurza.cliPath"].scope,
+            "machine",
           );
           assert.equal(
             bundled.capabilities.untrustedWorkspaces.supported,

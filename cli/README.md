@@ -2,7 +2,7 @@
 
 Ask coding questions from a terminal, or let `nurza agent` work through a task in your project. The agent reads the code, edits files, runs your tests and tries again until it is done. Other commands only see the question and text you pipe to them. For reviewed changes inside an editor, use [NURZA for VS Code](../extensions/vscode/README.md#edit-a-selection).
 
-**Source preview 0.2.0.** Sending a question or a task requires a registered NURZA account and a service that supports terminal pairing and the agent. The help, version and preview commands work offline.
+**Source preview 0.3.0.** Sending a question or a task requires a registered NURZA account and a service that supports terminal pairing and the agent. The help, version and preview commands work offline.
 
 ## Install from this repository
 
@@ -52,6 +52,8 @@ nurza agent --auto "Add input validation to the signup form and test it"
 In a session, switch with `/auto`, `/edit`, `/tanya` (ask) or `/rencana` (plan). `/undo` restores the changes, `/baru` starts a new conversation and `/exit` leaves. Ctrl+C stops the current step. Without an interactive terminal, use `--auto --yes "task"`.
 
 `nurza undo` restores the files from the latest agent session in the current folder. It skips a file you changed afterwards. Large files, ignored files and the effects of full-access commands outside your source files cannot be restored, so commit your work first.
+
+To use the agent in a side panel, install [NURZA for VS Code](../extensions/vscode/README.md#let-the-agent-work-on-a-project). It starts `nurza agent --bridge`, which exchanges one JSON object per line. The CLI still performs every check.
 
 ### What it can access
 
