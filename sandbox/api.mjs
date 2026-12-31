@@ -87,6 +87,7 @@ export function sandbox() {
 
     const path = req.url.slice(5);
     const action = req.method + " " + path;
+    if (action === "GET updates") return send([]);
     let id = req.headers.cookie?.match(
       /(?:^|;\s*)nurza_demo=([\da-f-]{36})(?:;|$)/,
     )?.[1];
@@ -181,6 +182,11 @@ export function sandbox() {
       }
       if (!user || !owner) return fail("Masuk dengan akun uji.", 401);
       // The example code is local UI data. It cannot issue a real editor session.
+      if (action === "GET account/usage") {
+        const totals = {requests:0,tokens:0,estimatedTokens:0,unreported:0,failed:0,stopped:0};
+        const window = limit => ({used:0,limit,resetAt:null});
+        return send({today:totals,month:totals,breakdown:[],limits:{hour:window(300),day:window(1200)}});
+      }
       if (action === "GET account/editor") return send(user.editors);
       if (action === "POST account/editor") {
         if (

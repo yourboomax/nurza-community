@@ -1,0 +1,89 @@
+import type { Update } from "../../shared/updates.ts";
+
+// Perubahan web ikut saat situs diterbitkan. Rilis lama sebelum adanya umpan
+// dua bahasa juga tersedia saat koneksi ke layanan rilis terputus.
+export const published: Update[] = [
+  {
+    date: "2026-12-31T01:36:00Z", product: "web",
+    id: {title: "Lihat pemakaian akun di Pengaturan", detail: "Buka Pengaturan → Penggunaan untuk melihat jumlah permintaan, token yang dilaporkan, dan sisa langkah agen. Estimasi ditampilkan terpisah. Halaman Pembaruan merangkum perubahan web, terminal, dan VS Code dalam dua bahasa."},
+    en: {title: "Check account usage in Settings", detail: "Open Settings → Usage to see requests, reported tokens and remaining agent steps. Estimates appear separately. Updates brings together web, terminal and VS Code changes in two languages."},
+  },
+  {
+    date: "2026-12-31T00:13:41Z",
+    product: "cli",
+    version: "0.5.0",
+    tag: "v0.5.0",
+    id: {
+      title: "Chat dan agen kini punya layar sendiri",
+      detail:
+        "Ketik / untuk melihat perintah, gunakan Shift+Tab untuk mengganti mode agen, dan ketik /exit untuk kembali ke terminal. NURZA memilih bahasa Indonesia atau Inggris sesuai wilayah perangkat. Gunakan nurza lang untuk memeriksa pilihanmu.",
+    },
+    en: {
+      title: "A dedicated screen for chat and the agent",
+      detail:
+        "Type / for commands, use Shift+Tab to switch agent modes and type /exit to return to your shell. NURZA selects Indonesian or English based on your device region. Run nurza lang to check your preference.",
+    },
+  },
+  {
+    date: "2026-12-30T23:45:01Z",
+    product: "cli",
+    version: "0.4.2",
+    tag: "v0.4.2",
+    id: {
+      title: "Enter dan Ctrl+C kembali berfungsi",
+      detail:
+        "Di macOS dan Linux, NURZA kini memulihkan pengaturan terminal jika aplikasi sebelumnya berhenti mendadak. Enter mengirim pesan alih-alih menampilkan ^M.",
+    },
+    en: {
+      title: "Enter and Ctrl+C work again",
+      detail:
+        "On macOS and Linux, NURZA restores normal typing if another program exited abruptly. Enter submits your message instead of printing ^M.",
+    },
+  },
+  {
+    date: "2026-12-30T21:33:21Z",
+    product: "cli",
+    version: "0.4.1",
+    tag: "v0.4.1",
+    id: {
+      title: "Pasang dengan satu perintah",
+      detail:
+        "Installer tersedia untuk macOS, Linux, dan Windows PowerShell. Jalankan nurza di folder proyek, cocokkan kode di browser, lalu pilih Izinkan. Gunakan nurza update untuk memperbarui CLI.",
+    },
+    en: {
+      title: "Install with one command",
+      detail:
+        "Installers are available for macOS, Linux and Windows PowerShell. Run nurza in your project, compare the code in your browser and choose Izinkan. Run nurza update to update the CLI.",
+    },
+  },
+  {
+    date: "2026-12-30T21:33:21Z",
+    product: "vscode",
+    version: "0.4.1",
+    tag: "v0.4.1",
+    id: {
+      title: "Kode masuk tetap terlihat di panel agen",
+      detail:
+        "Buka NURZA dari bilah samping VS Code. Kamu bisa menyalin kode atau membuka kembali browser dari panel yang sama. Agen memakai sambungan CLI, terpisah dari fitur untuk kode pilihan.",
+    },
+    en: {
+      title: "Your sign-in code stays in the agent panel",
+      detail:
+        "Open NURZA in the VS Code sidebar to copy the code or reopen your browser. The agent uses the CLI connection, separate from the login used for selection edits.",
+    },
+  },
+  {
+    date: "2026-12-30T20:50:49Z",
+    product: "web",
+    id: {
+      title: "Panduan dan contoh dalam dua bahasa",
+      detail:
+        "Cari topik di Panduan atau buka Fitur untuk mencoba contoh pertanyaan. Contoh masuk ke kotak pesan sebagai draf. Kamu bisa mengubahnya sebelum mengirim.",
+    },
+    en: {
+      title: "Bilingual guides and examples",
+      detail:
+        "Search the guides or visit Features to try a sample prompt. Examples open as drafts, so you can edit the question before sending it.",
+    },
+  },
+];

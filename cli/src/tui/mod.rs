@@ -20,7 +20,7 @@ use ratatui::crossterm::{
 use serde_json::Value;
 use std::{
     io::{self, BufRead, Write},
-    path::Path,
+    path::{Path, PathBuf},
     sync::{
         atomic::{AtomicBool, Ordering},
         mpsc::{Receiver, Sender, channel},
@@ -85,7 +85,7 @@ pub fn run(
     folder: &Path,
     project: bool,
     work: impl FnOnce(Events) + Send + 'static,
-) -> Outcome<()> {
+) -> Outcome<Option<PathBuf>> {
     let name = nurza_cli::clean(&shown(folder)).replace(['\n', '\t'], " ");
     let mut app = App::new(name.clone(), project, mode, task);
     let (send, events) = channel();
@@ -98,7 +98,7 @@ pub fn run(
     });
     let title = name;
     let _ = execute!(io::stdout(), SetTitle(format!("NURZA · {title}")));
-    let result = turn(&mut terminal, &mut app, &control, &events);
+    let result = turn(&mut terminal, &mut app, &control, &events, folder);
     control.send(Message::Close);
     leave();
     let limit = Instant::now() + Duration::from_secs(3);
@@ -123,7 +123,7 @@ pub fn run(
         );
     }
     // Repeat the reason outside, where it stays readable.
-    if let (Ok(()), Some(reason)) = (&result, &app.ended) {
+    if let (Ok(_), Some(reason)) = (&result, &app.ended) {
         crate::screen::tell(&format!("NURZA · {reason}"));
     }
     result
@@ -141,7 +141,8 @@ fn turn(
     app: &mut App,
     control: &Control,
     events: &Receiver<Value>,
-) -> Outcome<()> {
+    folder: &Path,
+) -> Outcome<Option<PathBuf>> {
     loop {
         terminal.draw(|frame| app.draw(frame)).map_err(|_| FAILED)?;
         let mut actions = Vec::new();
@@ -189,10 +190,49 @@ fn turn(
                     *terminal = enter()?;
                     let _ = terminal.clear();
                 }
-                Action::Quit => return Ok(()),
+                Action::Folder(raw) => match project_folder(&raw, folder) {
+                    Ok(path) => return Ok(Some(path)),
+                    Err(message) => {
+                        app.event(serde_json::json!({"type":"note","text":message}));
+                    }
+                },
+                Action::Quit => return Ok(None),
             }
         }
     }
+}
+fn project_folder(raw: &str, folder: &Path) -> Result<PathBuf, String> {
+    let home = std::env::home_dir().ok_or(t!(
+        "Folder pengguna tidak tersedia.",
+        "Home folder unavailable."
+    ))?;
+    let raw = raw.trim();
+    let path = if let Some(rest) = raw.strip_prefix("~/") {
+        home.join(rest)
+    } else {
+        folder.join(raw)
+    };
+    if raw.is_empty()
+        || raw
+            .chars()
+            .any(|c| c.is_control() || nurza_cli::forbidden(c))
+        || !path.is_dir()
+    {
+        return Err(t!(
+            "Pilih folder proyek yang ada.",
+            "Select an existing project folder."
+        )
+        .into());
+    }
+    let target = nurza_cli::agent::project::Project::open(&path, &home)?.root;
+    if target
+        .to_string_lossy()
+        .chars()
+        .any(|c| c.is_control() || nurza_cli::forbidden(c))
+    {
+        return Err(t!("Jalur tidak valid.", "Invalid path.").into());
+    }
+    Ok(target)
 }
 #[cfg(test)]
 mod tests;

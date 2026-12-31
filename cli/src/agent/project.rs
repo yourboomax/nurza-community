@@ -194,6 +194,14 @@ impl Project {
             "Membuka folder pengguna",
             "Opening the user folder"
         )))?;
+        if !root.is_dir()
+            || root
+                .to_string_lossy()
+                .chars()
+                .any(|c| c.is_control() || crate::forbidden(c))
+        {
+            return Err(t!("Folder tidak valid.", "Invalid folder.").into());
+        }
         // A second Windows drive does not contain the home folder.
         if root.parent().is_none() || home_real.starts_with(&root) {
             return Err(t!(

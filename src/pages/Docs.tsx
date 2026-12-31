@@ -77,6 +77,12 @@ function Part({ section, model, page }: { section: Section; model: Session; page
         </ol>
       )}
       {body && <p>{body}</p>}
+      {section.commands?.map(([caption,code]) => <div className="guide-command" key={code}>
+        <div><strong>{caption}</strong><CopyButton text={code} label={labels.copy} model={model}/></div>
+        <code dir="ltr">{code}</code>
+      </div>)}
+      {id==='pemakaian' && <a className="guide-more" href="/settings/usage">{labels.lang==='id'?'Buka Penggunaan':'Open Usage'} <ArrowRight size={16}/></a>}
+      {id==='editor' && <a className="guide-more" href="https://github.com/yourboomax/nurza-community/releases/latest/download/nurza-vscode.vsix" target="_blank" rel="noreferrer">{labels.lang==='id'?'Unduh ekstensi VS Code':'Download the VS Code extension'} <ArrowRight size={16}/></a>}
       {items && (
         <dl>
           {items.map(([label, details]) => (

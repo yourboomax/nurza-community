@@ -1,0 +1,153 @@
+.updates {
+  width: min(960px, calc(100% - var(--gutter) * 2));
+  margin-inline: auto;
+  padding-block: clamp(46px, 6vw, 86px) 64px;
+  overflow-wrap: anywhere;
+}
+.updates h1 {
+  font-size: clamp(2.35rem, 5vw, 4.4rem);
+  font-weight: 560;
+  letter-spacing: -0.055em;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+.updates header p {
+  margin-top: 16px;
+  font-size: clamp(1rem, 1.5vw, 1.2rem);
+  color: var(--subtle);
+  line-height: 1.55;
+}
+.update-filter {
+  margin-top: clamp(28px, 4vw, 50px);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--line);
+}
+.update-filter button {
+  min-height: 42px;
+  padding: 0 16px;
+  border-radius: 22px;
+  color: var(--subtle);
+  font-size: 0.9rem;
+  font-weight: 530;
+}
+.update-filter button:hover {
+  background: var(--wash);
+  color: var(--ink);
+}
+.update-filter [aria-pressed="true"],
+.update-filter [aria-pressed="true"]:hover {
+  background: var(--ink);
+  color: var(--paper);
+}
+.update-notice {
+  margin-top: 20px;
+  color: var(--subtle);
+  line-height: 1.6;
+  font-size: 0.9rem;
+}
+.update-notice button {
+  text-decoration: underline;
+  color: var(--ink);
+}
+.update-list article {
+  display: grid;
+  grid-template-columns: minmax(160px, 24%) minmax(0, 1fr);
+  gap: 22px;
+  padding: clamp(32px, 4vw, 50px) 0;
+  border-bottom: 1px solid var(--line);
+}
+.update-meta {
+  display: flex;
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 13px;
+  padding-top: 4px;
+  font-size: 0.87rem;
+  color: var(--subtle);
+  font-weight: 490;
+}
+.update-meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--lilac);
+}
+.update-content h2 {
+  font-size: clamp(1.45rem, 2.5vw, 2rem);
+  line-height: 1.22;
+  font-weight: 550;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+.update-content p {
+  color: var(--text);
+  line-height: 1.7;
+  margin-top: 14px;
+  max-width: 66ch;
+}
+.updates a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 42px;
+  font-size: 0.9rem;
+  font-weight: 520;
+  margin-top: 11px;
+  color: var(--lilac);
+}
+.updates a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.update-command {
+  margin-top: 22px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.update-command code {
+  font:
+    500 0.92rem/1.6 ui-monospace,
+    monospace;
+}
+.updates footer {
+  margin-top: 18px;
+  text-align: right;
+}
+@media (max-width: 680px) {
+  .update-list article {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 15px;
+  }
+  .update-meta {
+    flex-flow: row wrap;
+    gap: 8px 18px;
+    padding: 0;
+  }
+  .update-filter {
+    gap: 2px;
+  }
+  .update-filter button {
+    padding-inline: clamp(7px, 2.7vw, 14px);
+    font-size: 0.82rem;
+    min-height: 44px;
+  }
+  .update-command {
+    padding: 10px 12px;
+    gap: 4px 12px;
+  }
+  .update-command .reader-copy {
+    font-size: 0.8rem;
+  }
+}
+
+.updates footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px 20px }

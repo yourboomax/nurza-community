@@ -174,6 +174,10 @@ impl Api {
         }
         Ok(())
     }
+    pub fn usage(&self, token: &str) -> Outcome<String> {
+        let data = self.json("usage", Some(token), None, false)?;
+        crate::usage::describe(&data)
+    }
     pub fn step(
         &self,
         token: &str,
@@ -191,8 +195,22 @@ impl Api {
         prompt: &str,
         update: impl FnMut(&str) -> Outcome<()>,
     ) -> Outcome<()> {
+        self.ask_with_effort(token, prompt, nurza_cli::agent::Effort::Low, update)
+    }
+    pub fn ask_with_effort(
+        &self,
+        token: &str,
+        prompt: &str,
+        effort: nurza_cli::agent::Effort,
+        update: impl FnMut(&str) -> Outcome<()>,
+    ) -> Outcome<()> {
         self.session(token)?;
-        let turn = json!({"prompt":prompt,"mode":"coding","level":"default","temporary":true,
+        let level = if effort == nurza_cli::agent::Effort::Low {
+            "default"
+        } else {
+            effort.name()
+        };
+        let turn = json!({"prompt":prompt,"mode":"coding","level":level,"temporary":true,
         "newConversation":true,"history":[],"attachments":[]});
         reply(
             self.request("chat", Some(token), Some(turn), false)?,
