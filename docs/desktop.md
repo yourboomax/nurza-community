@@ -44,12 +44,23 @@ Aplikasi menggunakan pustaka agen dari folder `cli/`. Anda tidak perlu memasang 
 | Periksa pemakaian saat agen bekerja | `/usage` |
 | Lihat izin dan atur alat lokal | `/permissions`, `/status`, `/mcp` |
 | Atur penalaran tanpa mengubah izin | `/effort low`, `/effort medium`, `/effort high` |
-| Tampilkan situs statis dengan index.html | `/preview`, lalu konfirmasi. Perbarui setelah mengedit. `/preview stop` menghentikannya |
+| Jalankan aplikasi lokal atau buka situs statis | `/preview`, lalu pilih **Mulai pratinjau** |
+| Periksa alamat, lihat log atau hentikan pratinjau | `/preview status`, `/preview logs`, `/preview stop` |
 | Buka obrolan web terpisah atau kembali ke Ruang kode | ⌘⇧C atau ⌘⇧P |
 
 Esc menutup panel Pemakaian lebih dulu, termasuk saat datanya masih dimuat. Jika ada dialog izin yang terlihat, Esc menolak tindakan itu. Ketika menu dan dialog tertutup, Esc atau tombol persegi menghentikan tugas. Perubahan yang sudah tersimpan tetap ada.
 
 Gunakan `/undo` untuk memeriksa daftar berkas dan mengembalikan perubahan sesi terakhir. Satu sesi bisa mencakup beberapa tugas. Berkas yang Anda edit lagi akan dilewati. Perubahan di luar proyek, berkas besar, berkas yang diabaikan dan efek perintah lain belum tentu bisa dipulihkan.
+
+## Pratinjau aplikasi lokal
+
+Pilih folder aplikasi dan pastikan dependensinya sudah terpasang. Untuk Laravel dengan Vite, periksa [kedua perintah di dialog izin](assets/desktop-preview-approval.png). Beri izin hanya untuk proyek tepercaya. Server berjalan di folder asli dengan akses akun Anda dan bisa membaca `.env` atau menghubungi basis data.
+
+Setelah alamat muncul, pilih **Buka di browser**. Anda bisa langsung melanjutkan tugas. Pilih **Lihat log** jika halaman tidak tampil sesuai harapan. Untuk HTML statis, pilih **Perbarui** setelah mengedit, lalu muat ulang browser. Menutup proyek juga menghentikan pratinjau.
+
+![Panel Laravel dan Vite dengan alamat lokal serta pilihan untuk menghentikan pratinjau, melihat log, dan membuka browser](assets/desktop-preview-ready.png)
+
+Lihat [proyek yang didukung dan persiapannya](panduan.md#jalankan-aplikasi-di-komputer-sendiri).
 
 ## Data yang digunakan
 
