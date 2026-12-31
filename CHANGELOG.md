@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Web installation
+
+- [Install NURZA](https://nurza.ai.id/pasang) from the home page or chat sidebar. Confirm a supported browser prompt or use the [device instructions](docs/install.md). The native Mac client remains a local preview.
+- Desktop previews now open public updates from the app menu and hide the web installation prompt.
+- Terminal tests supply input before launching the child process to avoid a broken pipe if a command exits immediately.
+
 ### Client previews
 
 - CLI 0.6.0: switch folders from full-screen chat, check account usage and permissions, select reasoning effort, and approve optional local MCP tools. See [the guide](https://nurza.ai.id/docs/terminal).

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowRight, Check, Copy, Menu, Moon, Search, Sun, X } from 'lucide-react'
+import { InstallLink } from '../components/InstallLink'
 import { Brand } from '../components/Brand'
 import type { Session } from '../chat/useSession'
 import { copyText } from '../lib/actions'
@@ -231,6 +232,7 @@ export function Reader({
             </div>
             <nav aria-label={labels.nav} className="drawer-links">
               {navigation}
+              {route !== '/pasang' && <InstallLink label={labels.install} className="drawer-install" />}
               {home && <a href="/#dokumentasi">{labels.faq}</a>}
               {guest && <a href="/masuk">{labels.login}</a>}
             </nav>

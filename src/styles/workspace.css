@@ -473,3 +473,19 @@
     min-height: 43px;
   }
 }
+
+.workspace .side-install {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-shrink: 0;
+  padding: 0 10px;
+  min-height: 44px;
+  border-radius: 9px;
+  color: var(--muted);
+  font-size: .875rem;
+  font-weight: 450;
+}
+.workspace .side-install:hover { color: var(--fg); background: var(--soft) }
+.workspace.collapsed .side-install span { display: none }
+.workspace.collapsed .side-install { justify-content: center; width: 44px }

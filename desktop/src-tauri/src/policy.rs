@@ -1,6 +1,7 @@
 use std::{path::Path, time::Duration};
 use tauri::Url;
 
+pub const UPDATES: &str = "https://nurza.ai.id/pembaruan";
 pub const CHAT: &str = "https://nurza.ai.id/chat";
 pub const PRIVACY: &str = "https://nurza.ai.id/privasi.html";
 
@@ -49,7 +50,14 @@ impl Site {
         }
         match url.path() {
             "/" | "/chat" | "/chat/" | "/masuk" | "/daftar" | "/konfirmasi" | "/privasi.html"
-            | "/offline.html" => true,
+            | "/offline.html" | "/pembaruan" | "/docs" | "/fitur" | "/settings" => true,
+            path if path.starts_with("/settings/") || path.starts_with("/docs/") => {
+                let slug = path.split('/').nth(2).unwrap_or_default();
+                path.matches('/').count() == 2
+                    && !slug.is_empty()
+                    && slug.len() <= 48
+                    && slug.bytes().all(|b| b.is_ascii_lowercase() || b == b'-')
+            }
             path => path.strip_prefix("/chat/").is_some_and(is_id),
         }
     }
@@ -127,7 +135,15 @@ pub fn external(url: &Url) -> bool {
         return false;
     };
     if host == "nurza.ai.id" {
-        return matches!(url.as_str(), CHAT | PRIVACY | "https://nurza.ai.id/");
+        return matches!(
+            url.as_str(),
+            CHAT | PRIVACY
+                | UPDATES
+                | "https://nurza.ai.id/"
+                | "https://nurza.ai.id/docs"
+                | "https://nurza.ai.id/docs/terminal"
+                | "https://nurza.ai.id/pasang"
+        );
     }
     host.contains('.')
         && !host.ends_with('.')
@@ -181,6 +197,10 @@ mod tests {
             "/daftar",
             "/chat",
             "/privasi.html",
+            "/settings/usage",
+            "/settings/archived-chats",
+            "/docs/terminal",
+            "/pembaruan",
             "/chat/67d73c5a-14c3-4f65-b49f-4c9ad0638829",
         ] {
             assert!(Site::Official.in_app(&url(&format!("https://nurza.ai.id{path}"))));
@@ -190,6 +210,11 @@ mod tests {
             "https://example.org@nurza.ai.id/chat",
             "https://nurza.ai.id:7888/chat",
             "https://nurza.ai.id/api/session",
+            "https://nurza.ai.id/settings/usage?draft=sample",
+            "https://nurza.ai.id/docs/next/other",
+            "https://nurza.ai.id/settings/%2f",
+            "https://nurza.ai.id/docs/abc123",
+            "https://nurza.ai.id/random",
             "http://nurza.ai.id/chat",
             "file:///chat",
             "http://127.0.0.1:4185/chat",
@@ -222,6 +247,9 @@ mod tests {
     fn system_browser_has_no_app_session_in_the_link() {
         assert!(external(&url(CHAT)));
         assert!(external(&url(PRIVACY)));
+        assert!(external(&url(UPDATES)));
+        assert!(external(&url("https://nurza.ai.id/docs/terminal")));
+        assert!(external(&url("https://nurza.ai.id/pasang")));
         assert!(external(&url(
             "https://docs.example.org/info?version=2#api"
         )));
@@ -229,6 +257,9 @@ mod tests {
             "https://nurza.ai.id/konfirmasi#secret",
             "https://nurza.ai.id/chat#x",
             "https://nurza.ai.id/api/account",
+            "https://nurza.ai.id/pembaruan?draft=sample",
+            "https://nurza.ai.id/docs#secret",
+            "https://nurza.ai.id/settings/usage",
             "https://127.0.0.1/data",
             "file:///tmp/foo",
             "https://account@site.example.org/",

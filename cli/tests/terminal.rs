@@ -4,21 +4,20 @@ use std::{
     process::{Command, Output, Stdio},
 };
 fn run(args: &[&str], text: &str) -> Output {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_nurza"))
+    // An invalid subcommand can exit before the parent gets to write.
+    // Preload these tiny fixtures so even fast exits exercise real piped stdin.
+    assert!(
+        text.len() <= 512,
+        "use a concurrent writer for larger fixtures"
+    );
+    let (reader, mut writer) = std::io::pipe().unwrap();
+    writer.write_all(text.as_bytes()).unwrap();
+    drop(writer);
+    Command::new(env!("CARGO_BIN_EXE_nurza"))
         .args(args)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap();
-    if !text.is_empty() {
-        cmd.stdin
-            .take()
-            .unwrap()
-            .write_all(text.as_bytes())
-            .unwrap()
-    }
-    cmd.wait_with_output().unwrap()
+        .stdin(reader)
+        .output()
+        .unwrap()
 }
 #[test]
 fn help_version_and_preview_are_offline() {

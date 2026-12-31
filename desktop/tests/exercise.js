@@ -6,6 +6,7 @@
     if (sent) {
       const response = document.querySelector(".bot .prose");
       if (
+        !document.querySelector('a[href="/pasang"]') &&
         response?.textContent.includes("Contoh jawaban untuk pengujian.") &&
         !document.querySelector('[aria-label="Hentikan jawaban"]')
       ) {

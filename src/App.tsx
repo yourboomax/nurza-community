@@ -16,6 +16,7 @@ const Settings=lazy(()=>import('./settings/Settings'))
 const Workspace=lazy(()=>import('./pages/Chat').then(m=>({default:m.Workspace})))
 const Dialogs=lazy(()=>import('./components/Dialogs').then(m=>({default:m.Dialogs})))
 const Docs=lazy(()=>import('./pages/Docs'))
+const Install=lazy(()=>import('./pages/Install'))
 const Updates=lazy(()=>import('./pages/Updates'))
 const Features=lazy(()=>import('./pages/Features'))
 const loading=<main className="loading" aria-label="Memuat NURZA" role="status"><i/></main>
@@ -56,7 +57,7 @@ export function App(){
  const common={model:m,modal}
  const embed=page==='embed'||page==='kampus'
  const auth=page==='masuk'||page==='daftar'||page==='konfirmasi'
- const reading=page==='docs'||page==='fitur'||page==='pembaruan'
+ const reading=page==='pasang'||page==='docs'||page==='fitur'||page==='pembaruan'
  const publicPage=reading||auth||(page===''&&!memberHome)
  const theme=publicPage?language.scheme:chatTheme??(embed?'light':language.scheme)
  useLayoutEffect(()=>{
@@ -122,6 +123,7 @@ export function App(){
     {memberHome?loading:
      page===''?<Home {...common} language={language} hash={hash}/>:
      page==='docs'?<Docs model={m} language={language} route={route} hash={hash}/>:
+     page==='pasang'?<Install model={m} language={language} hash={hash}/>:
      page==='pembaruan'?<Updates model={m} language={language}/>:
      page==='fitur'?<Features model={m} language={language} hash={hash}/>:
      !m.ready?loading:

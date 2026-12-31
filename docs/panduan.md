@@ -2,6 +2,10 @@
 
 [English](README.md) · **Bahasa Indonesia** · [Buka NURZA](https://nurza.ai.id/chat) · [Berkontribusi](kontribusi.md)
 
+## Pasang aplikasi
+
+Pilih **Pasang aplikasi** di beranda atau di atas profil pada sidebar chat. [Pasang di perangkat ini](https://nurza.ai.id/pasang) atau [lihat langkah sesuai browser](pasang.md). Aplikasi web terbuka di jendela tersendiri pada perangkat yang mendukung. Aplikasi desktop native masih berupa pratinjau kode sumber.
+
 ## Menjelajahi fitur dan panduan
 
 Di **Beranda**, tulis pertanyaan atau pilih salah satu contoh. Klik **Otomatis** di dekat klip kertas untuk memilih mode jawaban. Lewat menu **Cerita**, kamu bisa memutar film Angso Duo atau memilih bab untuk dibaca. Pilih **Tentang** untuk melihat kampus Universitas Nurdin Hamzah.

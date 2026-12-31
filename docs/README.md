@@ -4,6 +4,10 @@
 
 NURZA is an AI assistant from Universitas Nurdin Hamzah in Jambi, Indonesia. Chat uses Indonesian labels. You can ask questions in English or Indonesian.
 
+## Install the app
+
+Choose **Install app** on the home page or above your profile in the chat sidebar. [Install on this device](https://nurza.ai.id/pasang) or [see the steps for your browser](install.md). The browser installs the web app, which opens in its own window on supported devices. The native desktop client remains a source preview.
+
 ## Explore features and guides
 
 Select **EN** in the header to switch the home page, **Features** and **Guides** to English. Your browser remembers the choice. On the home page, select **Automatic** next to the paperclip to choose a chat mode. Open **Story** to play the Angso Duo film or read a chapter. **About** takes you to the university campus illustration.

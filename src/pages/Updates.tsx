@@ -151,6 +151,7 @@ export default function Updates({
           })}
         </div>
         <footer>
+          <a href="/pasang">{language.labels.install}<ArrowUpRight size={16} aria-hidden="true"/></a>
           <a href="/docs/terminal">{t('Panduan terminal dan VS Code','Terminal and VS Code guide')}<ArrowUpRight size={16} aria-hidden="true"/></a>
           <a href={repo} target="_blank" rel="noreferrer">
             {t("Semua rilis di GitHub", "All releases on GitHub")}

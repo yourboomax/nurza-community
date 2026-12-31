@@ -2,6 +2,8 @@
   "id": "/",
   "name": "NURZA · Universitas Nurdin Hamzah",
   "short_name": "NURZA",
+  "description": "Tanya, belajar, menulis, dan buat gambar bersama NURZA dari Universitas Nurdin Hamzah.",
+  "categories": ["education", "productivity"],
   "lang": "id",
   "start_url": "/chat",
   "scope": "/",

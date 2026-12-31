@@ -1,4 +1,4 @@
-use crate::policy::{CHAT, PRIVACY, Site, shell};
+use crate::policy::{CHAT, PRIVACY, Site, UPDATES, shell};
 use std::sync::Mutex;
 use tauri::{
     AppHandle, Manager, Wry,
@@ -12,6 +12,7 @@ fn menu_destination(id: &str) -> Option<&'static str> {
     match id {
         "browser" => Some(CHAT),
         "privacy" => Some(PRIVACY),
+        "updates" => Some(UPDATES),
         "community" => Some("https://github.com/yourboomax/nurza-community"),
         _ => None,
     }
@@ -36,6 +37,7 @@ pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     };
     let product = SubmenuBuilder::new(app, "NURZA")
         .about_with_text("Tentang NURZA", Some(about))
+        .text("updates", "Pembaruan NURZA…")
         .text("privacy", "Privasi NURZA…")
         .text("community", "NURZA Community di GitHub…")
         .separator();
@@ -135,7 +137,8 @@ pub fn event(app: &AppHandle, event: MenuEvent) {
 mod tests {
     #[test]
     fn menu_opens_only_fixed_destinations() {
-        use super::{CHAT, PRIVACY, menu_destination};
+        use super::{CHAT, PRIVACY, UPDATES, menu_destination};
+        assert_eq!(menu_destination("updates"), Some(UPDATES));
         assert_eq!(menu_destination("browser"), Some(CHAT));
         assert_eq!(menu_destination("privacy"), Some(PRIVACY));
         assert_eq!(
