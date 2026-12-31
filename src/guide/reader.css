@@ -207,3 +207,5 @@
   .reader-bar .brand { width: 35px }
   .reader-actions .reader-button { margin-left: 4px; padding-inline: 10px }
 }
+
+.drawer-install { gap: 8px }

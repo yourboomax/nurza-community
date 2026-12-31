@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState,type MouseEvent} from 'react'
 import {motion} from 'motion/react'
+import {InstallLink} from '../components/InstallLink'
 import {Invitation} from '../components/Invitation'
 import {Avatar} from '../settings/Avatar'
 import {AngsoDuo} from '../vision/AngsoDuo'
@@ -129,6 +130,7 @@ export function Workspace({model:m,modal,embed=false,en=false}:Common&{embed?:bo
              </div>)}
            </section>):<><h2>{tr('Terbaru','Recent')}</h2><div className="side-empty">{project?tr('Kirim pesan untuk menyimpan proyek ini.','Send a message to save this project.'):tr('Belum ada obrolan','No chats yet')}</div></>}
        </div>}
+       <InstallLink label={tr('Pasang aplikasi','Install app')} className="side-install" newTab/>
        <div data-menu="" className="side-bottom">
           {menu?.kind==='profile'&&<div className="popup profile-popup" lang={en?'en':'id'}>
             <button className="profile-summary" onClick={()=>overlay('settings','profile')}><Avatar name={display} profile={m.profile}/><span><b>{display||tr('Tamu','Guest')}</b><small>{profileId||tr('Edit profil','Edit profile')}</small></span></button>

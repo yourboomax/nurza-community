@@ -8,7 +8,7 @@ self.addEventListener('fetch',e=>{
  if(e.request.method!=='GET'||url.origin!==location.origin)return
  if(url.pathname==='/offline.js'){
   e.respondWith(caches.open(bucket).then(async c=>await c.match('/offline.js')||fetch(e.request)))
- }else if(e.request.mode==='navigate'&&(url.pathname==='/'||url.pathname==='/offline.html'||/^\/chat(?:\/|$)/.test(url.pathname))){
+ }else if(e.request.mode==='navigate'&&(url.pathname==='/'||url.pathname==='/offline.html'||url.pathname==='/pasang'||/^\/chat(?:\/|$)/.test(url.pathname))){
   e.respondWith(fetch(e.request).catch(async()=>await (await caches.open(bucket)).match('/offline.html')||new Response('Anda sedang offline.',{status:503})))
  }else if(/^\/assets\/[^/]+-[\w-]{8,}\.(?:js|css|woff2|webp|jpg)$/.test(url.pathname)){
   e.respondWith(caches.open(bucket).then(async c=>{const hit=await c.match(e.request);if(hit)return hit

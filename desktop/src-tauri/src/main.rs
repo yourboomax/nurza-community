@@ -30,6 +30,10 @@ fn main() {
                     .min_inner_size(420., 500.)
                     .center()
                     .devtools(false)
+                    // Display hint only. No IPC capability or host data is exposed.
+                    .initialization_script(
+                        "Object.defineProperty(window,'__NURZA_DESKTOP__',{value:true})",
+                    )
                     .disable_drag_drop_handler()
                     .on_navigation(move |url| shell(url) || site.in_app(url))
                     .on_permission_request(|_, _| PermissionResponse::Deny)

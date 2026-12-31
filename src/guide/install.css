@@ -1,0 +1,210 @@
+.install {
+  width: min(710px, calc(100% - var(--gutter) * 2));
+  margin: 0 auto;
+  padding: clamp(36px, 5vw, 66px) 0 75px;
+  overflow-wrap: anywhere;
+}
+.install header {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+}
+.install header img {
+  border-radius: 23%;
+  box-shadow:
+    0 0 0 1px var(--edge),
+    0 9px 22px color-mix(in srgb, var(--ink) 7%, transparent);
+}
+.install h1 {
+  font-weight: 560;
+  line-height: 1.1;
+  letter-spacing: -0.055em;
+  font-size: clamp(2.25rem, 5vw, 3.8rem);
+  margin: 23px 0 14px;
+  text-wrap: balance;
+}
+.install header p {
+  color: var(--subtle);
+  font-size: clamp(1rem, 1.45vw, 1.1rem);
+  max-width: 580px;
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+.install .reader-button {
+  margin-top: 23px;
+  font-size: 0.95rem;
+  min-height: 48px;
+  padding: 0 23px;
+  border-radius: 13px;
+}
+.install-status:not(:empty) {
+  color: var(--lilac);
+  margin-top: 15px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.install-devices {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 38px 0 20px;
+}
+.install-devices button {
+  font-size: 0.91rem;
+  font-weight: 500;
+  padding-inline: clamp(11px, 2vw, 19px);
+  min-height: 44px;
+  border-radius: 24px;
+  color: var(--subtle);
+}
+.install-devices button:hover {
+  color: var(--ink);
+  background: var(--wash);
+}
+.install-devices [aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--paper);
+}
+.install-steps {
+  padding: clamp(18px, 4vw, 32px);
+  border-radius: 22px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.install-heading,
+.install-heading h2,
+.install summary,
+.install a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.install-heading {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.install-heading h2 {
+  font-size: clamp(1.06rem, 2.5vw, 1.32rem);
+  letter-spacing: -0.035em;
+  font-weight: 570;
+}
+.install-heading label {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.install-heading label svg {
+  position: absolute;
+  right: 10px;
+  pointer-events: none;
+}
+.install select {
+  min-height: 44px;
+  padding: 0 33px 0 13px;
+  font-size: 1rem;
+  border: 1px solid var(--edge);
+  appearance: none;
+  background: var(--paper);
+  border-radius: 10px;
+  cursor: pointer;
+}
+.install ol {
+  padding: 0;
+  margin: 22px 0 0;
+  list-style: none;
+  counter-reset: step;
+  display: grid;
+  gap: 18px;
+}
+.install li {
+  display: flex;
+  gap: 14px;
+  line-height: 1.65;
+  color: var(--text);
+  counter-increment: step;
+}
+.install li::before {
+  content: counter(step);
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 27px;
+  height: 27px;
+  background: var(--tint);
+  color: var(--lilac);
+  border-radius: 50%;
+  font-size: 0.83rem;
+  font-weight: 630;
+}
+.install-details {
+  margin-top: 24px;
+}
+.install details {
+  border-bottom: 1px solid var(--line);
+}
+.install summary {
+  list-style: none;
+  min-height: 58px;
+  padding: 12px 2px;
+  font-weight: 510;
+  justify-content: space-between;
+}
+.install summary::-webkit-details-marker {
+  display: none;
+}
+.install summary:hover {
+  color: var(--lilac);
+}
+.install details[open] summary svg {
+  transform: rotate(180deg);
+}
+.install details[open] {
+  padding-bottom: 15px;
+}
+.install :is(details, footer) p {
+  color: var(--subtle);
+  line-height: 1.65;
+  font-size: 0.96rem;
+}
+.install :is(details, footer) a {
+  display: inline-flex;
+  min-height: 44px;
+  gap: 6px;
+  color: var(--lilac);
+  font-weight: 500;
+}
+.install :is(details, footer) a:hover {
+  text-decoration: underline;
+}
+.install footer {
+  padding-top: 30px;
+}
+@media (max-width: 540px) {
+  .install header img {
+    width: 62px;
+    height: 62px;
+  }
+  .install-devices {
+    margin: 24px auto 15px;
+    max-width: 304px;
+  }
+  .install-devices button {
+    padding: 0 12px;
+    font-size: 0.875rem;
+  }
+  .install li {
+    font-size: 0.95rem;
+    gap: 10px;
+  }
+  .install-heading h2 svg {
+    display: none;
+  }
+  .install-heading label:only-of-type {
+    max-width: 100%;
+  }
+  .install select {
+    max-width: 100%;
+  }
+}

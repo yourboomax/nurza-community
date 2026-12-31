@@ -4,6 +4,25 @@ import type { Update } from "../../shared/updates.ts";
 // dua bahasa juga tersedia saat koneksi ke layanan rilis terputus.
 export const published: Update[] = [
   {
+    date: "2026-12-31T02:11:00Z", product: "web",
+    id: {title: "Pasang NURZA di komputer atau ponsel", detail: "Pilih Pasang aplikasi di beranda atau di sidebar chat. Konfirmasikan di browser jika tersedia, atau ikuti langkah untuk perangkat Anda. Setelah terpasang, buka NURZA dari Dock, daftar aplikasi, atau layar utama."},
+    en: {title: "Install NURZA on your computer or phone", detail: "Choose Install app on the home page or in the chat sidebar. Confirm in the browser if prompted, or follow the steps for your device. Open NURZA from the Dock, your apps or the home screen."},
+  },
+  {
+    product: "cli",
+    version: "0.6.0",
+    id: {
+      title: "Pilih proyek dan periksa pemakaian dari terminal",
+      detail: "Mulai dari /folder untuk memilih proyek. Periksa batas akun dengan /usage dan atur tingkat penalaran lewat /effort low, medium, atau high. Setiap panggilan alat MCP lokal meminta izin."
+    },
+    en: {
+      title: "Choose a project and check usage from the terminal",
+      detail: "Use /folder to select a project, /usage for account limits and /effort low, medium or high for reasoning effort. Each local MCP call asks for approval."
+    },
+    date: "2026-12-31T02:05:30Z",
+    tag: "v0.6.0"
+  },
+  {
     date: "2026-12-31T01:36:00Z", product: "web",
     id: {title: "Lihat pemakaian akun di Pengaturan", detail: "Buka Pengaturan → Penggunaan untuk melihat jumlah permintaan, token yang dilaporkan, dan sisa langkah agen. Estimasi ditampilkan terpisah. Halaman Pembaruan merangkum perubahan web, terminal, dan VS Code dalam dua bahasa."},
     en: {title: "Check account usage in Settings", detail: "Open Settings → Usage to see requests, reported tokens and remaining agent steps. Estimates appear separately. Updates brings together web, terminal and VS Code changes in two languages."},

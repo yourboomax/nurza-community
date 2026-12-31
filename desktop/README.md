@@ -1,5 +1,7 @@
 # NURZA desktop
 
+**[Install the web app now](https://nurza.ai.id/pasang)** · [Browser instructions](../docs/install.md) · [Petunjuk bahasa Indonesia](../docs/pasang.md)
+
 The Rust and Tauri client opens the NURZA web experience in a dedicated window, with a local connection screen, native menus, zoom shortcuts and a browser fallback. The desktop profile is separate from your browser. Use the browser for Google sign-in, device-specific authentication and microphone features.
 
 ## Run a local demo
@@ -34,6 +36,22 @@ npm --prefix desktop run smoke
 ```
 
 The smoke test checks the offline screen and sends a synthetic prompt to the local sandbox. Keep the supported navigation rules in [policy.rs](src-tauri/src/policy.rs) and the empty webview capabilities in [tauri.conf.json](src-tauri/tauri.conf.json) intact when working on UI.
+
+## Test a local Mac bundle
+
+On a Mac with the Tauri prerequisites installed, run these commands from the repository root after the checks above.
+
+```sh
+npm --prefix desktop run build -- --bundles app --no-sign -- --locked
+app=desktop/src-tauri/target/release/bundle/macos/NURZA.app
+codesign --force --sign - --timestamp=none "$app"
+codesign --verify --deep --strict --verbose=2 "$app"
+open "$app"
+```
+
+If you set `CARGO_TARGET_DIR`, look under that directory instead. These commands apply an ad hoc signature for testing on the build Mac only. Do not distribute it or disable operating system protections. Public Mac distribution requires a reviewed package, [Developer ID signing and notarization](https://v2.tauri.app/distribute/sign/macos/) and an installation test.
+
+Choose **NURZA → Pembaruan NURZA…** to open the public changelog in your browser. The link carries no account, chat ID or draft. For local project editing, use the [CLI](../cli/README.md).
 
 ## Find the project
 

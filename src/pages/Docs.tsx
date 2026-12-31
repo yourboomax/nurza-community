@@ -81,6 +81,7 @@ function Part({ section, model, page }: { section: Section; model: Session; page
         <div><strong>{caption}</strong><CopyButton text={code} label={labels.copy} model={model}/></div>
         <code dir="ltr">{code}</code>
       </div>)}
+      {page.path==='/docs' && id==='mulai' && <a className="guide-more" href="/pasang">{labels.install} <ArrowRight size={16}/></a>}
       {id==='pemakaian' && <a className="guide-more" href="/settings/usage">{labels.lang==='id'?'Buka Penggunaan':'Open Usage'} <ArrowRight size={16}/></a>}
       {id==='editor' && <a className="guide-more" href="https://github.com/yourboomax/nurza-community/releases/latest/download/nurza-vscode.vsix" target="_blank" rel="noreferrer">{labels.lang==='id'?'Unduh ekstensi VS Code':'Download the VS Code extension'} <ArrowRight size={16}/></a>}
       {items && (

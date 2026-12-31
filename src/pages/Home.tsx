@@ -10,6 +10,7 @@ import {
   SlidersHorizontal,
   UserRound,
 } from 'lucide-react'
+import { InstallLink } from '../components/InstallLink'
 import { Brand, University } from '../components/Brand'
 import { Composer, Suggestions } from '../components/chat/Composer'
 import { Current } from '../components/Current'
@@ -166,6 +167,7 @@ export function Home({
           <p>{intro}</p>
           <Composer model={model} modal={modal} empty home />
           {!model.data.draft && !model.data.files.length && <Suggestions model={model} />}
+          <InstallLink label={labels.install} className="landing-install" />
         </section>
         <section className="landing-screen" id="visi" aria-labelledby="film-title" tabIndex={-1}>
           <img src={river} alt={labels.river} width="1983" height="793" fetchPriority="high" />
@@ -227,6 +229,7 @@ export function Home({
           <h2>{t('Produk', 'Product')}</h2>
           <a href={chat}>Chat</a>
           <a href="/fitur">{labels.features}</a>
+          <InstallLink label={t('Cara memasang NURZA','How to install NURZA')} className="footer-install" />
           <a href="/pembaruan">{labels.updates}</a>
           {model.identity.accounts && !model.account && <a href="/masuk">{labels.login}</a>}
         </nav>
