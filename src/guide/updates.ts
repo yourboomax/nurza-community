@@ -4,6 +4,25 @@ import type { Update } from "../../shared/updates.ts";
 // dua bahasa juga tersedia saat koneksi ke layanan rilis terputus.
 export const published: Update[] = [
   {
+    "product": "cli",
+    "version": "0.6.1",
+    "id": {
+      "title": "Buka pemakaian dan pratinjau situs tanpa menunggu agen",
+      "detail": "Ketik / lalu tekan Enter untuk melihat pemakaian, bahkan saat agen bekerja. Esc menutup panel. Di folder proyek yang berisi index.html, gunakan /preview untuk melihat situs dan /preview stop untuk menutupnya. NURZA CLI masih dalam tahap beta."
+    },
+    "en": {
+      "title": "Check usage while the agent works and preview static sites",
+      "detail": "Type / and press Enter to view usage during a task. Esc closes the panel. In a project with index.html, run /preview to see your site and /preview stop to close it. NURZA CLI is in beta."
+    },
+    "date": "2026-12-31T05:11:57Z",
+    "tag": "v0.6.1"
+  },
+  {
+    date: "2026-12-31T05:01:00Z", product: "web",
+    id: {title: "Mulai menggunakan NURZA CLI", detail: "Pilih macOS/Linux atau Windows di panel NURZA CLI, lalu salin perintah pemasangan. Jika CLI sudah terpasang, pilih Perbarui. Alamat dasar API dan panduan masuk tersedia di panel yang sama."},
+    en: {title: "Get started with NURZA CLI", detail: "Choose macOS/Linux or Windows in the NURZA CLI panel and copy the installation command. If you already have the CLI, choose Update. The panel also shows the API base URL and how to sign in."},
+  },
+  {
     date: "2026-12-31T04:50:00Z", product: "web",
     id: {
       title: "NURZA Beta masih dalam tahap pengembangan",
