@@ -14,7 +14,7 @@ Di **Panduan** (`/docs`), gunakan tombol pencarian atau tekan Ctrl dan K (⌘ da
 
 ## Ikut mengembangkan NURZA
 
-Buka **Pengaturan → NURZA Community**, menu **NURZA → NURZA Community di GitHub** di desktop, atau perintah **NURZA: Buka NURZA Community di GitHub** di VS Code. Ketiganya menuju [repo yang sama](https://github.com/yourboomax/nurza-community). Tautan tidak menyertakan pertanyaan, kode pilihan atau informasi akun. Gunakan data rekaan untuk laporan publik.
+Buka **Pengaturan → Bantuan → NURZA Community**, menu **NURZA → NURZA Community di GitHub** di desktop, atau perintah **NURZA: Buka NURZA Community di GitHub** di VS Code. Ketiganya menuju [repo yang sama](https://github.com/yourboomax/nurza-community). Tautan tidak menyertakan pertanyaan, kode pilihan atau informasi akun. Gunakan data rekaan untuk laporan publik.
 
 ## Memulai percakapan
 
@@ -32,9 +32,31 @@ Pilih ikon klip kertas **Lampiran dan alat** untuk menambahkan foto, dokumen, po
 
 Pada versi dengan **Berkas akun**, masuk lalu pilih **Lampiran dan alat → Berkas akun → Pilih berkas → Simpan ke akun**. Kuota 200 MB digunakan bersama di semua perangkat dalam satu akun. Hapus berkas lewat ikon tempat sampah untuk mengembalikan ruang. Menghapus percakapan tidak menghapus berkas yang disimpan terpisah.
 
+## Pengaturan profil
+
+Buka menu pengguna di chat, lalu pilih **Profil**. Ganti nama tampilan, nama pengguna, foto, atau warna inisial. Mengganti nama pengguna profil tidak mengubah nama untuk masuk. Tamu dapat mengatur sapaan yang tersimpan di browser ini.
+
+Di halaman **Pengaturan**, tekan `/` atau klik kolom pencarian. Coba ketik “ganti nama”, lalu tekan Enter. Di ponsel, buka menu di kiri atas untuk memilih bagian lain. Pilih **Kembali ke chat** untuk melanjutkan draf yang belum dikirim.
+
+[Akun di desktop](assets/pengaturan-akun.png) · [Menu di ponsel](assets/pengaturan-ponsel.png)
+
+Buka **Pengaturan → Personalisasi** untuk mengisi nama panggilan, pekerjaan, dan instruksi khusus. Nyalakan **Gunakan personalisasi** agar pilihan tersebut digunakan untuk chat teks biasa. Chat sementara, riset, gambar, dan lampiran dikecualikan.
+
+## Penggunaan dan keamanan
+
+Buka **Pengaturan → Penggunaan** untuk memeriksa jumlah chat tersimpan dan penggunaan ruang. Jika layanan mendukung ringkasan akun, kamu juga dapat membandingkan permintaan hari ini dengan 30 hari terakhir, termasuk hari ini, dalam WIB. Token yang dilaporkan, estimasi, dan permintaan tanpa data token dihitung terpisah. Pilih baris di **Rincian 30 hari** untuk melihat aktivitas tiap aplikasi dan tingkat penalaran.
+
+Di **Keamanan dan login**, periksa perangkat aktif. Jika kamu masuk dengan kata sandi, **Ubah kata sandi** akan mengakhiri sesi di perangkat lain dan memutus akses editor. Simpan kata sandi baru di tempat aman.
+
 ## Memori
 
-Pilih **Pengaturan → Memori & akses offline**. Mode **Tanya dulu** meminta persetujuan, **Simpan otomatis** menyimpan preferensi yang dikenali, dan **Nonaktif** menghentikan pemakaian memori. Gunakan **Chat sementara** untuk mengobrol tanpa riwayat akun dan memori.
+Pilih **Pengaturan → Personalisasi → Memori & akses offline**. Mode **Tanya dulu** meminta persetujuan, **Simpan otomatis** menyimpan preferensi yang dikenali, dan **Nonaktif** menghentikan pemakaian memori. Gunakan **Chat sementara** untuk mengobrol tanpa riwayat akun dan memori.
+
+## Data dan tampilan
+
+Pilih **Pengaturan → Kontrol data** untuk mengarsipkan chat atau mengunduh salinan JSON. Buka **Chat diarsipkan** untuk memulihkan percakapan. Arsip tetap tersimpan dan dapat dihapus. Ekspor dapat memuat informasi pribadi. Simpan di perangkat pribadi.
+
+Untuk mengganti tampilan, buka **Pengaturan → Tampilan**. Pilihan bahasa ada di **Umum**. Kolom pencarian pengaturan mengenali istilah Indonesia dan Inggris. Saat memakai perangkat bersama, periksa **Kontrol keluarga**. Pengaturan itu hanya berlaku di browser tersebut. Alamat **Kontak tepercaya** tersimpan selama tab terbuka. Tombol **Tulis email** membuka aplikasi email agar kamu bisa meninjau dan mengirim sendiri pesannya.
 
 ## VS Code
 

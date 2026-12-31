@@ -124,7 +124,7 @@ function attach(canvas:HTMLCanvasElement,sphere:boolean){
  function draw(now:number,force=false){
    if(!force)raf=0
    if(!visible||document.hidden)return
-   if(!reduced.matches&&!raf)raf=requestAnimationFrame(draw)
+   if(!reduced.matches&&document.documentElement.dataset.motion!=='reduce'&&!raf)raf=requestAnimationFrame(draw)
    if(!force&&now-last<1000/36)return
    elapsed+=Math.min((now-last)/1000,.067);last=now
    x+=(targetX-x)*.06;y+=(targetY-y)*.06
@@ -148,7 +148,7 @@ function attach(canvas:HTMLCanvasElement,sphere:boolean){
  function refresh(){if(raf)cancelAnimationFrame(raf);raf=0;draw(performance.now(),true)}
  const observe=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;refresh()})
  const box=new ResizeObserver(resize),theme=new MutationObserver(refresh)
- observe.observe(canvas);box.observe(canvas);theme.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']})
+ observe.observe(canvas);box.observe(canvas);theme.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','data-motion']})
  document.addEventListener('visibilitychange',refresh)
  window.addEventListener('pointermove',move,{passive:true})
  reduced.addEventListener('change',refresh)

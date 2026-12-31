@@ -76,7 +76,7 @@ export function Dictation({
     try {
       const engine = new Speech();
       active.current = engine;
-      engine.lang = en ? "en-US" : "id-ID";
+      engine.lang = m.device.speech === "auto" ? (en ? "en-US" : "id-ID") : m.device.speech;
       engine.interimResults = false;
       engine.onresult = (event) => {
         if (active.current !== engine) return;

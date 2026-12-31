@@ -38,7 +38,7 @@ export type Entry = {
   reasoning?: string
   tookMs?: number
 }
-export type Chat = { id: string; title: string; updated: number; entries: Entry[]; project?: string; pinned?: boolean; revision?: number }
+export type Chat = { id: string; title: string; updated: number; entries: Entry[]; project?: string; pinned?: boolean; archived?: boolean; revision?: number }
 export type Account = { id: string; name: string; email: string|null; username?:string|null }
 export type Reply = Pick<Entry, 'body' | 'refs' | 'prompts' | 'reasoning' | 'picture' | 'clarify' | 'illustrated' | 'sessionOnly'>
 export type Overlay='search'|'preferences'|'settings'|'saved'|'files'|'storage'|'privacy'|'rename'|'delete'|'clear'|'removeAccount'|'link'|'examples'|'sessions'|'editor'|'shortcuts'|'about'|'logout'|null

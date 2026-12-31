@@ -43,9 +43,21 @@ Choose **Lampiran dan alat** (the paperclip) and select a photo, document, code 
 
 In builds with **Berkas akun**, sign in and select **Lampiran dan alat → Berkas akun → Pilih berkas → Simpan ke akun**. Storage is opt-in. Each account shares 200 MB across devices. Remove a stored file with the trash icon to free space. Deleting a chat and deleting a file are separate actions.
 
+## Manage your profile and settings
+
+Open the user menu in chat and select **Profile** to change your display name, username, picture or initials color. Changing your profile username leaves your sign-in details intact. A guest display name stays in the current browser.
+
+Choose **Settings → General** to switch between Indonesian and English. To find an option, press `/` and type a phrase like “edit profile” or “warna aksen”. On mobile, open the menu in the upper left. **Back to chat** returns you to your draft.
+
+In **Personalization**, add a nickname, occupation, response style or custom instructions. Turn on **Use personalization** to use these details in ordinary text chats. Temporary chats, research, images and attachments are excluded. Open **Data controls** to archive chats or save a JSON copy of your data. Keep exported files on a trusted device.
+
+**Usage** shows your saved chats and storage. Where available, the account summary compares today with the last 30 calendar days, including today, in Jakarta time. Reported tokens, estimates and requests with no token count appear separately. Expand a row to inspect a specific app and reasoning level. **Security and login** lets you review sessions. Changing an account password signs out other sessions and disconnects editor access.
+
+Family settings apply in this browser. A trusted contact stays in the current tab and you decide whether to send an email.
+
 ## Control what is remembered
 
-Open **Pengaturan → Memori & akses offline** to review notes. Choose **Tanya dulu** to review a suggested note first, **Simpan otomatis** to save recognized preferences, or **Nonaktif** to stop using memory. Use **Chat sementara** for a conversation without account history or memory.
+Open **Settings → Personalization → Memory and offline access** to review notes. Choose **Tanya dulu** to review a suggested note first, **Simpan otomatis** to save recognized preferences, or **Nonaktif** to stop using memory. Use **Chat sementara** for a conversation without account history or memory.
 
 ## Use VS Code
 

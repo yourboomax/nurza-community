@@ -34,7 +34,7 @@ export function Suggestions({model:m}:{model:Common['model']}){
  if(m.exhausted)return null
  return <div className="suggestions">
    {!selected?<div className="suggest-list">{prompts.map(({icon:Icon,label,mode},i)=>
-    (m.identity.pictures?mode!=='coding':mode!=='image')&&<button key={label} onClick={()=>setGroup(i)}><Icon size={16}/>{label}</button>)}</div>:
+    (m.identity.pictures&&m.device.images?mode!=='coding':mode!=='image')&&(mode!=='research'||m.device.web)&&<button key={label} onClick={()=>setGroup(i)}><Icon size={16}/>{label}</button>)}</div>:
     <motion.div className="prompt-options" initial={{opacity:0,y:5}} animate={{opacity:1,y:0}}>
        <div><button className="small" onClick={()=>setGroup(-1)}><X size={14}/>{selected.label}</button></div>
        {selected.items.map(p=><button key={p} onClick={()=>{m.update({draft:p});m.setMode(selected.mode);setGroup(-1);focusChat()}}>{p}</button>)}
@@ -54,11 +54,8 @@ export function Composer({model:m,modal,home=false,empty=false,compact=false}:Co
  const [progress,updateProgress]=useState('')
  const reading=useRef<AbortController|null>(null)
  useEffect(()=>()=>reading.current?.abort(),[m.data.current,m.account?.id,m.privateChat])
- // Original bytes never enter a thread or a chat request. Drop the local handle
- // when the draft attachment is removed, sent, or its account is switched.
- const originals=useRef(new Map<Attachment,File>())
+ const {originals}=m
  const {draft,files}=m.data
- useEffect(()=>{for(const f of originals.current.keys())if(!files.includes(f))originals.current.delete(f)},[files])
  const canStore=!!m.account&&!m.privateChat&&!compact
  const pending=m.responding&&!home
  const enabled=!adding&&m.ready&&!!(draft.trim()||files.length)
@@ -107,7 +104,7 @@ export function Composer({model:m,modal,home=false,empty=false,compact=false}:Co
  }
  const send=()=>{if(enabled&&!pending){menu(null);void m.send(undefined,false,undefined,home)}}
  function keydown(e:KeyboardEvent<HTMLTextAreaElement>){
-  if(e.key==='Enter'&&!e.nativeEvent.isComposing&&!e.shiftKey&&(!matchMedia('(pointer: coarse)').matches||e.metaKey||e.ctrlKey)){
+  if(e.key==='Enter'&&!e.nativeEvent.isComposing&&!e.shiftKey&&((m.device.enter&&!matchMedia('(pointer: coarse)').matches)||e.metaKey||e.ctrlKey)){
    e.preventDefault();send()
   }
  }
@@ -150,38 +147,38 @@ export function Composer({model:m,modal,home=false,empty=false,compact=false}:Co
       {adding&&<span className="reading"><LoaderCircle className="spin" size={16}/><span role="status">{progress||t('Membaca berkas…','Reading files…')}</span>{progress&&<button type="button" className="icon-btn" aria-label={t('Batalkan pembacaan PDF','Stop reading PDF')} onClick={()=>reading.current?.abort()}><X size={15}/></button>}</span>}
     </div>}
     <button type="button" className="icon-btn add" aria-expanded={open!==null&&open!=='mode'} title={t('Lampiran dan alat','Attachments and tools')} aria-label={t('Tambahkan lampiran dan Alat, ','Attachments and tools, ')+options[m.mode].label} onClick={()=>menu(open&&open!=='mode'?null:'tools')}><Paperclip size={19}/></button>
-    <textarea aria-label={t('Pesan untuk NURZA','Message NURZA')} ref={text} autoFocus={empty&&!home&&!compact&&!!draft} rows={1} maxLength={20000} value={draft} placeholder={!home&&m.mode==='chat'?'Tanya NURZA':options[m.mode].placeholder}
+    <textarea aria-label={t('Pesan untuk NURZA','Message NURZA')} ref={text} autoFocus={empty&&!home&&!compact&&!!draft} rows={1} maxLength={20000} value={draft} placeholder={!home&&m.mode==='chat'?t('Tanya NURZA','Ask NURZA'):options[m.mode].placeholder}
      autoCapitalize="sentences" onFocus={()=>menu(null)} onChange={e=>m.update({draft:e.target.value})} onKeyDown={keydown}
      onPaste={e=>{if(e.clipboardData.files.length){e.preventDefault();void upload([...e.clipboardData.files])}}}/>
     {(selected||home)&&<div className="active-tools">
      {home&&<button className="landing-mode" type="button" aria-label={t('Mode jawaban, ','Response mode, ')+options[m.mode].label} aria-expanded={open==='mode'} onClick={()=>menu(open==='mode'?null:'mode')}>
        {m.mode!=='chat'&&<ModeIcon size={16}/>}{options[m.mode].label}<ChevronDown size={15}/>
      </button>}
-     {!home&&m.mode!=='chat'&&<button className="tool-chip" type="button" aria-label={'Tutup '+options[m.mode].label} onClick={()=>change('chat')}><ModeIcon size={16}/>{options[m.mode].label}<X size={14}/></button>}
+     {!home&&m.mode!=='chat'&&<button className="tool-chip" type="button" aria-label={t('Tutup ','Close ')+options[m.mode].label} onClick={()=>change('chat')}><ModeIcon size={16}/>{options[m.mode].label}<X size={14}/></button>}
      {(home||compact)&&m.level!=='default'&&m.mode!=='image'&&<button type="button" className="tool-chip" aria-label={t('Atur ketelitian','Set reasoning effort')} onClick={()=>menu(open==='level'?null:'level')}>{levels[m.level].label}</button>}
     </div>}
     <div className="composer-tools">
-     {!home&&!compact&&m.mode!=='image'&&<button className="quality-switch" type="button" aria-expanded={open==='level'} aria-label={'Atur ketelitian, '+levels[m.level].label} onClick={()=>menu(open==='level'?null:'level')}>
-       <span>{{default:'Otomatis',medium:'Sedang',high:'Tinggi'}[m.level]}</span><SlidersHorizontal size={17}/>
+     {!home&&!compact&&m.mode!=='image'&&<button className="quality-switch" type="button" aria-expanded={open==='level'} aria-label={t('Atur ketelitian, ','Reasoning effort, ')+levels[m.level].label} onClick={()=>menu(open==='level'?null:'level')}>
+       <span>{{default:t('Otomatis','Automatic'),medium:t('Sedang','Medium'),high:t('Tinggi','High')}[m.level]}</span><SlidersHorizontal size={17}/>
      </button>}
-     {!pending&&<Dictation model={m} voicePanel={!enabled&&!home&&!compact&&!adding}/>}
-     {pending?<button type="button" className="submit" aria-label="Hentikan jawaban" onClick={m.stop}><Square fill="currentColor" size={14}/></button>:
+     {!pending&&m.device.dictate&&<Dictation model={m} voicePanel={!enabled&&!home&&!compact&&!adding}/>}
+     {pending?<button type="button" className="submit" aria-label={t('Hentikan jawaban','Stop response')} onClick={m.stop}><Square fill="currentColor" size={14}/></button>:
        (enabled||home||compact||adding)&&<button type="submit" className="submit" disabled={!enabled} aria-label={t('Kirim pesan','Send message')}><ArrowUp size={21} strokeWidth={2.3}/></button>}
     </div>
     <AnimatePresence>
     {open&&<motion.div key={open} className={'popup tool-menu '+open} style={{maxHeight:placement.max,top:placeBottom?'calc(100% + 8px)':'auto',bottom:placeBottom?'auto':'calc(100% + 8px)'}} initial={{opacity:0,y:placeBottom?-4:4}} animate={{opacity:1,y:0}} exit={{opacity:0}} transition={{duration:.15}}>
       {open==='mode'&&(Object.keys(modes) as Mode[]).map(k=>{
-        if(k==='image'&&!m.identity.pictures)return null
+        if(k==='image'&&(!m.identity.pictures||!m.device.images)||k==='research'&&!m.device.web)return null
         const Icon=icons[k]
         return <button type="button" key={k} aria-pressed={m.mode===k} onClick={()=>change(k)}><Icon/><span>{options[k].label}</span>{m.mode===k&&<Check/>}</button>
       })}
       {open==='tools'&&<>
        <button type="button" onClick={()=>{menu(null);input.current?.click()}}><FileUp/>{t('Tambahkan foto & file','Add photos & files')}</button>
        {canStore&&<button type="button" onClick={()=>{menu(null);modal('storage')}}><HardDrive/>{t('Berkas akun','Account files')}</button>}
-       <button type="button" onClick={()=>{menu(null);modal('link')}}><Link2/>{t('Tambahkan tautan','Add a link')}</button>
+       {m.device.web&&<button type="button" onClick={()=>{menu(null);modal('link')}}><Link2/>{t('Tambahkan tautan','Add a link')}</button>}
        <hr/>
        {(['image','research','reasoning'] as Mode[]).map(k=>{
-         if(k==='image'&&!m.identity.pictures)return null
+         if(k==='image'&&(!m.identity.pictures||!m.device.images)||k==='research'&&!m.device.web)return null
          const Icon=icons[k]
          return <button type="button" key={k} aria-pressed={m.mode===k} onClick={()=>change(m.mode===k?'chat':k)}><Icon/><span>{options[k].label}</span>{m.mode===k&&<Check/>}</button>
        })}

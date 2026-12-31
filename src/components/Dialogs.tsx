@@ -1,10 +1,11 @@
 import {useEffect,useRef,useState,type FormEvent} from 'react'
-import {HardDrive,ArrowLeft,UsersRound,BookOpen,Bookmark,ChevronDown,ChevronRight,History,Image as ImageIcon,Clock3,Settings2,Globe,FileText,Keyboard,Link2,LogOut,MessageCircle,Monitor,Search,ShieldCheck,Trash2,X} from 'lucide-react'
+import {HardDrive,ArrowLeft,Bookmark,ChevronDown,ChevronRight,History,Image as ImageIcon,Clock3,Settings2,Globe,FileText,Link2,MessageCircle,Monitor,Search,ShieldCheck,X} from 'lucide-react'
 import {api,errorText,type Device} from '../services/api'
 import {Storage} from './Storage'
 import {EditorLinks} from './EditorLinks'
 import {Preferences} from './Preferences'
 import {makeLink} from '../services/files'
+import {go} from '../lib/navigation'
 import {focusChat,isMac} from '../lib/actions'
 import {promptGroups} from './chat/prompts'
 import type {Language} from '../guide/language'
@@ -13,13 +14,20 @@ import type {Overlay} from '../types'
 
 export type Theme='light'|'dark'|'system'
 const titles={search:'Cari chat',settings:'Pengaturan',preferences:'Memori & akses offline',saved:'Jawaban tersimpan',files:'Lampiran',storage:'Berkas akun',privacy:'Privasi',rename:'Ubah nama chat',delete:'Hapus chat ini?',clear:'Hapus semua chat?',removeAccount:'Hapus akun?',link:'Tambahkan tautan',examples:'Contoh pertanyaan',editor:'VS Code dan CLI',sessions:'Perangkat aktif',shortcuts:'Pintasan keyboard',about:'Tentang NURZA',logout:'Keluar dari NURZA?'}
-type Props=Common&{lang:Language;page:Exclude<Overlay,null>;id?:string;initialFile?:File;theme:Theme;onTheme:(t:Theme)=>void}
-export function Dialogs({model:m,modal,page,id,initialFile,theme,onTheme,lang}:Props){
- const en=lang==='en'&&(page==='link'||page==='examples')
- const title=en?(page==='link'?'Add a link':'Sample prompts'):titles[page]
+type Props=Common&{lang:Language;page:Exclude<Overlay,null>;id?:string;initialFile?:File;inSettings:boolean}
+export function Dialogs({model:m,modal,page,id,initialFile,inSettings,lang}:Props){
+ const en=lang==='en'
+ const tr=(id:string,english:string)=>en?english:id
+ const english:Partial<Record<keyof typeof titles,string>>={
+  preferences:'Memory and offline access',storage:'Account files',editor:'VS Code and CLI',sessions:'Active sessions',
+  privacy:'Privacy',logout:'Log out of NURZA?',delete:'Delete this chat?',clear:'Delete all chats?',removeAccount:'Delete account?',
+  link:'Add a link',examples:'Sample prompts',saved:'Saved answers',files:'Attachments',search:'Search chats',
+  shortcuts:'Keyboard shortcuts',rename:'Rename chat',settings:'Settings',about:'About NURZA',
+ }
+ const title=en?english[page]||titles[page]:titles[page]
  const ref=useRef<HTMLDialogElement>(null)
  const t=m.data.threads.find(c=>c.id===id)
- const [value,set]=useState(page==='rename'?t?.title||'':page==='settings'?m.account?.name||'':'')
+ const [value,set]=useState(page==='rename'?t?.title||'':'')
  const [devices,list]=useState<Device[]>([])
  const [all,everywhere]=useState(false)
  const [error,fail]=useState(''),[busy,loading]=useState(false)
@@ -29,6 +37,7 @@ export function Dialogs({model:m,modal,page,id,initialFile,theme,onTheme,lang}:P
  const search=page==='search'||page==='saved'||page==='files'
  const needle=value.trim().toLocaleLowerCase()
  const hits=search?m.data.threads.flatMap(c=>{
+  if(c.archived&&page==='search')return []
   const title=c.title.toLocaleLowerCase().includes(needle)
   const rows=c.entries.flatMap(e=>{
    const text=page==='files'?(e.illustrated?'Gambar NURZA · PNG':e.files?.map(f=>f.name).join(', ')):e.body
@@ -59,12 +68,8 @@ export function Dialogs({model:m,modal,page,id,initialFile,theme,onTheme,lang}:P
   fail('');loading(true)
   const text=value.trim()
   try{
-   if(page==='settings'&&account){
-     if(!text){fail('Nama tidak boleh kosong.');return}
-     await m.rename(text)
-   }
    if(page==='rename'&&t){
-     if(!text){fail('Nama chat tidak boleh kosong.');return}
+     if(!text){fail(tr("Nama chat tidak boleh kosong.", "Enter a chat name."));return}
      m.patch(t.id,{title:text})
    }
    if(page==='delete'&&t)m.remove(t.id)
@@ -90,93 +95,75 @@ export function Dialogs({model:m,modal,page,id,initialFile,theme,onTheme,lang}:P
   <button type="button" className="secondary" onClick={close}>{en?'Cancel':'Batal'}</button>
   <button className={danger?'danger':'primary'} disabled={busy||disabled}>{busy?(en?'Processing…':'Memproses…'):label}</button>
  </div>
- return <dialog ref={ref} className={'pop-window '+page} aria-labelledby="modal-title" onCancel={e=>{e.preventDefault();close()}} onClick={e=>{if(e.target===ref.current)close()}}>
+ return <dialog lang={en?'en':'id'} ref={ref} className={'pop-window '+page} aria-labelledby="modal-title" onCancel={e=>{e.preventDefault();close()}} onClick={e=>{if(e.target===ref.current)close()}}>
   <div className="pop-content">
    <div className="dialog-heading">
-    {['preferences','editor','sessions','shortcuts','clear','removeAccount'].includes(page)&&<button className="icon-btn" onClick={()=>modal('settings')} aria-label="Kembali"><ArrowLeft/></button>}
+    {['preferences','editor','sessions','shortcuts','clear','removeAccount'].includes(page)&&<button className="icon-btn" onClick={()=>inSettings?close():modal('settings')} aria-label={tr('Kembali','Back')}><ArrowLeft/></button>}
     <h2 id="modal-title">{title}</h2>
     <button className="close icon-btn" type="button" aria-label={en?'Close':'Tutup'} onClick={close}><X/></button>
    </div>
-   {page==='storage'&&account&&!m.privateChat&&<Storage key={account.id} model={m} owner={account.id} initialFile={initialFile} close={close}/>}
-   {page==='files'&&account&&!m.privateChat&&<button className="storage-shortcut" onClick={()=>modal('storage')}><HardDrive size={19}/>Berkas akun <span>200 MB</span><ChevronRight size={17}/></button>}
+   {page==='storage'&&account&&!m.privateChat&&<Storage en={en} onAttached={inSettings?()=>go(m.data.current?'/chat/'+m.data.current:'/chat',true):undefined} key={account.id} model={m} owner={account.id} initialFile={initialFile} close={close}/>}
+   {page==='files'&&account&&!m.privateChat&&<button className="storage-shortcut" onClick={()=>modal('storage')}><HardDrive size={19}/>{tr('Berkas akun','Account files')} <span>200 MB</span><ChevronRight size={17}/></button>}
    {search&&<>
-     <label className="result-query"><Search size={19}/><input value={value} onChange={e=>set(e.target.value)} type="search" aria-label="Kata kunci" placeholder={page==='files'?'Cari nama berkas atau chat':'Cari di percakapan Anda'}/></label>
+     <label className="result-query"><Search size={19}/><input value={value} onChange={e=>set(e.target.value)} type="search" aria-label={tr('Kata kunci','Keyword')} placeholder={page==='files'?tr("Cari nama berkas atau chat", "Search files or chats"):tr("Cari di percakapan Anda", "Search your conversations")}/></label>
      <div className="result-list">
       {hits.length?hits.slice(0,80).map(h=><button key={h.id+h.entry} onClick={()=>{
        m.choose(h.id);close();requestAnimationFrame(()=>document.getElementById('entry-'+h.entry)?.scrollIntoView({block:'center'}))
       }}>
        {page==='files'?<FileText/>:page==='saved'?<Bookmark/>:<MessageCircle/>}
        <span><b>{h.title}</b><small>{h.body}</small></span>
-      </button>):<p>{needle?'Tidak ada hasil yang cocok.':page==='files'?'Nama berkas yang Anda gunakan akan muncul di sini.':page==='saved'?'Pilih ikon penanda di bawah jawaban untuk menyimpannya.':'Belum ada percakapan. Ketik pertanyaan untuk memulai.'}</p>}
+      </button>):<p>{needle?tr("Tidak ada hasil yang cocok.", "No matching results."):page==='files'?tr("Nama berkas yang Anda gunakan akan muncul di sini.", "File names from your conversations will appear here."):page==='saved'?tr("Pilih ikon penanda di bawah jawaban untuk menyimpannya.", "Select the bookmark icon below an answer to save it."):tr("Belum ada percakapan. Ketik pertanyaan untuk memulai.", "No chats yet. Ask a question to get started.")}</p>}
      </div>
-     {page==='files'&&<small>Riwayat mencatat nama berkas. {account?'Gunakan Berkas akun untuk menyimpan dan melampirkan kembali berkas pilihan Anda.':'Untuk membacanya lagi setelah memuat ulang, unggah ulang berkasnya.'}</small>}
+     {page==='files'&&<small>{tr('Riwayat mencatat nama berkas.','History includes file names.')} {account?tr("Gunakan Berkas akun untuk menyimpan dan melampirkan kembali berkas pilihan Anda.", "Use Account files to save and reuse attachments."):tr("Untuk membacanya lagi setelah memuat ulang, unggah ulang berkasnya.", "Upload the file again to read it after a reload.")}</small>}
    </>}
-   {page==='settings'&&<>
-     {account?<form className="settings-name" onSubmit={submit}>
-       <label>Nama panggilan<input value={value} onChange={e=>set(e.target.value)} maxLength={48} required/></label>
-       <button className="secondary" disabled={!value.trim()||value===account.name||busy}>Simpan</button><small>{account.email||'@'+account.username}</small>
-     </form>:<p>Anda mengobrol sebagai tamu. Riwayat hanya tersimpan di browser ini.{m.identity.accounts&&<> <a href="/daftar" onClick={close}>Buat akun</a></>}</p>}
-     <div className="settings-list">
-       <label>Tampilan<select value={theme} onChange={e=>onTheme(e.target.value as Theme)}><option value="light">Terang</option><option value="dark">Gelap</option><option value="system">Ikuti sistem</option></select></label>
-       <button onClick={()=>modal('privacy')}><ShieldCheck/>Privasi<ChevronRight/></button>
-       {account&&!m.privateChat&&<button onClick={()=>modal('storage')}><HardDrive/>Berkas akun<ChevronRight/></button>}
-       {account&&!m.privateChat&&<button onClick={()=>modal('preferences')}><History/>Memori &amp; akses offline<ChevronRight/></button>}
-       {account&&!m.privateChat&&<button onClick={()=>modal('editor')}><Monitor/>VS Code dan CLI<ChevronRight/></button>}
-       {account&&<button onClick={()=>modal('sessions')}><Monitor/>Perangkat aktif<ChevronRight/></button>}
-       <button onClick={()=>modal('shortcuts')}><Keyboard/>Pintasan keyboard<ChevronRight/></button>
-       <a href="/docs" target={m.privateChat||m.data.files.length?'_blank':undefined} rel="noreferrer" onClick={close}><BookOpen/>Panduan NURZA<ChevronRight/></a>
-       <a href="https://github.com/yourboomax/nurza-community" target="_blank" rel="noopener noreferrer" aria-label="NURZA Community di GitHub, buka tab baru"><UsersRound/>NURZA Community<ChevronRight/></a>
-       {!m.privateChat&&!!m.data.threads.length&&<button onClick={()=>modal('clear')} className="danger-text"><Trash2/>Hapus semua chat</button>}
-       {account&&<><button onClick={()=>modal('logout')}><LogOut/>Keluar</button><button onClick={()=>modal('removeAccount')} className="danger-text"><Trash2/>Hapus akun</button></>}
-     </div>
-   </>}
-   {page==='preferences'&&account&&!m.privateChat&&<Preferences key={account.id} owner={account.id} threads={m.data.threads} onChange={m.dismissMemory}/>}
-   {page==='editor'&&account&&!m.privateChat&&<EditorLinks key={account.id} owner={account.id} name={account.name} initial={id?.startsWith("cli")?"cli":"vscode"} request={id?.split(":")[1]}/>}
-   {page==='sessions'&&<div className="devices">{devices.map(d=><div key={d.id}><Monitor/><span>{d.label}<small>{d.current?'Perangkat ini':new Date(d.seen).toLocaleString('id-ID')}</small></span>{!d.current&&<button className="secondary" onClick={()=>void revoke(d.id)} disabled={busy}>Keluar</button>}</div>)}{busy&&<small>Memuat…</small>}</div>}
+   {page==='preferences'&&account&&!m.privateChat&&<Preferences en={en} key={account.id} owner={account.id} threads={m.data.threads} onChange={m.dismissMemory}/>}
+   {page==='editor'&&account&&!m.privateChat&&<EditorLinks en={en} key={account.id} owner={account.id} name={account.name} initial={id?.startsWith("cli")?"cli":"vscode"} request={id?.split(":")[1]}/>}
+   {page==='sessions'&&<div className="devices">{devices.map(d=><div key={d.id}><Monitor/><span>{d.label}<small>{d.current?tr('Perangkat ini','This device'):new Date(d.seen).toLocaleString(en?'en-US':'id-ID')}</small></span>{!d.current&&<button className="secondary" onClick={()=>void revoke(d.id)} disabled={busy}>{tr('Keluar','Sign out')}</button>}</div>)}{busy&&<small>{tr('Memuat…','Loading…')}</small>}</div>}
    {page==='privacy'&&<>
-    <p className="privacy-summary">{m.privateChat?'Chat sementara tidak muncul di riwayat.':account?'Riwayat chat Anda tersimpan di akun NURZA.':'Sebagai tamu, riwayat chat Anda tersimpan di browser ini.'}</p>
+    <p className="privacy-summary">{m.privateChat?tr('Chat sementara tidak muncul di riwayat.','Temporary chats stay out of history.'):account?tr('Riwayat chat Anda tersimpan di akun NURZA.','Chat history is stored in your NURZA account.'):tr('Sebagai tamu, riwayat chat Anda tersimpan di browser ini.','Guest chat history is stored in this browser.')}</p>
     <div className="privacy-topics">
-     <details name="privacy"><summary><History/>Riwayat chat<ChevronDown/></summary>
-      <p>Orang yang memakai profil browser yang sama bisa membaca riwayat tamu. Untuk menghapus chat, buka menu di samping judulnya. Pilih Pengaturan untuk menghapus semua chat.</p>
-      {m.identity.accounts&&<p>Chat akun tersimpan di server UNH. Saat mendaftar, Anda bisa memilih untuk memindahkan riwayat teks tamu ke akun.</p>}
+     <details name="privacy"><summary><History/>{tr("Riwayat chat","Chat history")}<ChevronDown/></summary>
+      <p>{tr("Orang yang memakai profil browser yang sama bisa membaca riwayat tamu. Untuk menghapus chat, buka menu di samping judulnya. Pilih Pengaturan untuk menghapus semua chat.","People using the same browser profile can read guest history. Use the menu beside a chat to delete it. Use Data controls in Settings to delete all chats.")}</p>
+      {m.identity.accounts&&<p>{tr("Chat akun tersimpan di server UNH. Saat mendaftar, Anda bisa memilih untuk memindahkan riwayat teks tamu ke akun.","Account chats are stored on UNH servers. You can transfer guest chat text to your account when you sign up.")}</p>}
      </details>
-     <details name="privacy"><summary><Clock3/>Chat sementara<ChevronDown/></summary>
-      <p>Pesan tidak masuk riwayat. Chat hilang saat ditutup atau halaman dimuat ulang. Batas pesan tamu tetap berlaku.</p>
+     <details name="privacy"><summary><Clock3/>{tr("Chat sementara","Temporary chat")}<ChevronDown/></summary>
+      <p>{tr("Pesan tidak masuk riwayat. Chat hilang saat ditutup atau halaman dimuat ulang. Batas pesan tamu tetap berlaku.","Messages stay out of history. Closing or reloading the page clears the chat. Guest message limits still apply.")}</p>
      </details>
-     <details name="privacy"><summary><ImageIcon/>Gambar dan lampiran<ChevronDown/></summary>
-      <p>NURZA mengirim teks atau gambar dari lampiran yang diperlukan untuk menjawab. Riwayat hanya mencatat nama dan informasi berkas.</p>
-      <p>Jika Anda memilih Simpan ke akun, berkas asli disimpan terpisah hingga Anda menghapus berkas atau akun. Batas total 200 MB per akun. Menghapus chat tidak menghapus berkas akun.</p>
-      <p>Di situs publik, tamu dapat membuat satu gambar per profil browser. Setelah masuk, Anda dapat membuat tiga gambar per hari. Jatah akun diperbarui pukul 00.00 WIB. Hanya gambar yang berhasil dibuat yang dihitung.</p>
-      <p>Unduh gambar buatan NURZA agar tidak hilang. Browser ini menyimpannya hingga 24 jam. Gambar akun dihapus dari browser saat Anda keluar dan tidak muncul di perangkat lain. Di chat sementara, gambar hanya ada di tab ini.</p>
+     <details name="privacy"><summary><ImageIcon/>{tr("Gambar dan lampiran","Images and attachments")}<ChevronDown/></summary>
+      <p>{tr("NURZA mengirim teks atau gambar dari lampiran yang diperlukan untuk menjawab. Riwayat hanya mencatat nama dan informasi berkas.","NURZA sends the text or images needed to answer your question. History stores file names and details.")}</p>
+      <p>{tr("Jika Anda memilih Simpan ke akun, berkas asli disimpan terpisah hingga Anda menghapus berkas atau akun. Batas total 200 MB per akun. Menghapus chat tidak menghapus berkas akun.","Save to account stores the original file separately until you delete the file or account. Each account has 200 MB. Deleting a chat leaves account files in place.")}</p>
+      <p>{tr("Di situs publik, tamu dapat membuat satu gambar per profil browser. Setelah masuk, Anda dapat membuat tiga gambar per hari. Jatah akun diperbarui pukul 00.00 WIB. Hanya gambar yang berhasil dibuat yang dihitung.","On the public site, guests can create one image per browser profile. Signed-in users can create three per day, resetting at midnight in Jakarta. Only successful images count.")}</p>
+      <p>{tr("Unduh gambar buatan NURZA agar tidak hilang. Browser ini menyimpannya hingga 24 jam. Gambar akun dihapus dari browser saat Anda keluar dan tidak muncul di perangkat lain. Di chat sementara, gambar hanya ada di tab ini.","Download generated images to keep them. This browser stores them for up to 24 hours. Account images are removed on sign-out and do not sync to other devices. Temporary chat images stay in this tab.")}</p>
      </details>
-     <details name="privacy"><summary><Globe/>Cara data digunakan<ChevronDown/></summary>
-      <p>Pesan, konteks dan lampiran yang diperlukan dikirim ke penyedia AI. Penyedia dapat menyimpan data sesuai kebijakannya. Hindari kata sandi dan data pribadi.</p>
-      <p>Riset, Otomatis dan Reasoning dapat mengirim kata kunci ke mesin pencari. Tulis “tanpa pencarian web” untuk melewati pencarian di mode Otomatis atau Reasoning.</p>
-      <p>Monitor menyimpan metrik layanan dan kategori risiko selama 30 hari tanpa isi chat, berkas, identitas akun atau alamat IP.</p>
-      <p>Untuk keamanan akun, waktu masuk, alamat IP dan jenis perangkat dicatat terpisah selama 30 hari dan dapat dilihat pengelola NURZA yang berwenang.</p>
-      <p>Jika Anda memilih Laporkan jawaban, developer dapat membaca alasan dan catatan Anda. Cuplikan bisa disunting dan hanya dikirim jika Anda mencentangnya lalu mengirim laporan. Laporan tersimpan terpisah hingga 30 hari meski chat dihapus.</p>
+     <details name="privacy"><summary><Globe/>{tr("Cara data digunakan","How data is used")}<ChevronDown/></summary>
+      <p>{tr("Pesan, konteks dan lampiran yang diperlukan dikirim ke penyedia AI. Penyedia dapat menyimpan data sesuai kebijakannya. Hindari kata sandi dan data pribadi.","Messages, context and relevant attachments are sent to the AI provider, which may retain data according to its policies. Keep passwords and personal information out of chats.")}</p>
+      <p>{tr('Jika Anda mengaktifkan personalisasi, gaya dan instruksi khusus beserta keterangan diri yang Anda isi dapat ikut dikirim ke model saat chat teks biasa. Matikan di Personalisasi kapan saja.','If you enable personalization, your tone, instructions, and details about you may be sent to the model in regular text chats. You can turn this off in Personalization at any time.')}</p>
+      <p>{tr("Riset, Otomatis dan Reasoning dapat mengirim kata kunci ke mesin pencari. Tulis “tanpa pencarian web” untuk melewati pencarian di mode Otomatis atau Reasoning.","Research, Automatic and Reasoning can send keywords to search engines. Turn off Web search in Browser settings to prevent searches.")}</p>
+      <p>{tr("Monitor menyimpan metrik layanan dan kategori risiko selama 30 hari tanpa isi chat, berkas, identitas akun atau alamat IP.","The monitor retains service metrics and risk categories for 30 days. It excludes chat text, files, account identity and IP addresses.")}</p>
+      <p>{tr("Untuk keamanan akun, waktu masuk, alamat IP dan jenis perangkat dicatat terpisah selama 30 hari dan dapat dilihat pengelola NURZA yang berwenang.","Authorized NURZA administrators can review sign-in times, IP addresses, and device types in separate security logs for 30 days.")}</p>
+      <p>{tr("Jika Anda memilih Laporkan jawaban, developer dapat membaca alasan dan catatan Anda. Cuplikan bisa disunting dan hanya dikirim jika Anda mencentangnya lalu mengirim laporan. Laporan tersimpan terpisah hingga 30 hari meski chat dihapus.","Developers can read your reason and comments when you report an answer. You can edit the excerpt, which is included only if you select it and submit. Separate reports are kept for up to 30 days, even if you delete the chat.")}</p>
      </details>
-     {m.identity.authMode==='public'&&<details name="privacy"><summary><ShieldCheck/>Akses dan keamanan<ChevronDown/></summary>
-      <p>Cookie menandai batas 10 pesan tamu per profil browser. Menghapus riwayat tidak mengisi ulang jatah. NURZA membatasi permintaan per jaringan dan perangkat untuk mencegah penyalahgunaan.</p>
-      <p>Sesi masuk berlaku hingga 30 hari. Anda bisa mengeluarkan perangkat lain lewat Pengaturan.</p>
-      {m.identity.emailLogin&&<p>Resend mengirim kode masuk dan notifikasi keamanan ke email Anda tanpa isi chat.</p>}
-      {m.identity.googleLogin&&<p>Tombol masuk dimuat dari Google. NURZA memakai ID Google, nama, dan email terverifikasi untuk mengenali akun. Isi chat tidak dikirim untuk login.</p>}
+     {m.identity.authMode==='public'&&<details name="privacy"><summary><ShieldCheck/>{tr("Akses dan keamanan","Access and security")}<ChevronDown/></summary>
+      <p>{tr("Cookie menandai batas 10 pesan tamu per profil browser. Menghapus riwayat tidak mengisi ulang jatah. NURZA membatasi permintaan per jaringan dan perangkat untuk mencegah penyalahgunaan.","Cookies track the limit of 10 guest messages per browser profile. Clearing history does not reset this limit. NURZA limits requests by network and device to prevent abuse.")}</p>
+      <p>{tr("Sesi masuk berlaku hingga 30 hari. Anda bisa mengeluarkan perangkat lain lewat Pengaturan.","Sessions last up to 30 days. You can sign other devices out in Settings.")}</p>
+      {m.identity.emailLogin&&<p>{tr("Resend mengirim kode masuk dan notifikasi keamanan ke email Anda tanpa isi chat.","Resend delivers sign-in codes and security notices by email. They exclude chat content.")}</p>}
+      {m.identity.googleLogin&&<p>{tr("Tombol masuk dimuat dari Google. NURZA memakai ID Google, nama, dan email terverifikasi untuk mengenali akun. Isi chat tidak dikirim untuk login.","Google supplies the sign-in button. NURZA uses your Google ID, name, and verified email to recognize your account. Chat text is excluded from sign-in.")}</p>}
      </details>}
     </div>
     <div className="privacy-actions">
-      <a href="/privasi.html" target="_blank" rel="noreferrer">Kebijakan privasi lengkap</a>
-      <button type="button" className="secondary" onClick={()=>modal('settings')}><Settings2 size={16}/>Pengaturan</button>
+      <a href="/privasi.html" target="_blank" rel="noreferrer">{tr("Kebijakan privasi lengkap","Full privacy policy")}</a>
+      {!inSettings&&<button type="button" className="secondary" onClick={()=>modal('settings')}><Settings2 size={16}/>{tr('Pengaturan','Settings')}</button>}
     </div>
    </>}
-   {page==='shortcuts'&&<div className="keys">{[['Cari chat',isMac()?'⌘ K':'Ctrl K'],['Chat baru',isMac()?'⇧ ⌘ O':'Ctrl Shift O'],['Kirim pesan','Enter'],['Baris baru','Shift Enter'],['Tutup menu','Esc']].map(([label,key])=><p key={key}>{label} <kbd>{key}</kbd></p>)}</div>}
-   {page==='examples'&&<div className="examples-list">{promptGroups[lang].filter(p=>p.mode!=='image'||m.identity.pictures).map(({mode,label,icon:Icon,items})=><div key={label}><h3><Icon size={18}/>{label}</h3>{items.map(text=><button key={text} onClick={()=>{m.update({draft:text});m.setMode(mode);close();focusChat()}}>{text}</button>)}</div>)}</div>}
-   {page==='rename'&&<form onSubmit={submit}><label>Nama chat<input required value={value} maxLength={100} onChange={e=>set(e.target.value)}/></label>{actions('Simpan',!value.trim())}</form>}
+   {page==='shortcuts'&&<div className="keys">{[...(m.device.shortcuts?[[tr('Cari chat','Search chats'),isMac()?'⌘ K':'Ctrl K'],[tr('Chat baru','New chat'),isMac()?'⇧ ⌘ O':'Ctrl Shift O'],[tr('Pengaturan','Settings'),isMac()?'⌘ ,':'Ctrl ,']]:[]),[tr('Kirim pesan','Send message'),m.device.enter?'Enter':isMac()?'⌘ Enter':'Ctrl Enter'],[tr('Baris baru','New line'),'Shift Enter'],[tr('Tutup menu','Close menu'),'Esc']].map(([label,key])=><p key={key}>{label} <kbd>{key}</kbd></p>)}</div>}
+   {page==='examples'&&<div className="examples-list">{promptGroups[lang].filter(p=>(p.mode!=='image'||(m.identity.pictures&&m.device.images))&&(p.mode!=='research'||m.device.web)).map(({mode,label,icon:Icon,items})=><div key={label}><h3><Icon size={18}/>{label}</h3>{items.map(text=><button key={text} onClick={()=>{m.update({draft:text});m.setMode(mode);close();focusChat()}}>{text}</button>)}</div>)}</div>}
+   {page==='rename'&&<form onSubmit={submit}><label>{tr('Nama chat','Chat name')}<input required value={value} maxLength={100} onChange={e=>set(e.target.value)}/></label>{actions(tr('Simpan','Save'),!value.trim())}</form>}
    {page==='link'&&<form onSubmit={submit}><label><span><Link2 size={16}/> {en?'Public URL':'Tautan publik'}</span><input type="url" placeholder={en?'https://example.org/article':'https://contoh.id/artikel'} maxLength={2000} required value={value} onChange={e=>set(e.target.value)}/></label><p>{en?'Use a public page that opens without signing in. Leave out access codes and private links.':'Gunakan halaman tanpa login. Jangan sertakan kode akses atau tautan privat.'}</p>{actions(en?'Add':'Tambahkan',!value.trim())}</form>}
-   {page==='logout'&&<form onSubmit={submit}><p>Riwayat akun Anda tetap tersimpan.</p><label className="checkbox"><input type="checkbox" checked={all} onChange={e=>everywhere(e.target.checked)}/> Keluar di semua perangkat</label>{actions('Keluar')}</form>}
+   {page==='logout'&&<form onSubmit={submit}><p>{tr("Riwayat akun Anda tetap tersimpan.","Your account history will be kept.")}</p><label className="checkbox"><input type="checkbox" checked={all} onChange={e=>everywhere(e.target.checked)}/> {tr('Keluar di semua perangkat','Sign out of all devices')}</label>{actions(tr('Keluar','Log out'))}</form>}
    {danger&&<form onSubmit={submit}>
-    <p>{page==='delete'?'“'+(t?.title||'')+'” beserta semua pesannya akan dihapus.':page==='clear'?'Seluruh riwayat, termasuk chat yang disematkan dan jawaban tersimpan, akan dihapus. Berkas akun tetap tersedia.':'Semua sesi akan diakhiri. Akun, semua percakapan dan berkas akun Anda akan dihapus.'} Tindakan ini tidak dapat dibatalkan.</p>
-    {page==='removeAccount'&&<label>Masukkan {account?.email||account?.username} untuk mengonfirmasi<input required type={account?.email?'email':'text'} autoComplete="off" value={value} onChange={e=>set(e.target.value)}/></label>}
-    {actions(page==='delete'?'Hapus chat':page==='clear'?'Hapus semua':'Hapus akun',page==='removeAccount'&&value.trim().toLowerCase()!==(account?.email||account?.username))}
+    <p>{en?(page==='delete'?'“'+(t?.title||'')+'” and all its messages will be deleted.':page==='clear'?'All chats, including pinned and archived chats and saved answers, will be deleted. Account files will be kept.':'You will be signed out everywhere. Your account, chats, profile and account files will be deleted.')+' This cannot be undone.':<>{page==='delete'?'“'+(t?.title||'')+'” beserta semua pesannya akan dihapus.':page==='clear'?'Seluruh riwayat, termasuk chat yang disematkan dan jawaban tersimpan, akan dihapus. Berkas akun tetap tersedia.':'Semua sesi akan diakhiri. Akun, semua percakapan dan berkas akun Anda akan dihapus.'} Tindakan ini tidak dapat dibatalkan.</>}</p>
+    {page==='removeAccount'&&<label>{tr('Masukkan','Type')} {account?.email||account?.username} {tr('untuk mengonfirmasi','to confirm')}<input required type={account?.email?'email':'text'} autoComplete="off" value={value} onChange={e=>set(e.target.value)}/></label>}
+    {actions(page==='delete'?tr('Hapus chat','Delete chat'):page==='clear'?tr('Hapus semua','Delete all'):tr('Hapus akun','Delete account'),page==='removeAccount'&&value.trim().toLowerCase()!==(account?.email||account?.username))}
    </form>}
    {error&&<div role="alert" className="inline-error">{error}</div>}
   </div>

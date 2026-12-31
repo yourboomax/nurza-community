@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Folder, FolderOpen, FolderPen, X } from "lucide-react";
 import { containsSecret } from "../../../shared/privacy.ts";
+import { useText } from "../../guide/language";
 import type { Chat } from "../../types";
 
 type ProjectsProps = {
@@ -10,14 +11,15 @@ type ProjectsProps = {
   choose: (project?: string) => void;
 };
 export function Projects({ names, selected, create, choose }: ProjectsProps) {
+  const tr=useText()
   return (
-    <section className="projects" aria-label="Proyek">
+    <section className="projects" aria-label={tr("Proyek", "Projects")}>
       <div className="project-heading">
-        <h2>Proyek</h2>
+        <h2>{tr("Proyek","Projects")}</h2>
         <button
           type="button"
-          title="Buat proyek"
-          aria-label="Buat proyek"
+          title={tr('Buat proyek','Create project')}
+          aria-label={tr('Buat proyek','Create project')}
           className="icon-btn"
           onClick={create}
         >
@@ -26,7 +28,7 @@ export function Projects({ names, selected, create, choose }: ProjectsProps) {
       </div>
       {!names.length && (
         <button className="first-project" type="button" onClick={create}>
-          Belum ada proyek
+          {tr("Belum ada proyek", "No projects yet")}
         </button>
       )}
       {names.map((name) => (
@@ -52,6 +54,7 @@ type EditorProps = {
   close: () => void;
 };
 export function ProjectEditor({ names, thread, accept, close }: EditorProps) {
+  const tr=useText()
   const dlg = useRef<HTMLDialogElement>(null),
     heading = useId();
   const [name, set] = useState("");
@@ -61,9 +64,9 @@ export function ProjectEditor({ names, thread, accept, close }: EditorProps) {
   );
   const error =
     /[\p{Cc}\p{Cf}]/u.test(clean) || containsSecret(clean)
-      ? "Pilih nama tanpa kode akses atau data pribadi."
+      ? tr("Pilih nama tanpa kode akses atau data pribadi.", "Choose a name without access codes or personal information.")
       : existing && !thread
-        ? "Nama ini sudah dipakai. Pilih proyek tersebut di sidebar."
+        ? tr("Nama ini sudah dipakai. Pilih proyek tersebut di sidebar.", "That name is already in use. Select the project in the sidebar.")
         : "";
   useEffect(() => {
     const el = dlg.current!;
@@ -91,27 +94,27 @@ export function ProjectEditor({ names, thread, accept, close }: EditorProps) {
         <button
           type="button"
           className="icon-btn close"
-          aria-label="Tutup"
+          aria-label={tr("Tutup", "Close")}
           onClick={close}
         >
           <X />
         </button>
         <h2 id={heading}>
           <Folder />
-          {thread ? "Pindahkan ke proyek" : "Buat proyek"}
+          {thread ? tr("Pindahkan ke proyek", "Move to project") : tr("Buat proyek", "Create project")}
         </h2>
         <p>
           {thread
-            ? "Pilih proyek yang sudah ada atau tulis nama baru."
-            : "Kelompokkan chat yang berkaitan. Proyek tersimpan setelah pesan pertama dikirim."}
+            ? tr("Pilih proyek yang sudah ada atau tulis nama baru.", "Choose an existing project or enter a new name.")
+            : tr("Kelompokkan chat yang berkaitan. Proyek tersimpan setelah pesan pertama dikirim.", "Group related chats. The project is saved after you send the first message.")}
         </p>
         <label>
-          Nama proyek
+          {tr("Nama proyek", "Project name")}
           <input
             maxLength={60}
             value={name}
             onChange={(e) => set(e.target.value)}
-            placeholder="Misalnya, Riset pasar"
+            placeholder={tr("Misalnya, Riset pasar", "For example, Market research")}
             autoComplete="off"
           />
         </label>
@@ -136,7 +139,7 @@ export function ProjectEditor({ names, thread, accept, close }: EditorProps) {
             ))}
         <div className="actions">
           <button type="button" className="secondary" onClick={close}>
-            Batal
+            {tr("Batal", "Cancel")}
           </button>
           <button
             className="primary"
@@ -144,7 +147,7 @@ export function ProjectEditor({ names, thread, accept, close }: EditorProps) {
               !clean || !!error || (existing === thread?.project && !!existing)
             }
           >
-            {thread ? "Pindahkan" : "Mulai chat"}
+            {thread ? tr("Pindahkan", "Move") : tr("Mulai chat", "Start chat")}
           </button>
         </div>
       </form>

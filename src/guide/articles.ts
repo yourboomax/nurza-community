@@ -603,11 +603,27 @@ function content(language: Language) {
           ],
         },
         {
+          id: 'profil',
+          heading: t('Ubah nama dan foto', 'Change your name and picture'),
+          body: t(
+            'Di chat, pilih nama Anda lalu Profil. Pilih ikon pensil untuk menyunting nama tampilan atau nama pengguna. Nama pengguna profil tidak mengubah cara masuk. Pilih Ubah foto untuk mengunggah gambar atau mengganti warna inisial.',
+            'In chat, select your name and open Profile. Use the pencil to change your display name or username. The profile username is independent of your login. Select Edit photo to upload a picture or change the color of your initial.',
+          ),
+        },
+        {
+          id: 'personalisasi',
+          heading: t('Pilih cara NURZA menjawab', 'Customize replies'),
+          body: t(
+            'Buka Pengaturan lalu Personalisasi. Anda dapat memberi tahu NURZA nama panggilan, pekerjaan, atau cara menjelaskan yang Anda sukai. Aktifkan Gunakan personalisasi untuk memakai pilihan tersebut di chat teks biasa. Anda dapat menonaktifkannya tanpa menghapus isian.',
+            'Open Settings and choose Personalization. Add a nickname, occupation, or instructions for how to explain things. Turn on Use personalization for regular text chats. You can turn it off without erasing the fields.',
+          ),
+        },
+        {
           id: 'perangkat',
           heading: t('Periksa perangkat aktif', 'Review active devices'),
           body: t(
-            'Buka Pengaturan lalu Perangkat aktif. Gunakan Keluar pada perangkat yang tidak Anda gunakan lagi. Jangan membagikan kode masuk, kata sandi, atau kode pemulihan.',
-            'Open Pengaturan and choose Perangkat aktif. Use Keluar to sign out devices you no longer use. Keep sign-in codes, passwords, and recovery codes private.',
+            'Di Pengaturan, pilih Keamanan dan login lalu Kelola perangkat. Pilih Keluar pada perangkat yang sudah tidak digunakan. Jika masuk dengan kata sandi, Anda juga dapat menggantinya di halaman ini. Jangan bagikan kode masuk atau pemulihan.',
+            'In Settings, open Security and login, then Manage devices. Sign out of devices you no longer use. If you sign in with a password, you can change it here, too. Keep login and recovery codes private.',
           ),
         },
       ],
@@ -626,8 +642,8 @@ function content(language: Language) {
           id: 'preferensi',
           heading: t('Atur memori', 'Manage memory'),
           body: t(
-            'Setelah masuk, buka Pengaturan lalu Memori & akses offline. Di bagian Catatan untuk NURZA, Anda dapat meninjau, mengubah, atau menghapus catatan.',
-            'After signing in, open Pengaturan and select Memori & akses offline. Review, edit, or remove notes under Catatan untuk NURZA.',
+            'Setelah masuk, buka Pengaturan, pilih Personalisasi lalu Memori & akses offline. Di bagian Catatan untuk NURZA, Anda dapat meninjau, mengubah, atau menghapus catatan.',
+            'After signing in, open Settings, choose Personalization and select Memory and offline access. Review, edit, or remove notes under Notes for NURZA.',
           ),
           items: [
             [

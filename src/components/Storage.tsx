@@ -30,6 +30,8 @@ import {
 import "../styles/storage.css";
 
 type Props = {
+  en?: boolean;
+  onAttached?: () => void;
   model: Session;
   owner: string;
   initialFile?: File;
@@ -42,7 +44,8 @@ const date = new Intl.DateTimeFormat("id-ID", {
   year: "numeric",
 });
 
-export function Storage({ model, owner, initialFile, close }: Props) {
+export function Storage({ model, owner, initialFile, close, onAttached, en=false }: Props) {
+  const tr=(id:string,english:string)=>en?english:id
   const [library, show] = useState<Library>();
   const [candidate, pick] = useState<File | undefined>(initialFile);
   const [remove, confirm] = useState("");
@@ -97,7 +100,7 @@ export function Storage({ model, owner, initialFile, close }: Props) {
     }
   }
   const refresh = (page = currentPage.current) =>
-    void run("Memuat berkas…", (signal) => load(signal, page));
+    void run(tr("Memuat berkas…", "Loading files…"), (signal) => load(signal, page));
   useEffect(() => {
     refresh(0);
     const changed = (event: StorageEvent) => {
@@ -126,34 +129,34 @@ export function Storage({ model, owner, initialFile, close }: Props) {
     ? storageProblem(candidate.name, candidate.size)
     : "";
   function upload(file: File) {
-    void run("Menyimpan berkas…", async (signal) => {
+    void run(tr("Menyimpan berkas…", "Saving file…"), async (signal) => {
       const saved = await api.storeFile(owner, file, signal);
       if (signal.aborted) return;
       writeLocal(changeKey, uid());
       pick(undefined);
       inform(
         saved.duplicate
-          ? "Berkas yang sama sudah tersimpan sebagai " +
+          ? tr("Berkas yang sama sudah tersimpan sebagai ", "This file is already saved as ") +
               saved.file.name +
-              ". Kuota tidak bertambah."
-          : "Berkas disimpan di akun.",
+              tr(". Kuota tidak bertambah.", ". No additional storage was used.")
+          : tr("Berkas disimpan di akun.", "File saved to your account."),
       );
       await load(signal, 0);
     });
   }
   function discard(item: StoredFile) {
-    void run("Menghapus berkas…", async (signal) => {
+    void run(tr("Menghapus berkas…", "Deleting file…"), async (signal) => {
       await api.deleteFile(owner, item.id, signal);
       if (signal.aborted) return;
       writeLocal(changeKey, uid());
       confirm("");
-      inform("Berkas dihapus dari akun.");
+      inform(tr("Berkas dihapus dari akun.", "File deleted from your account."));
       await load(signal, currentPage.current);
     });
   }
   function retrieve(item: StoredFile, attach: boolean) {
     void run(
-      attach ? "Menyiapkan lampiran…" : "Mengunduh berkas…",
+      attach ? tr("Menyiapkan lampiran…", "Preparing attachment…") : tr("Mengunduh berkas…", "Downloading file…"),
       async (signal) => {
         const file = await api.loadFile(owner, item, signal);
         if (signal.aborted) return;
@@ -167,13 +170,13 @@ export function Storage({ model, owner, initialFile, close }: Props) {
           a.href = url;
           a.click();
           window.setTimeout(() => URL.revokeObjectURL(url), 30000);
-          inform("Unduhan dimulai.");
+          inform(tr("Unduhan dimulai.", "Download started."));
           return;
         }
         const prior = model.data.files;
         if (prior.length >= config.attachmentLimit)
           throw Error(
-            "Lepas salah satu lampiran. Maksimal tiga lampiran per pesan.",
+            tr("Lepas salah satu lampiran. Maksimal tiga lampiran per pesan.", "Remove an attachment. Up to three per message."),
           );
         const remainingPages =
           config.pageLimit -
@@ -190,6 +193,7 @@ export function Storage({ model, owner, initialFile, close }: Props) {
         if (problem) throw Error(problem);
         if (model.attach([attachment])) {
           close();
+          onAttached?.()
           requestAnimationFrame(focusChat);
         }
       },
@@ -198,15 +202,15 @@ export function Storage({ model, owner, initialFile, close }: Props) {
 
   const locked = !!busy;
   return (
-    <section className="storage-panel" aria-label="Penyimpanan akun">
+    <section className="storage-panel" aria-label={tr("Penyimpanan akun", "Account storage")}>
       <div className="storage-summary">
         <div className="storage-heading">
           <HardDrive size={18} />
-          <h3>Penyimpanan</h3>
+          <h3>{tr('Penyimpanan','Storage')}</h3>
           <button
             className="icon-btn"
             type="button"
-            aria-label="Muat ulang berkas"
+            aria-label={tr("Muat ulang berkas", "Reload files")}
             disabled={locked}
             onClick={() => refresh()}
           >
@@ -216,10 +220,10 @@ export function Storage({ model, owner, initialFile, close }: Props) {
         {library && (
           <>
             <meter
-              aria-label="Penggunaan penyimpanan"
+              aria-label={tr("Penggunaan penyimpanan", "Storage usage")}
               aria-valuetext={
                 formatBytes(library.used) +
-                " dari " +
+                tr(" dari ", " of ") +
                 formatBytes(library.limit)
               }
               min={0}
@@ -231,13 +235,13 @@ export function Storage({ model, owner, initialFile, close }: Props) {
             />
             <div className="storage-values">
               <span>
-                <b>{formatBytes(library.used)}</b> dari{" "}
+                <b>{formatBytes(library.used)}</b> {tr("dari","of")}{" "}
                 {formatBytes(library.limit)}
               </span>
               <span>
                 {library.remaining
-                  ? "Tersisa " + formatBytes(library.remaining)
-                  : "Penuh"}
+                  ? tr("Tersisa ", "Available ") + formatBytes(library.remaining)
+                  : tr("Penuh", "Full")}
               </span>
             </div>
           </>
@@ -248,7 +252,7 @@ export function Storage({ model, owner, initialFile, close }: Props) {
         hidden
         ref={input}
         accept={storageAccept}
-        aria-label="Pilih berkas untuk akun"
+        aria-label={tr("Pilih berkas untuk akun", "Choose a file for your account")}
         onChange={(e) => {
           const file = e.target.files?.[0];
           e.target.value = "";
@@ -265,7 +269,7 @@ export function Storage({ model, owner, initialFile, close }: Props) {
             </span>
             <button
               className="icon-btn"
-              aria-label="Batalkan pilihan berkas"
+              aria-label={tr("Batalkan pilihan berkas", "Clear file selection")}
               type="button"
               disabled={locked}
               onClick={() => select()}
@@ -274,8 +278,7 @@ export function Storage({ model, owner, initialFile, close }: Props) {
             </button>
           </div>
           <p>
-            Berkas asli akan disimpan di akun hingga Anda menghapus berkas atau
-            akun. Pastikan isinya boleh disimpan.
+            {tr('Berkas asli akan disimpan di akun hingga Anda menghapus berkas atau akun. Pastikan isinya boleh disimpan.','The original will stay in your account until you delete the file or account. Make sure you have permission to store its contents.')}
           </p>
           {invalid && (
             <div role="alert" className="inline-error">
@@ -289,7 +292,7 @@ export function Storage({ model, owner, initialFile, close }: Props) {
               disabled={locked}
               onClick={() => select()}
             >
-              Batal
+              {tr('Batal','Cancel')}
             </button>
             <button
               className="primary"
@@ -297,7 +300,7 @@ export function Storage({ model, owner, initialFile, close }: Props) {
               disabled={locked || !!invalid || !library}
               onClick={() => upload(candidate)}
             >
-              Simpan ke akun
+              {tr('Simpan ke akun','Save to account')}
             </button>
           </div>
         </div>
@@ -310,10 +313,10 @@ export function Storage({ model, owner, initialFile, close }: Props) {
             disabled={!library || locked}
           >
             <FileUp size={17} />
-            Pilih berkas
+            {tr('Pilih berkas','Choose file')}
           </button>
           <small>
-            Foto hingga 5 MB. PDF, DOCX, teks atau kode hingga 10 MB.
+            {tr("Foto hingga 5 MB. PDF, DOCX, teks atau kode hingga 10 MB.", "Images up to 5 MB. PDFs, DOCX, text or code up to 10 MB.")}
           </small>
         </div>
       )}
@@ -328,15 +331,14 @@ export function Storage({ model, owner, initialFile, close }: Props) {
       {library && (
         <>
           <div className="storage-heading">
-            <h3>Tersimpan</h3>
-            <span>{library.count} berkas</span>
+            <h3>{tr("Tersimpan", "Saved")}</h3>
+            <span>{library.count} {tr('berkas',library.count===1?'file':'files')}</span>
           </div>
           {library.count === 0 ? (
             <div className="storage-empty">
-              <p>Belum ada berkas tersimpan.</p>
+              <p>{tr("Belum ada berkas tersimpan.", "No saved files yet.")}</p>
               <small>
-                Pilih berkas untuk memakainya lagi dari perangkat lain. Lampiran
-                biasa tidak disimpan otomatis.
+                {tr('Pilih berkas untuk memakainya lagi dari perangkat lain. Lampiran biasa tidak disimpan otomatis.','Choose a file to reuse it on other devices. Regular attachments are not saved automatically.')}
               </small>
             </div>
           ) : (
@@ -353,15 +355,15 @@ export function Storage({ model, owner, initialFile, close }: Props) {
                         <b title={item.name}>{item.name}</b>
                         <small>
                           {formatBytes(item.bytes)} ·{" "}
-                          {date.format(new Date(item.createdAt))}
+                          {en?new Date(item.createdAt).toLocaleDateString("en-US",{dateStyle:'medium'}):date.format(new Date(item.createdAt))}
                         </small>
                       </span>
                       <div className="storage-tools">
                         <button
                           type="button"
                           className="icon-btn"
-                          title="Lampirkan ke draf"
-                          aria-label={"Lampirkan " + item.name}
+                          title={tr("Lampirkan ke draf", "Attach to draft")}
+                          aria-label={tr("Lampirkan ", "Attach ") + item.name}
                           disabled={locked}
                           onClick={() => retrieve(item, true)}
                         >
@@ -371,7 +373,7 @@ export function Storage({ model, owner, initialFile, close }: Props) {
                           type="button"
                           className="icon-btn"
                           title="Unduh"
-                          aria-label={"Unduh " + item.name}
+                          aria-label={tr("Unduh ", "Download ") + item.name}
                           disabled={locked}
                           onClick={() => retrieve(item, false)}
                         >
@@ -382,7 +384,7 @@ export function Storage({ model, owner, initialFile, close }: Props) {
                           className="icon-btn danger-text"
                           title="Hapus"
                           aria-expanded={remove === item.id}
-                          aria-label={"Hapus " + item.name}
+                          aria-label={tr("Hapus ", "Delete ") + item.name}
                           disabled={locked}
                           onClick={() => {
                             select();
@@ -396,8 +398,7 @@ export function Storage({ model, owner, initialFile, close }: Props) {
                     {remove === item.id && (
                       <div className="storage-confirm">
                         <p>
-                          Hapus “{item.name}” dari akun? Pesan, kutipan dalam
-                          chat, dan salinan yang sudah diunduh tetap ada.
+                          {tr('Hapus','Delete')} “{item.name}” {tr('dari akun? Pesan, kutipan dalam chat, dan salinan yang sudah diunduh tetap ada.','from your account? Messages, chat excerpts and downloaded copies will remain.')}
                         </p>
                         <div className="actions">
                           <button
@@ -406,7 +407,7 @@ export function Storage({ model, owner, initialFile, close }: Props) {
                             disabled={locked}
                             onClick={() => confirm("")}
                           >
-                            Batal
+                            {tr('Batal','Cancel')}
                           </button>
                           <button
                             type="button"
@@ -414,7 +415,7 @@ export function Storage({ model, owner, initialFile, close }: Props) {
                             disabled={locked}
                             onClick={() => discard(item)}
                           >
-                            Hapus berkas
+                            {tr("Hapus berkas", "Delete file")}
                           </button>
                         </div>
                       </div>
@@ -429,20 +430,20 @@ export function Storage({ model, owner, initialFile, close }: Props) {
               <button
                 type="button"
                 className="icon-btn"
-                aria-label="Halaman sebelumnya"
+                aria-label={tr("Halaman sebelumnya", "Previous page")}
                 disabled={locked || !library.page}
                 onClick={() => refresh(library.page - 1)}
               >
                 <ChevronLeft />
               </button>
               <small>
-                {library.page + 1} dari{" "}
+                {library.page + 1} {tr("dari","of")}{" "}
                 {Math.ceil(library.count / filePageSize)}
               </small>
               <button
                 type="button"
                 className="icon-btn"
-                aria-label="Halaman berikutnya"
+                aria-label={tr("Halaman berikutnya", "Next page")}
                 disabled={
                   locked || (library.page + 1) * filePageSize >= library.count
                 }
@@ -454,8 +455,7 @@ export function Storage({ model, owner, initialFile, close }: Props) {
           )}
           {library.count > 0 && (
             <small>
-              Gunakan ikon penjepit untuk melampirkan berkas ke draf. Menghapus
-              chat tidak menghapus berkas akun.
+              {tr('Gunakan ikon penjepit untuk melampirkan berkas ke draf. Menghapus chat tidak menghapus berkas akun.','Use the paperclip to attach files to a draft. Deleting a chat leaves account files in place.')}
             </small>
           )}
         </>
