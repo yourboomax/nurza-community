@@ -2,6 +2,7 @@
 //! tests can press keys and read the screen.
 use super::{
     input::Input,
+    picker::{Pick, Picker},
     text::{ACCENT, BAD, GOOD, WARN, bold, dim, markdown, plain, width, wrap},
 };
 use nurza_cli::agent::{Choice, Effort, Mode, bridge::Message};
@@ -22,11 +23,19 @@ const SPIN: [&str; 6] = ["·", "✢", "✳", "✶", "✳", "✢"];
 /// An accidental key must never approve a new request. Esc only declines.
 const READ: Duration = Duration::from_millis(350);
 const MODES: [Mode; 4] = [Mode::Ask, Mode::Edit, Mode::Auto, Mode::Plan];
-const COMMANDS: [(&str, &str); 16] = [
+const COMMANDS: [(&str, &str); 24] = [
     ("/usage", "Pemakaian akun, jatah langkah dan reset"),
     ("/effort", "Tingkat penalaran: low, medium, high"),
     ("/status", "Versi, sesi, folder dan mode"),
     ("/folder", "Pilih folder proyek di perangkat ini"),
+    ("/resume", "Lanjutkan percakapan sebelumnya"),
+    ("/rename", "Beri nama percakapan ini"),
+    ("/compact", "Ringkas percakapan yang panjang"),
+    ("/context", "Seberapa penuh riwayat percakapan"),
+    ("/diff", "Perubahan berkas di sesi ini"),
+    ("/review", "Tinjau perubahan kode di proyek"),
+    ("/init", "Buat panduan proyek AGENTS.md"),
+    ("/export", "Simpan percakapan ke berkas Markdown"),
     ("/permissions", "Periksa akses dan persetujuan"),
     ("/mcp", "Status koneksi MCP"),
     ("/preview", "Lihat index.html di browser · /preview stop"),
@@ -41,11 +50,19 @@ const COMMANDS: [(&str, &str); 16] = [
     ("/exit", "Keluar"),
 ];
 
-const EN_COMMANDS: [(&str, &str); 16] = [
+const EN_COMMANDS: [(&str, &str); 24] = [
     ("/usage", "Account usage, step limits and resets"),
     ("/effort", "Reasoning effort: low, medium, high"),
     ("/status", "Version, session, folder and mode"),
     ("/folder", "Select a local project folder"),
+    ("/resume", "Continue an earlier conversation"),
+    ("/rename", "Name this conversation"),
+    ("/compact", "Summarize a long conversation"),
+    ("/context", "How full the conversation history is"),
+    ("/diff", "Files changed in this session"),
+    ("/review", "Review code changes in the project"),
+    ("/init", "Create the project guide AGENTS.md"),
+    ("/export", "Save the conversation as Markdown"),
     ("/permissions", "Check access and approvals"),
     ("/mcp", "MCP connection status"),
     ("/preview", "Preview index.html locally · /preview stop"),
@@ -60,6 +77,25 @@ const EN_COMMANDS: [(&str, &str); 16] = [
     ("/exit", "Exit"),
 ];
 
+/// Other names people type out of habit. They are not in the menu.
+const ALIASES: [(&str, &str); 9] = [
+    ("/clear", "/baru"),
+    ("/lanjut", "/resume"),
+    ("/continue", "/resume"),
+    ("/riwayat", "/resume"),
+    ("/ringkas", "/compact"),
+    ("/tinjau", "/review"),
+    ("/cost", "/usage"),
+    ("/quit", "/exit"),
+    ("/keluar", "/exit"),
+];
+/// What `nurza --continue` and `nurza --resume` ask for at the start.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Opening {
+    Latest,
+    Pick,
+    Saved(String),
+}
 enum Item {
     User(String),
     Answer(String),
@@ -137,6 +173,12 @@ pub struct App {
     stopping: bool,
     usage: Option<UsagePopup>,
     usage_pending: bool,
+    picker: Option<Picker>,
+    opening: Option<Opening>,
+    /// The list was opened by `nurza --resume`, not from a conversation.
+    starting: bool,
+    /// The saved conversation, for the hint after leaving.
+    pub session: Option<String>,
     doing: &'static str,
     queued: Option<String>,
     /// Lines above the bottom. Zero follows new text.
@@ -162,6 +204,13 @@ fn label(mode: Mode) -> (&'static str, Style) {
         Mode::Plan => (t!("rencana saja", "plan only"), Style::new().fg(GOOD)),
     }
 }
+/// The command behind another name.
+fn real(name: &str) -> &str {
+    ALIASES
+        .iter()
+        .find(|(alias, _)| *alias == name)
+        .map_or(name, |(_, command)| command)
+}
 fn text(value: &Value) -> String {
     value.as_str().unwrap_or_default().to_owned()
 }
@@ -183,6 +232,10 @@ impl App {
             stopping: false,
             usage: None,
             usage_pending: false,
+            picker: None,
+            opening: None,
+            starting: false,
+            session: None,
             doing: t!("Berpikir", "Thinking"),
             queued: (!task.trim().is_empty()).then_some(task),
             scroll: 0,
@@ -195,6 +248,10 @@ impl App {
             changed: Vec::new(),
             ended: None,
         }
+    }
+    pub fn opening(mut self, opening: Option<Opening>) -> Self {
+        self.opening = opening;
+        self
     }
     fn add(&mut self, item: Item) {
         self.items.push(item);
@@ -227,6 +284,22 @@ impl App {
                 let mut actions = vec![];
                 if self.project {
                     actions.push(Action::Send(Message::Mode(self.mode)));
+                    match self.opening.take() {
+                        Some(Opening::Latest) => {
+                            actions.push(Action::Send(Message::Resume(None)));
+                            return actions;
+                        }
+                        Some(Opening::Saved(id)) => {
+                            actions.push(Action::Send(Message::Resume(Some(id))));
+                            return actions;
+                        }
+                        Some(Opening::Pick) => {
+                            self.starting = true;
+                            actions.extend(self.pick(""));
+                            return actions;
+                        }
+                        None => {}
+                    }
                 }
                 actions.extend(self.next());
                 return actions;
@@ -362,6 +435,23 @@ impl App {
                 }
             }
             "mode" => {}
+            "conversations" => {
+                if let Some(picker) = &mut self.picker {
+                    picker.fill(&event);
+                }
+            }
+            "resumed" => {
+                if let Some(error) = event["failed"].as_str() {
+                    self.add(Item::Problem(error.into()));
+                    self.draft();
+                } else {
+                    self.show_saved(&event);
+                }
+                // A task given together with --continue starts now.
+                if self.busy.is_none() {
+                    return self.next();
+                }
+            }
             "done" => {
                 self.leaving = None;
                 self.busy = None;
@@ -383,6 +473,7 @@ impl App {
                     .flatten()
                     .map(text)
                     .collect();
+                self.session = event["session"].as_str().map(str::to_owned);
                 return self.next();
             }
             "undone" => {
@@ -404,8 +495,10 @@ impl App {
                     )));
                 }
                 self.changed.clear();
+                self.session = None;
             }
             "new" => {
+                self.session = None;
                 self.input = Input::default();
                 self.items.clear();
                 self.drawn.clear();
@@ -425,6 +518,47 @@ impl App {
         }
         vec![]
     }
+    fn pick(&mut self, filter: &str) -> Vec<Action> {
+        self.picker = Some(Picker::search(filter));
+        vec![Action::Send(Message::Conversations)]
+    }
+    /// Never run a waiting task without the conversation it was meant for.
+    fn draft(&mut self) {
+        if let Some(task) = self.queued.take() {
+            self.input.set(&task);
+        }
+    }
+    fn show_saved(&mut self, event: &Value) {
+        // A task sent right after the choice already waits behind it.
+        let sent = self.busy.and_then(|_| self.items.pop());
+        self.items.clear();
+        self.drawn.clear();
+        self.scroll = 0;
+        self.session = event["session"].as_str().map(str::to_owned);
+        let earlier = event["earlier"].as_u64().unwrap_or(0);
+        if earlier > 0 {
+            self.add(Item::Note(t!(
+                format!("… {earlier} bagian sebelumnya tidak ditampilkan"),
+                format!("… {earlier} earlier parts are not shown")
+            )));
+        }
+        for part in event["lines"].as_array().into_iter().flatten() {
+            let body = text(&part[1]);
+            self.add(match part[0].as_str() {
+                Some("user") => Item::User(body),
+                Some("answer") => Item::Answer(body),
+                _ => Item::Note(body),
+            });
+        }
+        let title = text(&event["title"]);
+        self.add(Item::Note(t!(
+            format!("Melanjutkan: {title}\nBerkas bisa sudah berubah sejak percakapan ini. Izin perintah sebelumnya tidak ikut."),
+            format!("Continuing: {title}\nFiles may have changed since this conversation. Earlier command permissions do not carry over.")
+        )));
+        if let Some(item) = sent {
+            self.add(item);
+        }
+    }
     /// Start the waiting task, if there is one.
     fn next(&mut self) -> Vec<Action> {
         self.queued
@@ -443,6 +577,7 @@ impl App {
 
     pub fn paste(&mut self, text: &str) {
         if self.usage.is_none()
+            && self.picker.is_none()
             && self.question.is_none()
             && matches!(self.stage, Stage::Ready | Stage::Start)
         {
@@ -479,6 +614,32 @@ impl App {
                     }
                 }
                 _ => {}
+            }
+            return vec![];
+        }
+        if let Some(picker) = &mut self.picker {
+            match picker.key(key) {
+                Pick::Nothing => {}
+                Pick::Delete(id) => return vec![Action::Send(Message::Delete(id))],
+                Pick::Open(id) => {
+                    self.picker = None;
+                    let mut actions = vec![];
+                    // A mode chosen for one conversation must not reach
+                    // another. A mode from the command line still counts.
+                    if !std::mem::take(&mut self.starting)
+                        && matches!(self.mode, Mode::Edit | Mode::Auto)
+                    {
+                        self.mode = Mode::Ask;
+                        actions.push(Action::Send(Message::Mode(Mode::Ask)));
+                    }
+                    actions.push(Action::Send(Message::Resume(Some(id))));
+                    return actions;
+                }
+                Pick::Close => {
+                    self.picker = None;
+                    self.starting = false;
+                    self.draft();
+                }
             }
             return vec![];
         }
@@ -624,6 +785,7 @@ impl App {
                     | "/folder"
                     | "/permissions"
                     | "/mcp"
+                    | "/resume"
             )
     }
     fn matches(&self) -> Vec<(&'static str, &'static str)> {
@@ -704,8 +866,21 @@ impl App {
     }
     fn activate(&mut self, name: &str) -> Vec<Action> {
         // Keep the choice while connecting so Enter can retry it once ready.
-        if matches!(name, "/usage" | "/mcp" | "/preview" | "/preview stop")
-            && matches!(self.stage, Stage::Start)
+        if matches!(
+            name,
+            "/usage"
+                | "/mcp"
+                | "/preview"
+                | "/preview stop"
+                | "/resume"
+                | "/rename"
+                | "/compact"
+                | "/context"
+                | "/diff"
+                | "/review"
+                | "/init"
+                | "/export"
+        ) && matches!(self.stage, Stage::Start)
         {
             self.tell(t!("Tunggu hingga siap.", "Wait until ready."));
             return vec![];
@@ -722,6 +897,20 @@ impl App {
         }
         if self.project && value.trim_end_matches(' ') == "/preview stop" {
             return self.activate("/preview stop");
+        }
+        if let Some((name, arg)) = value.trim().split_once(' ')
+            && self.project
+            && let "/resume" | "/rename" = real(name)
+        {
+            if self.busy.is_some() || !matches!(self.stage, Stage::Ready) {
+                self.tell(t!("Tunggu hingga siap.", "Wait until ready."));
+                return vec![];
+            }
+            self.input.clear();
+            if real(name) == "/resume" {
+                return self.pick(arg);
+            }
+            return vec![Action::Send(Message::Rename(arg.into()))];
         }
         if let Some((name, arg)) = value.trim().split_once(' ')
             && matches!(name, "/folder" | "/effort")
@@ -748,10 +937,11 @@ impl App {
             return vec![];
         }
         if value.trim_start().starts_with('/') {
+            let typed = value.trim_end_matches(' ');
             if let Some((name, _)) = COMMANDS
                 .into_iter()
                 .chain(EN_COMMANDS)
-                .find(|(n, _)| *n == value.trim_end_matches(' ') && self.available(n))
+                .find(|(n, _)| *n == real(typed) && self.available(n))
             {
                 return self.activate(name);
             }
@@ -887,6 +1077,43 @@ impl App {
                 "Tunggu tugas ini selesai, atau tekan Esc untuk berhenti",
                 "Wait for this task, or press Esc to stop"
             )),
+            "/resume" if !self.project => self.add(Item::Note(
+                t!(
+                    "Chat tanpa folder tidak menyimpan riwayat. Percakapan agen tersimpan per folder: gunakan /folder jalur-proyek, lalu /resume.",
+                    "Chat without a folder keeps no history. Agent conversations are saved per folder: use /folder path-to-project, then /resume."
+                )
+                .into(),
+            )),
+            "/resume" => return self.pick(""),
+            "/rename" => {
+                self.input.set("/rename ");
+                self.tell(t!("Tulis namanya, lalu Enter.", "Enter the name, then press Enter."));
+            }
+            "/context" => return self.ask_agent(Message::Context),
+            "/diff" => return self.ask_agent(Message::Diff),
+            "/export" => return self.ask_agent(Message::Export),
+            "/compact" => {
+                self.scroll = 0;
+                self.doing = t!("Meringkas percakapan", "Summarizing the conversation");
+                self.busy = Some(Instant::now());
+                return vec![Action::Send(Message::Compact)];
+            }
+            "/review" => {
+                self.add(Item::User("/review".into()));
+                self.scroll = 0;
+                self.doing = t!("Meninjau perubahan", "Reviewing the changes");
+                self.busy = Some(Instant::now());
+                return vec![Action::Send(Message::Review)];
+            }
+            "/init" => {
+                return vec![self.start(
+                    t!(
+                        "Pelajari proyek ini, lalu tulis AGENTS.md di folder utamanya. Isi singkat: struktur, perintah untuk menjalankan, menguji dan memeriksa kode, serta aturan yang benar-benar terlihat dari berkas proyek. Jangan menebak. Kalau AGENTS.md, NURZA.md atau CLAUDE.md sudah ada, perbaiki yang ada dan jangan membuat berkas kedua.",
+                        "Study this project, then write AGENTS.md in its main folder. Keep it short: the structure, the commands to run, test and check the code, and rules that are really visible in the project files. Do not guess. If AGENTS.md, NURZA.md or CLAUDE.md already exists, improve that file instead of adding a second one."
+                    )
+                    .into(),
+                )];
+            }
             "/baru" if self.project => return vec![Action::Send(Message::Forget)],
             "/baru" => {
                 self.input = Input::default();
@@ -909,6 +1136,10 @@ impl App {
             _ => {}
         }
         vec![]
+    }
+    fn ask_agent(&mut self, message: Message) -> Vec<Action> {
+        self.scroll = 0;
+        vec![Action::Send(message)]
     }
     fn transcript(&mut self) -> String {
         let mut out = String::new();
@@ -957,6 +1188,10 @@ impl App {
         if let Some(panel) = &mut self.usage {
             // The underlying input and shortcut hints are inactive while open.
             panel.draw(frame, area, self.usage_pending);
+            return;
+        }
+        if let Some(picker) = &self.picker {
+            picker.draw(frame, area);
             return;
         }
         frame.render_widget(Paragraph::new(lower), middle);
@@ -1262,10 +1497,16 @@ impl App {
             spans.push(Span::styled(text.clone(), Style::new().fg(WARN)));
         } else if self.question.is_none() && !self.matches().is_empty() {
             spans.push(Span::styled(
-                t!(
-                    "↑↓ pilih · Enter jalankan · Tab lengkapi · Esc tutup",
-                    "↑↓ select · Enter run · Tab complete · Esc close"
-                ),
+                {
+                    let count = self.matches().len();
+                    let at = self.menu.min(count - 1) + 1;
+                    t!(
+                        format!(
+                            "{at}/{count} · ↑↓ pilih · Enter jalankan · Tab lengkapi · Esc tutup"
+                        ),
+                        format!("{at}/{count} · ↑↓ select · Enter run · Tab complete · Esc close")
+                    )
+                },
                 dim(),
             ));
         } else if self.scroll > 0 {
@@ -1554,6 +1795,13 @@ fn draw_item(item: &Item, room: usize, all: bool) -> Vec<Line<'static>> {
                     t!(
                         "Pesan sebelumnya dan berikutnya",
                         "Previous and next message"
+                    ),
+                ),
+                (
+                    "/resume",
+                    t!(
+                        "Lanjutkan percakapan. Juga: nurza --continue",
+                        "Continue a conversation. Also: nurza --continue"
                     ),
                 ),
                 (

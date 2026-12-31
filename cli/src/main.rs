@@ -25,6 +25,9 @@ Inisiatif UNH IT Center, Universitas Nurdin Hamzah
   nurza \"tugas\"              Kerjakan satu tugas
   nurza --auto \"tugas\"       Edit otomatis, perintah di salinan uji (macOS)
   nurza --edit | --plan      Edit otomatis saja, atau hanya buat rencana
+  nurza --continue           Lanjutkan percakapan terakhir di folder ini
+  nurza --resume [id]        Pilih percakapan tersimpan
+  nurza sessions [clear]     Daftar percakapan di folder ini, atau hapus semua
   nurza --plain              Tanpa layar penuh
   nurza --lang id|en         Pilih bahasa untuk sekali pakai
   nurza lang id|en|auto      Simpan pilihan atau ikuti wilayah perangkat
@@ -56,6 +59,9 @@ UNH IT Center initiative, Universitas Nurdin Hamzah
   nurza "task"               Work on a task
   nurza --auto "task"        Apply edits; sandboxed commands on macOS
   nurza --edit | --plan      Apply edits only, or just plan
+  nurza --continue           Continue the latest conversation in this folder
+  nurza --resume [id]        Choose a saved conversation
+  nurza sessions [clear]     List conversations of this folder, or delete all
   nurza --plain              Use a line-by-line display
   nurza --lang id|en         Choose a language for one run
   nurza lang id|en|auto      Save a preference or use your region
@@ -222,6 +228,7 @@ fn logout() -> Outcome<()> {
     if let Some(token) = store::load()? {
         let revoked = Api::new()?.logout(&token);
         store::erase(&token)?;
+        agent_cli::forget_all()?;
         if let Err(message) = revoked
             && message != LOGIN
         {
@@ -500,10 +507,19 @@ fn run() -> Outcome<()> {
         Some("ask") => ask(rest),
         Some("agent") => agent_cli::agent(rest),
         Some("undo") => agent_cli::undo(rest),
+        Some("sessions") => agent_cli::saved(rest),
+        Some("resume") => {
+            a[0] = "--resume".into();
+            agent_cli::agent(&a)
+        }
         Some("edit") => edit(rest, |url| open::that(url)),
         // A mode or a sentence starts the agent. A single unknown word is more
         // likely a mistyped command.
-        Some(first) if first.starts_with("--") || first.trim().contains(' ') => {
+        Some(first)
+            if first.starts_with("--")
+                || matches!(first, "-c" | "-r")
+                || first.trim().contains(' ') =>
+        {
             agent_cli::agent(&a)
         }
         _ => Err(t!(

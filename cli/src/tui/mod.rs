@@ -2,7 +2,9 @@
 //! same messages as the VS Code panel, so every check stays in one place.
 mod app;
 mod input;
+mod picker;
 mod text;
+pub use app::Opening;
 use app::{Action, App};
 use nurza_cli::{
     CONFIRM, Outcome,
@@ -111,12 +113,13 @@ pub fn run(
     control: Control,
     mode: Mode,
     task: String,
+    opening: Option<Opening>,
     folder: &Path,
     project: bool,
     work: impl FnOnce(Events, UsageSource) + Send + 'static,
 ) -> Outcome<Option<PathBuf>> {
     let name = nurza_cli::clean(&shown(folder)).replace(['\n', '\t'], " ");
-    let mut app = App::new(name.clone(), project, mode, task);
+    let mut app = App::new(name.clone(), project, mode, task).opening(opening);
     let (send, events) = channel();
     let usage = UsageSource {
         load: Arc::default(),
@@ -156,6 +159,15 @@ pub fn run(
                     app.changed.len(),
                     app.changed.join("\n  ")
                 )
+            )
+        );
+    }
+    if let Some(id) = &app.session {
+        println!(
+            "{}",
+            t!(
+                format!("Lanjutkan percakapan ini: nurza --resume {id}"),
+                format!("Continue this conversation: nurza --resume {id}")
             )
         );
     }

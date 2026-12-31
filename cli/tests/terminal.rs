@@ -184,3 +184,45 @@ fn saved_language_can_be_overridden_and_reset() {
     check(&["lang", "auto"], "(");
     assert!(!home.path().join(".nurza/language").exists());
 }
+
+#[test]
+fn saved_conversations_need_a_sign_in_and_are_only_deleted_on_request() {
+    let keep = tempfile::tempdir().unwrap();
+    let home = keep.path().canonicalize().unwrap();
+    let project = home.join("toko");
+    let saved = home.join(".nurza/sessions/x");
+    std::fs::create_dir_all(&project).unwrap();
+    std::fs::create_dir_all(&saved).unwrap();
+    let run = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_nurza"))
+            .args(args)
+            .current_dir(&project)
+            .env("HOME", &home)
+            .env("USERPROFILE", &home)
+            .env("NURZA_LANG", "en")
+            .stdin(Stdio::null())
+            .output()
+            .unwrap()
+    };
+    // Asking the macOS Keychain with another home folder could open a dialog.
+    if cfg!(not(target_os = "macos")) {
+        let list = run(&["sessions"]);
+        assert!(!list.status.success() && list.stdout.is_empty());
+    }
+    let vague = run(&["--resume", "--auto", "--yes", "task"]);
+    assert!(
+        String::from_utf8(vague.stderr)
+            .unwrap()
+            .contains("Add an ID")
+    );
+    for args in [
+        &["sessions", "clear"][..],
+        &["sessions", "clear", "x"],
+        &["sessions", "x"],
+    ] {
+        assert!(!run(args).status.success(), "{args:?}");
+        assert!(saved.exists());
+    }
+    assert!(run(&["sessions", "clear", "--yes"]).status.success());
+    assert!(!saved.exists() && home.join(".nurza").exists());
+}

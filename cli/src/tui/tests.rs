@@ -1,4 +1,4 @@
-use super::app::{Action, App};
+use super::app::{Action, App, Opening};
 use nurza_cli::agent::{Choice, Mode, bridge::Message};
 use ratatui::{
     Terminal,
@@ -266,7 +266,8 @@ fn english_menu_permissions_and_pasted_commands() {
     let start = screen(&mut a, 100, 24);
     assert!(start.contains("Coding agent") && start.contains("Write a task"));
     write(&mut a, "/");
-    let menu = screen(&mut a, 80, 28);
+    assert!(screen(&mut a, 80, 24).contains("1/24"));
+    let menu = screen(&mut a, 80, 36);
     assert!(menu.contains("/plan") && menu.contains("/help") && !menu.contains("/rencana"));
     assert!(menu.contains("Enter run"));
     assert_eq!(press(&mut a, KeyCode::Enter), [Action::Usage]);
@@ -325,6 +326,7 @@ fn terminal_fixture() {
         control,
         Mode::Ask,
         String::new(),
+        None,
         std::path::Path::new("demo"),
         true,
         move |events, usage| {
@@ -736,4 +738,312 @@ fn usage_hides_task_approval_and_held_keys_cannot_confirm_it() {
         press(&mut a, KeyCode::Esc),
         [Action::Send(Message::Answer(4, Choice::No))]
     );
+}
+
+fn saved(id: &str, title: &str, open: bool) -> Value {
+    json!({"id":id,"title":title,"updated":0,"turns":3,"open":open})
+}
+const A: &str = "000000000000001";
+const B: &str = "000000000000002";
+#[test]
+fn resume_searches_opens_and_deletes_saved_conversations() {
+    let mut a = app(true);
+    all(&mut a, &[ready()]);
+    write(&mut a, "/resume");
+    assert_eq!(
+        press(&mut a, KeyCode::Enter),
+        [Action::Send(Message::Conversations)]
+    );
+    assert!(screen(&mut a, 80, 24).contains("Memuat"));
+    let list = json!({"type":"conversations","items":[
+        saved(A, "Perbaiki keranjang belanja", true), saved(B, "Tambah halaman masuk", false)]});
+    all(&mut a, std::slice::from_ref(&list));
+    let shown = screen(&mut a, 80, 24);
+    assert!(shown.contains("› Perbaiki keranjang") && shown.contains("sedang dipakai"));
+    // The open conversation is never deleted.
+    control(&mut a, 'd');
+    assert!(screen(&mut a, 80, 24).contains("/baru"));
+    assert_eq!(control(&mut a, 'd'), []);
+    write(&mut a, "MASUK tambah");
+    let shown = screen(&mut a, 80, 24);
+    assert!(shown.contains("› Tambah halaman") && !shown.contains("keranjang"));
+    // Another key in between cancels the deletion.
+    assert_eq!(control(&mut a, 'd'), []);
+    assert!(screen(&mut a, 80, 24).contains("Hapus permanen?"));
+    press(&mut a, KeyCode::Down);
+    assert_eq!(control(&mut a, 'd'), []);
+    assert_eq!(
+        control(&mut a, 'd'),
+        [Action::Send(Message::Delete(B.into()))]
+    );
+    write(&mut a, "x");
+    assert!(screen(&mut a, 80, 24).contains("Tidak ada yang cocok"));
+    assert_eq!(press(&mut a, KeyCode::Enter), []);
+    press(&mut a, KeyCode::Backspace);
+    assert_eq!(
+        press(&mut a, KeyCode::Enter),
+        [Action::Send(Message::Resume(Some(B.into())))]
+    );
+    all(
+        &mut a,
+        &[
+            json!({"type":"resumed","session":B,"title":"Tambah halaman masuk","earlier":2,
+            "lines":[["user","buat halaman masuk"],["step","write_file masuk.html"],["answer","**Selesai.**"]]}),
+        ],
+    );
+    let shown = screen(&mut a, 90, 24);
+    for part in [
+        "› buat halaman masuk",
+        "write_file masuk.html",
+        "Selesai.",
+        "Melanjutkan: Tambah halaman masuk",
+        "2 bagian sebelumnya",
+    ] {
+        assert!(shown.contains(part), "{part}\n{shown}");
+    }
+    assert_eq!(a.session.as_deref(), Some(B));
+    // The picker closes without touching the conversation or any size.
+    write(&mut a, "/lanjut keranjang");
+    press(&mut a, KeyCode::Enter);
+    all(&mut a, &[list]);
+    for (w, h) in [(1, 1), (12, 4), (30, 9), (200, 60)] {
+        screen(&mut a, w, h);
+    }
+    assert!(screen(&mut a, 80, 24).contains("Cari: keranjang"));
+    assert_eq!(press(&mut a, KeyCode::Esc), []);
+    assert!(screen(&mut a, 90, 24).contains("buat halaman masuk"));
+}
+#[test]
+fn continue_waits_for_the_conversation_before_it_starts_the_task() {
+    let start = |opening| {
+        nurza_cli::lang::set_here(nurza_cli::lang::Lang::Id);
+        App::new("~/toko".into(), true, Mode::Ask, "lanjut".into()).opening(Some(opening))
+    };
+    let mode = || Action::Send(Message::Mode(Mode::Ask));
+    let mut a = start(Opening::Latest);
+    assert_eq!(
+        all(&mut a, &[ready()]),
+        [mode(), Action::Send(Message::Resume(None))]
+    );
+    let done =
+        json!({"type":"resumed","session":A,"title":"Toko","earlier":0,"lines":[["user","awal"]]});
+    assert_eq!(
+        all(&mut a, &[done]),
+        [Action::Send(Message::Task("lanjut".into()))]
+    );
+    let shown = screen(&mut a, 80, 24);
+    assert!(shown.find("› awal").unwrap() < shown.find("› lanjut").unwrap());
+    // A task sent while the choice still loads is shown once and sent once.
+    let mut a = app(true);
+    all(&mut a, &[ready()]);
+    write(&mut a, "cepat");
+    assert_eq!(
+        press(&mut a, KeyCode::Enter),
+        [Action::Send(Message::Task("cepat".into()))]
+    );
+    let late =
+        json!({"type":"resumed","session":A,"title":"Toko","earlier":0,"lines":[["user","awal"]]});
+    assert_eq!(all(&mut a, &[late]), []);
+    let shown = screen(&mut a, 80, 24);
+    assert_eq!(shown.matches("› cepat").count(), 1);
+    assert!(shown.find("› awal").unwrap() < shown.find("› cepat").unwrap());
+    // Without the conversation, the task goes back to the text field.
+    let mut a = start(Opening::Saved(A.into()));
+    assert_eq!(
+        all(&mut a, &[ready()]),
+        [mode(), Action::Send(Message::Resume(Some(A.into())))]
+    );
+    let failed = json!({"type":"resumed","failed":"Percakapan tidak ditemukan di folder ini."});
+    assert_eq!(all(&mut a, &[failed]), []);
+    assert_eq!(a.input.value(), "lanjut");
+    let mut a = start(Opening::Pick);
+    assert_eq!(
+        all(&mut a, &[ready()]),
+        [mode(), Action::Send(Message::Conversations)]
+    );
+    // Closing the list is not a decision to start.
+    assert_eq!(press(&mut a, KeyCode::Esc), []);
+    assert_eq!(a.input.value(), "lanjut");
+}
+#[test]
+fn new_commands_reach_the_agent_and_wait_for_a_running_task() {
+    let mut a = app(true);
+    all(&mut a, &[ready()]);
+    for (typed, message) in [
+        ("/context", Message::Context),
+        ("/diff", Message::Diff),
+        ("/export", Message::Export),
+        ("/clear", Message::Forget),
+        ("/rename Toko baru", Message::Rename("Toko baru".into())),
+    ] {
+        write(&mut a, typed);
+        assert_eq!(
+            press(&mut a, KeyCode::Enter),
+            [Action::Send(message)],
+            "{typed}"
+        );
+        assert!(a.input.is_empty());
+    }
+    write(&mut a, "/compact");
+    assert_eq!(
+        press(&mut a, KeyCode::Enter),
+        [Action::Send(Message::Compact)]
+    );
+    assert!(screen(&mut a, 80, 24).contains("Meringkas"));
+    for typed in ["/resume", "/diff", "/compact", "/review", "/init", "/clear"] {
+        write(&mut a, typed);
+        assert_eq!(press(&mut a, KeyCode::Enter), [], "{typed}");
+    }
+    write(&mut a, "/rename nanti");
+    assert_eq!(press(&mut a, KeyCode::Enter), []);
+    control(&mut a, 'u');
+    all(
+        &mut a,
+        &[json!({"type":"done","ok":true,"message":null,"changed":[],"mode":"ask"})],
+    );
+    write(&mut a, "/review");
+    assert_eq!(
+        press(&mut a, KeyCode::Enter),
+        [Action::Send(Message::Review)]
+    );
+    assert!(screen(&mut a, 80, 24).contains("› /review"));
+    // Chat without a folder explains itself and has no history.
+    let mut chat = app(false);
+    all(&mut chat, &[ready()]);
+    write(&mut chat, "/resume");
+    assert_eq!(press(&mut chat, KeyCode::Enter), []);
+    assert!(screen(&mut chat, 100, 24).contains("tidak menyimpan riwayat"));
+}
+
+/// The screen on top of the real agent loop, with prepared model answers.
+#[test]
+fn a_conversation_survives_closing_the_terminal() {
+    use nurza_cli::{
+        Outcome,
+        agent::{Agent, Brain, Reply, bridge, project::Project, sessions::Sessions, shell::Shell},
+    };
+    use std::sync::{
+        atomic::{AtomicBool, AtomicUsize, Ordering},
+        mpsc::channel,
+    };
+    struct Echo(AtomicUsize);
+    impl Brain for Echo {
+        fn step(&self, body: Value, update: &mut dyn FnMut(&str)) -> Outcome<Reply> {
+            self.0.fetch_add(1, Ordering::SeqCst);
+            let text = format!("Pesan ke-{}", body["messages"].as_array().unwrap().len());
+            update(&text);
+            Ok(Reply {
+                text,
+                calls: vec![],
+            })
+        }
+    }
+    let keep = tempfile::tempdir().unwrap();
+    let home = keep.path().canonicalize().unwrap().join("home");
+    let root = home.join("toko");
+    std::fs::create_dir_all(&root).unwrap();
+    let run = |keys: &[&str], opening: Option<Opening>| -> String {
+        let stop: &'static AtomicBool = Box::leak(Box::new(AtomicBool::new(false)));
+        let (control, inbox) = bridge::pair(stop);
+        let (send, events) = channel();
+        let (home, root) = (home.clone(), root.clone());
+        let worker = std::thread::spawn(move || {
+            nurza_cli::lang::set_here(nurza_cli::lang::Lang::Id);
+            let project = Project::open(&root, &home).unwrap();
+            let shell = Shell::new(&project.root, &home).unwrap();
+            let mut agent = Agent::new(project, shell, Mode::Ask, stop);
+            agent.sessions = Some(Sessions::open(&home, "akun", &agent.project.root));
+            let mut panel = bridge::Panel::new(
+                super::Events {
+                    send,
+                    line: Vec::new(),
+                },
+                inbox,
+            );
+            let brain = Echo(AtomicUsize::new(0));
+            let _ = bridge::serve(
+                &mut agent,
+                &brain,
+                &mut panel,
+                stop,
+                &AtomicBool::new(false),
+            );
+        });
+        nurza_cli::lang::set_here(nurza_cli::lang::Lang::Id);
+        let mut a = App::new("~/toko".into(), true, Mode::Ask, String::new()).opening(opening);
+        // Deliver what the agent says until it has been quiet for a moment.
+        let settle = |a: &mut App| {
+            while let Ok(event) = events.recv_timeout(Duration::from_millis(300)) {
+                for action in a.event(event) {
+                    if let Action::Send(message) = action {
+                        control.send(message);
+                    }
+                }
+            }
+        };
+        settle(&mut a);
+        for typed in keys {
+            write(&mut a, typed);
+            for action in press(&mut a, KeyCode::Enter) {
+                if let Action::Send(message) = action {
+                    control.send(message);
+                }
+            }
+            settle(&mut a);
+        }
+        let shown = screen(&mut a, 100, 40);
+        control.send(Message::Close);
+        worker.join().unwrap();
+        shown
+    };
+    assert!(run(&["halo toko"], None).contains("Pesan ke-1"));
+    assert!(run(&["tugas kedua"], None).contains("Pesan ke-1"));
+    let latest = run(&["teruskan"], Some(Opening::Latest));
+    for part in ["› tugas kedua", "› teruskan", "Pesan ke-3"] {
+        assert!(latest.contains(part), "{part}\n{latest}");
+    }
+    // Pick the older one by name, then continue it.
+    let picked = run(&["/resume halo", "", "apa kabar", "/context"], None);
+    for part in [
+        "› halo toko",
+        "› apa kabar",
+        "Pesan ke-3",
+        "4 dari 340 pesan",
+    ] {
+        assert!(picked.contains(part), "{part}\n{picked}");
+    }
+    assert!(!picked.contains("tugas kedua"));
+}
+
+#[test]
+fn resume_returns_to_ask_mode_unless_the_command_line_chose_another() {
+    let list = json!({"type":"conversations","items":[saved(B, "Lama", false)]});
+    let resume = || Action::Send(Message::Resume(Some(B.into())));
+    let mut a = app(true);
+    all(&mut a, &[ready()]);
+    write(&mut a, "/auto");
+    press(&mut a, KeyCode::Enter);
+    write(&mut a, "/resume");
+    press(&mut a, KeyCode::Enter);
+    all(&mut a, std::slice::from_ref(&list));
+    assert_eq!(
+        press(&mut a, KeyCode::Enter),
+        [Action::Send(Message::Mode(Mode::Ask)), resume()]
+    );
+    assert!(screen(&mut a, 80, 24).contains("tanya dulu"));
+
+    // Plan mode is already the strictest one.
+    write(&mut a, "/rencana");
+    press(&mut a, KeyCode::Enter);
+    write(&mut a, "/resume");
+    press(&mut a, KeyCode::Enter);
+    all(&mut a, std::slice::from_ref(&list));
+    assert_eq!(press(&mut a, KeyCode::Enter), [resume()]);
+    assert!(screen(&mut a, 80, 24).contains("rencana saja"));
+
+    let mut a =
+        App::new("~/toko".into(), true, Mode::Plan, String::new()).opening(Some(Opening::Pick));
+    all(&mut a, &[ready(), list]);
+    assert_eq!(press(&mut a, KeyCode::Enter), [resume()]);
+    assert!(screen(&mut a, 80, 24).contains("rencana saja"));
 }

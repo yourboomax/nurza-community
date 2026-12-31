@@ -32,6 +32,17 @@ pub enum Message {
     Stop,
     Undo,
     Forget,
+    /// Saved conversations. Only the terminal sends these.
+    Conversations,
+    /// None continues the latest one.
+    Resume(Option<String>),
+    Delete(String),
+    Rename(String),
+    Compact,
+    Review,
+    Context,
+    Diff,
+    Export,
     Login,
     /// The editor closed the pipe or sent something unreadable.
     Close,
@@ -280,6 +291,27 @@ impl<W: Write> Screen for Panel<W> {
     }
 }
 
+/// Lines of a long conversation that are drawn again after /resume.
+const SHOWN: usize = 300;
+fn conversations<W: Write>(agent: &mut Agent, panel: &mut Panel<W>) {
+    let open = agent
+        .sessions
+        .as_ref()
+        .and_then(|s| s.id().map(str::to_owned));
+    match agent.conversations() {
+        Ok(list) => {
+            let items: Vec<Value> = list
+                .iter()
+                .map(|s| {
+                    json!({"id":s.id,"title":s.title,"updated":s.updated,"turns":s.turns,
+                    "open":open.as_ref() == Some(&s.id)})
+                })
+                .collect();
+            panel.emit(json!({"type":"conversations","items":items}));
+        }
+        Err(error) => panel.emit(json!({"type":"conversations","items":[],"failed":error})),
+    }
+}
 /// Serve tasks until the editor closes the pipe.
 pub fn serve<W: Write>(
     agent: &mut Agent,
@@ -295,15 +327,20 @@ pub fn serve<W: Write>(
     loop {
         match panel.wait() {
             Message::Close => return Ok(()),
-            Message::Task(text) => {
+            next @ (Message::Task(_) | Message::Compact | Message::Review) => {
                 panel.begin(stop);
                 working.store(true, Ordering::SeqCst);
-                let result = agent.task(&text, brain, panel);
+                let result = match &next {
+                    Message::Task(text) => agent.task(text, brain, panel),
+                    Message::Review => agent.review(brain, panel),
+                    _ => agent.compact(brain, panel),
+                };
                 working.store(false, Ordering::SeqCst);
                 let changed = agent.project.changed();
                 panel.emit(
                     json!({"type":"done","ok":result.is_ok(),"message":result.err().map(crate::lang::tr),
-                    "changed":changed,"mode":mode_name(agent.mode)}),
+                    "changed":changed,"mode":mode_name(agent.mode),
+                    "session":agent.sessions.as_ref().and_then(|s| s.id())}),
                 );
                 if result == Err(crate::LOGIN) {
                     return result;
@@ -333,6 +370,40 @@ pub fn serve<W: Write>(
             Message::Forget => {
                 agent.forget();
                 panel.emit(json!({"type":"new"}));
+            }
+            Message::Conversations => conversations(agent, panel),
+            Message::Delete(id) => {
+                if let Err(error) = agent.delete_conversation(&id) {
+                    panel.note(&error);
+                }
+                conversations(agent, panel);
+            }
+            Message::Resume(id) => match agent.resume(id.as_deref()) {
+                Ok(title) => {
+                    let lines = agent.transcript();
+                    let skip = lines.len().saturating_sub(SHOWN);
+                    let id = agent.sessions.as_ref().and_then(|s| s.id());
+                    panel.emit(json!({"type":"resumed","session":id,"title":title,"earlier":skip,
+                        "lines":lines[skip..].iter().map(|(who, text)| json!([who, text])).collect::<Vec<_>>()}));
+                }
+                Err(error) => panel.emit(json!({"type":"resumed","failed":error})),
+            },
+            Message::Rename(title) => match agent.rename(&title) {
+                Ok(title) => panel.note(&t!(
+                    format!("Nama percakapan: {title}"),
+                    format!("Conversation name: {title}")
+                )),
+                Err(error) => panel.note(&error),
+            },
+            Message::Context => panel.note(&agent.room()),
+            Message::Export => panel.note(&agent.export().unwrap_or_else(|e| e)),
+            Message::Diff => {
+                if !agent.diff(panel) {
+                    panel.note(t!(
+                        "Belum ada berkas yang berubah di sesi ini.",
+                        "No files changed in this session yet."
+                    ));
+                }
             }
             Message::Answer(..) | Message::Stop | Message::Login => {}
         }
