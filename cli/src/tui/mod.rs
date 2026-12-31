@@ -22,6 +22,7 @@ use std::{
     io::{self, BufRead, Write},
     path::{Path, PathBuf},
     sync::{
+        Arc, OnceLock,
         atomic::{AtomicBool, Ordering},
         mpsc::{Receiver, Sender, channel},
     },
@@ -78,27 +79,63 @@ impl Write for Events {
     }
 }
 
+/// Read-only account requests stay independent of the agent, even while it
+/// is running a command or waiting for permission. Each session has one
+/// loader bound to the same device grant and at most one request in flight.
+type UsageLoader = Box<dyn Fn() -> Outcome<String> + Send + Sync>;
+#[derive(Clone)]
+pub struct UsageSource {
+    load: Arc<OnceLock<UsageLoader>>,
+    events: Sender<Value>,
+}
+impl UsageSource {
+    pub fn bind(&self, load: impl Fn() -> Outcome<String> + Send + Sync + 'static) {
+        let _ = self.load.set(Box::new(load));
+    }
+    fn request(&self) {
+        let worker = self.clone();
+        if thread::Builder::new().name("usage".into()).spawn(move || {
+            let result = worker.load.get().ok_or(nurza_cli::LOGIN).and_then(|load| load());
+            let event = match result {
+                Ok(text) => serde_json::json!({"type":"usage", "text":text}),
+                Err(error) => serde_json::json!({"type":"usage", "failed":true, "text":nurza_cli::lang::tr(error)}),
+            };
+            let _ = worker.events.send(event);
+        }).is_err() {
+            let _ = self.events.send(serde_json::json!({"type":"usage", "failed":true, "text":t!("Pemakaian tidak dapat dimuat.", "Could not load usage.")}));
+        }
+    }
+}
+
 pub fn run(
     control: Control,
     mode: Mode,
     task: String,
     folder: &Path,
     project: bool,
-    work: impl FnOnce(Events) + Send + 'static,
+    work: impl FnOnce(Events, UsageSource) + Send + 'static,
 ) -> Outcome<Option<PathBuf>> {
     let name = nurza_cli::clean(&shown(folder)).replace(['\n', '\t'], " ");
     let mut app = App::new(name.clone(), project, mode, task);
     let (send, events) = channel();
+    let usage = UsageSource {
+        load: Arc::default(),
+        events: send.clone(),
+    };
+    let source = usage.clone();
     let mut terminal = enter()?;
     let worker = thread::spawn(move || {
-        work(Events {
-            send,
-            line: Vec::new(),
-        })
+        work(
+            Events {
+                send,
+                line: Vec::new(),
+            },
+            source,
+        )
     });
     let title = name;
     let _ = execute!(io::stdout(), SetTitle(format!("NURZA · {title}")));
-    let result = turn(&mut terminal, &mut app, &control, &events, folder);
+    let result = turn(&mut terminal, &mut app, &control, &events, &usage, folder);
     control.send(Message::Close);
     leave();
     let limit = Instant::now() + Duration::from_secs(3);
@@ -141,6 +178,7 @@ fn turn(
     app: &mut App,
     control: &Control,
     events: &Receiver<Value>,
+    usage: &UsageSource,
     folder: &Path,
 ) -> Outcome<Option<PathBuf>> {
     loop {
@@ -165,6 +203,7 @@ fn turn(
         }
         for action in actions {
             match action {
+                Action::Usage => usage.request(),
                 Action::Send(message) => {
                     control.send(message);
                 }

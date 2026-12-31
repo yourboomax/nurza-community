@@ -129,7 +129,7 @@ fn bridge() -> Outcome<()> {
     signals(t!("Menghentikan.", "Stopping."))?;
     report(
         &mut Panel::new(io::stdout(), listen(io::stdin(), &STOP)),
-        |panel| attached(panel, None),
+        |panel| attached(panel, None, None),
     )
 }
 /// Tell the other side why the work ended.
@@ -163,7 +163,16 @@ fn panel_token<W: Write>(api: &Api, panel: &mut Panel<W>) -> Outcome<Option<Stri
     })?;
     Ok(Some(token))
 }
-fn attached<W: Write>(panel: &mut Panel<W>, selected: Option<PathBuf>) -> Outcome<()> {
+fn bind_usage(source: &crate::tui::UsageSource, api: &Arc<Api>, token: &str) {
+    let (api, token) = (api.clone(), token.to_owned());
+    source.bind(move || api.usage(&token));
+}
+
+fn attached<W: Write>(
+    panel: &mut Panel<W>,
+    selected: Option<PathBuf>,
+    usage: Option<&crate::tui::UsageSource>,
+) -> Outcome<()> {
     fn refuse<W: Write>(panel: &mut Panel<W>, error: String) -> &'static str {
         panel.emit(json!({"type":"note","text":error}));
         t!(
@@ -184,6 +193,9 @@ fn attached<W: Write>(panel: &mut Panel<W>, selected: Option<PathBuf>) -> Outcom
         return Ok(());
     };
     trust(&project, false, panel)?;
+    if let Some(source) = usage {
+        bind_usage(source, &api, &token);
+    }
     let shell = Shell::new(&project.root, &home()?).map_err(|e| refuse(panel, e))?;
     project.tidy();
     let brain = Remote {
@@ -196,11 +208,12 @@ fn attached<W: Write>(panel: &mut Panel<W>, selected: Option<PathBuf>) -> Outcom
     serve(&mut agent, &brain, panel, &STOP, &WORKING)
 }
 /// Questions without a project. Each one is a new temporary conversation.
-fn questions<W: Write>(panel: &mut Panel<W>) -> Outcome<()> {
+fn questions<W: Write>(panel: &mut Panel<W>, usage: &crate::tui::UsageSource) -> Outcome<()> {
     let api = Arc::new(Api::new()?);
     let Some(token) = panel_token(&api, panel)? else {
         return Ok(());
     };
+    bind_usage(usage, &api, &token);
     let mut effort = Effort::Low;
     panel.emit(json!({"type":"ready","version":VERSION,"mode":"chat"}));
     loop {
@@ -246,14 +259,23 @@ fn full_screen(start: Mode, task: String, project: bool) -> Outcome<()> {
         STOP.store(false, Ordering::SeqCst);
         let (control, inbox) = pair(&STOP);
         let selected = folder.clone();
-        let next = crate::tui::run(control, mode, task, &folder, project, move |events| {
-            let mut panel = Panel::new(events, inbox);
-            let _ = if project {
-                report(&mut panel, |panel| attached(panel, Some(selected)))
-            } else {
-                report(&mut panel, questions)
-            };
-        })?;
+        let next = crate::tui::run(
+            control,
+            mode,
+            task,
+            &folder,
+            project,
+            move |events, usage| {
+                let mut panel = Panel::new(events, inbox);
+                let _ = if project {
+                    report(&mut panel, |panel| {
+                        attached(panel, Some(selected), Some(&usage))
+                    })
+                } else {
+                    report(&mut panel, |panel| questions(panel, &usage))
+                };
+            },
+        )?;
         let Some(next) = next else { return Ok(()) };
         // Jangan bawa izin otomatis atau percakapan ke proyek lain.
         folder = next;
