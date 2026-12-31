@@ -98,6 +98,8 @@ pub enum Mode {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Choice {
     Yes,
+    /// Direct text edits in this task only. Never a command, tool or session grant.
+    TaskEdits,
     Always,
     No,
 }
@@ -145,6 +147,14 @@ pub trait Screen {
     fn plan(&mut self, steps: &[(String, String)]);
     /// `always` is None when a broader permission is not available.
     fn ask(&mut self, question: &str, always: Option<&str>) -> Choice;
+    /// A direct text edit. The UI may still reject an unreviewable diff.
+    fn ask_edit(&mut self, question: &str, session: &str, approved: bool) -> Choice {
+        if approved {
+            Choice::Yes
+        } else {
+            self.ask(question, Some(session))
+        }
+    }
 }
 
 pub struct Agent<'a> {
@@ -196,13 +206,16 @@ impl<'a> Agent<'a> {
         let start = self.history.len();
         self.history
             .push(json!({"role":"user","content":redact(&request.replace('\r', ""))}));
+        // Stack-local by design. No grant survives Stop, an error, a queued
+        // prompt or a new task. This value never enters history or model input.
+        let mut task_edits = false;
         let mut count = 0;
         loop {
             if count == STEPS {
                 if screen.ask(
                     t!("Sudah 80 langkah. Lanjutkan?", "80 steps so far. Continue?"),
                     None,
-                ) == Choice::No
+                ) != Choice::Yes
                 {
                     return Err(t!(
                         "Berhenti setelah 80 langkah. Tulis 'lanjut' untuk meneruskan.",
@@ -243,10 +256,11 @@ impl<'a> Agent<'a> {
                 let result = if self.stop.load(Ordering::SeqCst) {
                     STOPPED.into()
                 } else {
-                    self.perform(call, screen).unwrap_or_else(|e| {
-                        screen.note(&format!("{} · {e}", call.name));
-                        t!(format!("GAGAL: {e}"), format!("FAILED: {e}"))
-                    })
+                    self.perform(call, screen, &mut task_edits)
+                        .unwrap_or_else(|e| {
+                            screen.note(&format!("{} · {e}", call.name));
+                            t!(format!("GAGAL: {e}"), format!("FAILED: {e}"))
+                        })
                 };
                 self.history
                     .push(json!({"role":"tool","id":call.id,"content":shorten(&result, 50_000)}));
@@ -326,7 +340,12 @@ impl<'a> Agent<'a> {
         }
     }
 
-    fn perform(&mut self, call: &Call, screen: &mut dyn Screen) -> Result<String, String> {
+    fn perform(
+        &mut self,
+        call: &Call,
+        screen: &mut dyn Screen,
+        task_edits: &mut bool,
+    ) -> Result<String, String> {
         let input: Value = serde_json::from_str(&call.input)
             .map_err(|_| t!("Argumen tidak valid.", "Invalid arguments."))?;
         let text = |name: &str| input[name].as_str();
@@ -389,15 +408,15 @@ impl<'a> Agent<'a> {
                     need("new_text")?,
                     all,
                 )?;
-                self.change(change, screen)
+                self.change(change, screen, task_edits)
             }
             "write_file" => {
                 let change = self.project.plan_write(need("path")?, need("content")?)?;
-                self.change(change, screen)
+                self.change(change, screen, task_edits)
             }
             "delete_file" => {
                 let change = self.project.plan_delete(need("path")?)?;
-                self.change(change, screen)
+                self.change(change, screen, task_edits)
             }
             "run_command" => {
                 let limit = Duration::from_secs(number("timeout_seconds", 180).clamp(1, 600));
@@ -437,15 +456,22 @@ impl<'a> Agent<'a> {
             choice
         }
     }
-    fn change(&mut self, change: Pending, screen: &mut dyn Screen) -> Result<String, String> {
+    fn change(
+        &mut self,
+        change: Pending,
+        screen: &mut dyn Screen,
+        task_edits: &mut bool,
+    ) -> Result<String, String> {
         screen.change(&change);
         if self.mode == Mode::Ask {
-            match self.confirm(
-                screen,
+            let choice = screen.ask_edit(
                 t!("Terapkan perubahan ini?", "Apply this change?"),
-                Some(t!("semua edit di sesi ini", "all edits in this session")),
-            ) {
+                t!("semua edit di sesi ini", "all edits in this session"),
+                *task_edits,
+            );
+            match choice {
                 Choice::Yes => {}
+                Choice::TaskEdits => *task_edits = true,
                 Choice::Always => self.mode = Mode::Edit,
                 Choice::No => {
                     return Err(t!(
@@ -455,6 +481,9 @@ impl<'a> Agent<'a> {
                     .into());
                 }
             }
+        }
+        if self.stop.load(Ordering::SeqCst) {
+            return Err(STOPPED.into());
         }
         let name = change.name.clone();
         self.project.apply(change)?;
@@ -486,7 +515,7 @@ impl<'a> Agent<'a> {
             ) {
                 Choice::Yes => {}
                 Choice::Always => self.mode = Mode::Edit,
-                Choice::No => accepted = false,
+                Choice::No | Choice::TaskEdits => accepted = false,
             }
         }
         let mut done = Vec::new();
@@ -593,10 +622,10 @@ impl<'a> Agent<'a> {
             };
             match self.confirm(screen, question, always) {
                 Choice::Yes => {}
-                Choice::Always => {
+                Choice::Always if !open => {
                     self.commands.insert(command.into());
                 }
-                Choice::No => {
+                Choice::No | Choice::TaskEdits | Choice::Always => {
                     return Err(t!(
                         "Pengguna menolak perintah ini.",
                         "The user refused this command."

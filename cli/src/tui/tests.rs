@@ -328,7 +328,11 @@ fn terminal_fixture() {
         std::path::Path::new("demo"),
         true,
         move |events, usage| {
-            usage.bind(|| Ok("PTY_USAGE_OK".into()));
+            let (seen, opened) = std::sync::mpsc::channel();
+            usage.bind(move || {
+                seen.send(()).unwrap();
+                Ok("PTY_USAGE_OK".into())
+            });
             let mut panel = nurza_cli::agent::bridge::Panel::new(events, inbox);
             panel.emit(ready());
             loop {
@@ -336,6 +340,11 @@ fn terminal_fixture() {
                     Message::Task(text) => {
                         assert_eq!(text, "test");
                         panel.emit(json!({"type":"text","text":"PTY_OK"}));
+                        opened.recv_timeout(Duration::from_secs(15)).unwrap();
+                        panel.emit(json!({"type":"change","name":"example.txt","action":"edit","more":0,"lines":[["-","before"],["+","after"]]}));
+                        use nurza_cli::agent::Screen;
+                        assert_eq!(panel.ask_edit("PTY_EDIT_READY", "session", false), Choice::TaskEdits);
+                        panel.emit(json!({"type":"note","text":"PTY_EDIT_OK"}));
                         panel.emit(json!({"type":"done","ok":true,"changed":[],"mode":"ask"}));
                     }
                     Message::Usage | Message::Stop => panic!("usage must not control the agent"),
@@ -425,8 +434,11 @@ fn terminal_opens_resizes_accepts_enter_and_exits() {
     wait("PTY_USAGE_OK", &mut writer);
     writer.write_all(b"\x1b").unwrap();
     writer.flush().unwrap();
-    // A separate keystroke. ESC followed immediately by / means Alt+/ on Unix.
-    thread::sleep(Duration::from_millis(220));
+    wait("PTY_EDIT_READY", &mut writer);
+    read();
+    writer.write_all(b"2").unwrap();
+    writer.flush().unwrap();
+    wait("PTY_EDIT_OK", &mut writer);
     writer.write_all(b"/exit\r").unwrap();
     writer.flush().unwrap();
     wait("RESTORED", &mut writer);
@@ -677,5 +689,51 @@ fn stopping_a_long_command_recovers_the_followup_as_an_unsent_draft() {
     assert_eq!(
         press(&mut a, KeyCode::Enter),
         [Action::Send(Message::Task("Cek hasil".into()))]
+    );
+}
+
+#[test]
+fn usage_hides_task_approval_and_held_keys_cannot_confirm_it() {
+    use ratatui::crossterm::event::KeyEventKind;
+    let mut a = app(true);
+    all(&mut a, &[ready()]);
+    write(&mut a, "Fix project");
+    press(&mut a, KeyCode::Enter);
+    write(&mut a, "/usage");
+    assert_eq!(press(&mut a, KeyCode::Enter), [Action::Usage]);
+    all(
+        &mut a,
+        &[
+            json!({"type":"change","name":"lib.rs","action":"edit","more":0,"lines":[["-","old"],["+","new"]]}),
+            json!({"type":"ask","question":"Terapkan?","id":3,"taskEdits":true,"always":"semua edit di sesi ini"}),
+        ],
+    );
+    read();
+    assert!(press(&mut a, KeyCode::Char('2')).is_empty());
+    assert!(press(&mut a, KeyCode::Esc).is_empty());
+    assert!(press(&mut a, KeyCode::Enter).is_empty());
+    let view = screen(&mut a, 82, 28);
+    assert!(view.contains("2. Izinkan semua edit tugas ini") && view.contains("3. Tolak"));
+    assert!(!view.contains("semua edit di sesi ini"));
+    read();
+    let mut held = KeyEvent::new(KeyCode::Char('2'), KeyModifiers::NONE);
+    held.kind = KeyEventKind::Repeat;
+    assert!(a.key(held).is_empty());
+    assert_eq!(
+        press(&mut a, KeyCode::Char('2')),
+        [Action::Send(Message::Answer(3, Choice::TaskEdits))]
+    );
+    all(
+        &mut a,
+        &[
+            json!({"type":"command","command":"npm test","reason":"test","elevated":true}),
+            json!({"type":"ask","question":"Akses penuh?","id":4,"always":null}),
+        ],
+    );
+    let view = screen(&mut a, 82, 28);
+    assert!(view.contains("› 2. Tolak"));
+    assert_eq!(
+        press(&mut a, KeyCode::Esc),
+        [Action::Send(Message::Answer(4, Choice::No))]
     );
 }

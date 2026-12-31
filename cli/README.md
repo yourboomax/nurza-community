@@ -106,6 +106,8 @@ nurza --auto "Add input validation to the signup form and test it"
 | `--auto` | Applied after showing the diff | Run without asking in a disposable copy (macOS) |
 | `--plan` | None. Reads and proposes a plan | None |
 
+In ask mode, review the first proposed text edit. Press **1** to approve once, **2** to allow all edits for this task, or **3** or **Esc** to refuse. The second option covers creating, editing and deleting text files in the approved project. It expires when that task ends, fails or is stopped. A queued request asks again. Commands, importing their results from a test copy and MCP still need separate permission. In `--plain`, enter `k` for this task only. The existing `s` option there is for the session.
+
 In a session, switch with `/auto`, `/edit`, `/tanya` (ask) or `/rencana` (plan). `/undo` restores the changes, `/baru` starts a new conversation and `/exit` leaves. Ctrl+C stops the current step. Without an interactive terminal, use `--auto --yes "task"`.
 
 `nurza undo` restores the files from the latest agent session in the current folder. It skips a file you changed afterwards. Large files, ignored files and the effects of full-access commands outside your source files cannot be restored, so commit your work first.
