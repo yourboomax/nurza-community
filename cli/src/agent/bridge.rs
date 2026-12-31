@@ -148,6 +148,25 @@ impl<W: Write> Panel<W> {
             closed: false,
         }
     }
+    fn request_choice(&mut self, question: &str, always: Option<&str>, task_edits: bool) -> Choice {
+        self.next += 1;
+        let id = self.next;
+        self.emit(json!({"type":"ask","id":id,"question":question,"always":always,"taskEdits":task_edits}));
+        loop {
+            match self.wait() {
+                // An answer to an earlier question must not approve this one.
+                Message::Answer(to, choice) if to == id => {
+                    return match choice {
+                        Choice::Always if always.is_none() => Choice::No,
+                        Choice::TaskEdits if !task_edits => Choice::No,
+                        choice => choice,
+                    };
+                }
+                Message::Stop | Message::Close => return Choice::No,
+                _ => {}
+            }
+        }
+    }
     pub fn usage(&mut self, result: Outcome<String>) {
         match result {
             Ok(text) => self.emit(json!({"type":"usage","text":text})),
@@ -250,21 +269,13 @@ impl<W: Write> Screen for Panel<W> {
         self.emit(json!({"type":"plan","steps":steps}));
     }
     fn ask(&mut self, question: &str, always: Option<&str>) -> Choice {
-        self.next += 1;
-        let id = self.next;
-        self.emit(json!({"type":"ask","id":id,"question":question,"always":always}));
-        loop {
-            match self.wait() {
-                // An answer to an earlier question must not approve this one.
-                Message::Answer(to, choice) if to == id => {
-                    return match choice {
-                        Choice::Always if always.is_none() => Choice::No,
-                        choice => choice,
-                    };
-                }
-                Message::Stop | Message::Close => return Choice::No,
-                _ => {}
-            }
+        self.request_choice(question, always, false)
+    }
+    fn ask_edit(&mut self, question: &str, session: &str, approved: bool) -> Choice {
+        if approved {
+            Choice::Yes
+        } else {
+            self.request_choice(question, Some(session), true)
         }
     }
 }

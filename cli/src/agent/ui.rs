@@ -104,6 +104,43 @@ impl Terminal {
             _ => None,
         }
     }
+    fn prompt_choice(&mut self, question: &str, always: Option<&str>, task_edits: bool) -> Choice {
+        self.text_end();
+        if !self.interactive {
+            println!(
+                "{}",
+                t!(
+                    format!("{question} Tidak, terminal ini tidak interaktif."),
+                    format!("{question} No, this terminal is not interactive.")
+                )
+            );
+            return Choice::No;
+        }
+        let mut more = always.map(|a| format!(" / s = {a}")).unwrap_or_default();
+        if task_edits {
+            more.insert_str(
+                0,
+                t!(" / k = semua edit tugas ini", " / k = all edits this task"),
+            );
+        }
+        loop {
+            let prompt = self.paint(
+                "1",
+                &t!(
+                    format!("{question} [y = ya / T = tidak{more}] "),
+                    format!("{question} [y = yes / N = no{more}] ")
+                ),
+            );
+            match self.read(&prompt) {
+                None => return Choice::No,
+                Some(line) => {
+                    if let Some(choice) = parse_choice(&line, always.is_some(), task_edits) {
+                        return choice;
+                    }
+                }
+            }
+        }
+    }
     pub fn mode(&self, mode: Mode) -> &'static str {
         match mode {
             Mode::Plan => t!("rencana, hanya membaca", "plan, read only"),
@@ -123,7 +160,11 @@ impl Terminal {
     }
 }
 pub fn answer(line: &str, always: bool) -> Option<Choice> {
+    parse_choice(line, always, false)
+}
+pub fn parse_choice(line: &str, always: bool, task_edits: bool) -> Option<Choice> {
     match line.trim().to_lowercase().as_str() {
+        "k" | "tugas" | "task" if task_edits => Some(Choice::TaskEdits),
         "y" | "ya" | "yes" => Some(Choice::Yes),
         "s" | "semua" | "all" if always => Some(Choice::Always),
         "" | "t" | "tidak" | "n" | "no" => Some(Choice::No),
@@ -226,34 +267,13 @@ impl Screen for Terminal {
         }
     }
     fn ask(&mut self, question: &str, always: Option<&str>) -> Choice {
-        self.text_end();
-        if !self.interactive {
-            println!(
-                "{}",
-                t!(
-                    format!("{question} Tidak, terminal ini tidak interaktif."),
-                    format!("{question} No, this terminal is not interactive.")
-                )
-            );
-            return Choice::No;
-        }
-        let more = always.map(|a| format!(" / s = {a}")).unwrap_or_default();
-        loop {
-            let prompt = self.paint(
-                "1",
-                &t!(
-                    format!("{question} [y = ya / T = tidak{more}] "),
-                    format!("{question} [y = yes / N = no{more}] ")
-                ),
-            );
-            match self.read(&prompt) {
-                None => return Choice::No,
-                Some(line) => {
-                    if let Some(choice) = answer(&line, always.is_some()) {
-                        return choice;
-                    }
-                }
-            }
+        self.prompt_choice(question, always, false)
+    }
+    fn ask_edit(&mut self, question: &str, session: &str, approved: bool) -> Choice {
+        if approved {
+            Choice::Yes
+        } else {
+            self.prompt_choice(question, Some(session), true)
         }
     }
 }

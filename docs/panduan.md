@@ -86,7 +86,9 @@ Wilayah Indonesia memakai bahasa Indonesia. Wilayah lain memakai bahasa Inggris.
 
 ### Agen di proyek
 
-Buka folder proyek lalu jalankan `nurza agent`. Tulis tugasnya, periksa perbedaan yang ditampilkan, lalu pilih **Izinkan** dengan panah dan Enter untuk menerapkan. `nurza agent --auto "tugas"` mengedit dan menguji tanpa bertanya. Di macOS, perintahnya berjalan di salinan sementara tanpa internet. `nurza agent --plan` hanya membaca dan menyusun rencana.
+Buka folder proyek lalu jalankan `nurza agent`. Tulis tugasnya, periksa perbedaan yang ditampilkan, lalu pilih **Izinkan** dengan panah dan Enter untuk menerapkan. Saat meninjau perubahan berkas, pilih **1** untuk mengizinkan sekali, **2** untuk **Izinkan semua edit tugas ini**, atau **3** maupun **Esc** untuk menolak. Pilihan kedua mencakup membuat, mengubah dan menghapus berkas teks di dalam proyek. Izin berakhir saat tugas selesai, gagal atau dihentikan. Tugas dalam antrean meminta izin lagi. Perintah, penerapan hasil perintah dan MCP tetap meminta persetujuan terpisah. Di `--plain`, ketik `k` untuk tugas ini atau `s` untuk sesi ini.
+
+Gunakan `/edit` untuk mengizinkan edit sepanjang sesi. Di macOS dengan salinan uji, `nurza agent --auto "tugas"` juga dapat menjalankan pengujian di salinan sementara tanpa internet. Perintah dengan akses penuh selalu perlu izin. `nurza agent --plan` hanya membaca dan menyusun rencana.
 
 `nurza undo` mengembalikan perubahan sesi terakhir. Simpan pekerjaan di Git lebih dulu, karena berkas besar dan berkas yang diabaikan Git tidak ikut dipulihkan. Agen mengirim bagian kode yang dibacanya ke layanan NURZA dan penyedia modelnya. Berkas `.env` dan kunci dilewati, tetapi penyaring tidak sempurna. Pakai hanya untuk kode yang boleh dibagikan. [Batas akses lengkap](../cli/README.md#what-it-can-access).
 

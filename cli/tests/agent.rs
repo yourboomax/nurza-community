@@ -302,6 +302,156 @@ fn undo_never_discards_an_edit_made_between_two_agent_changes() {
     assert_eq!(p.read("src/total.js"), mine);
 }
 #[test]
+fn one_grant_covers_multiple_text_files_and_expires_before_the_next_task() {
+    let stop = AtomicBool::new(false);
+    let p = place();
+    fs::write(p.root.join("old.txt"), "obsolete").unwrap();
+    let mut a = agent(&p, Mode::Ask, &stop);
+    let mut user = User {
+        answers: [Choice::TaskEdits, Choice::No, Choice::No].into(),
+        ..User::default()
+    };
+    let brain = Script::new(vec![
+        calls(&[("edit_file", fix())]),
+        calls(&[
+            (
+                "write_file",
+                json!({"path":"tests/add.js","content":"test()"}),
+            ),
+            ("read_file", json!({"path":"old.txt"})),
+            ("delete_file", json!({"path":"old.txt"})),
+            ("write_file", json!({"path":".env","content":"never"})),
+            ("write_file", json!({"path":"../outside","content":"never"})),
+            (
+                "run_command",
+                json!({"command":"echo test","elevated":true,"reason":"test"}),
+            ),
+        ]),
+        done(),
+        calls(&[(
+            "write_file",
+            json!({"path":"next.txt","content":"need permission"}),
+        )]),
+        done(),
+    ]);
+    a.task("Edit, create, delete", &brain, &mut user).unwrap();
+    assert_eq!(a.mode, Mode::Ask);
+    assert_eq!(user.asked.len(), 2);
+    assert_eq!(user.commands, vec![("echo test".to_owned(), true)]);
+    assert!(brain.results().last().unwrap().contains("menolak"));
+    assert!(p.read("src/total.js").contains("a + b"));
+    assert_eq!(p.read("tests/add.js"), "test()");
+    assert!(!p.root.join("old.txt").exists());
+    assert!(p.read(".env").starts_with("APP_KEY="));
+    assert!(!p.root.join("../outside").exists());
+    a.task("Next task", &brain, &mut user).unwrap();
+    assert_eq!(user.asked.len(), 3);
+    assert!(!p.root.join("next.txt").exists());
+    let (ok, skipped) = a.project.undo().unwrap();
+    assert_eq!(ok.len(), 3);
+    assert!(skipped.is_empty());
+    assert!(p.read("src/total.js").contains("a - b"));
+    assert_eq!(p.read("old.txt"), "obsolete");
+    assert!(!p.root.join("tests/add.js").exists());
+}
+#[test]
+fn errors_and_stop_cannot_pass_task_approval_to_a_follow_up() {
+    struct End<'a>(&'a AtomicBool, bool);
+    impl Brain for End<'_> {
+        fn step(&self, body: Value, _: &mut dyn FnMut(&str)) -> Outcome<Reply> {
+            if body["messages"].as_array().unwrap().last().unwrap()["role"] == "tool" {
+                if !self.1 {
+                    return Err(PROTOCOL);
+                }
+                self.0.store(true, Ordering::SeqCst);
+                return calls(&[("write_file", json!({"path":"stopped","content":"no"}))]);
+            }
+            calls(&[("edit_file", fix())])
+        }
+    }
+    for cancel in [false, true] {
+        let p = place();
+        let stop = AtomicBool::new(false);
+        let mut a = agent(&p, Mode::Ask, &stop);
+        let mut user = User {
+            answers: [Choice::TaskEdits, Choice::No].into(),
+            ..User::default()
+        };
+        assert_eq!(
+            a.task("edit", &End(&stop, cancel), &mut user),
+            Err(if cancel { STOPPED } else { PROTOCOL })
+        );
+        assert_eq!(a.mode, Mode::Ask);
+        assert!(!p.root.join("stopped").exists());
+        stop.store(false, Ordering::SeqCst);
+        let new = Script::new(vec![
+            calls(&[("write_file", json!({"path":"next","content":"no"}))]),
+            done(),
+        ]);
+        a.task("next", &new, &mut user).unwrap();
+        assert_eq!(user.asked.len(), 2);
+        assert!(!p.root.join("next").exists());
+    }
+}
+#[test]
+fn plain_and_panel_task_approval_is_only_valid_for_a_direct_edit() {
+    use nurza_cli::agent::{
+        bridge::{Message, pair},
+        ui::parse_choice,
+    };
+    for word in ["k", "task", "tugas"] {
+        assert_eq!(parse_choice(word, true, true), Some(Choice::TaskEdits));
+        assert_eq!(parse_choice(word, true, false), None);
+        assert_eq!(answer(word, false), None);
+    }
+    let stop = Box::leak(Box::new(AtomicBool::new(false)));
+    let (handle, inbox) = pair(stop);
+    let mut out = vec![];
+    let mut panel = Panel::new(&mut out, inbox);
+    for id in [1, 1, 2, 3] {
+        assert!(handle.send(Message::Answer(id, Choice::TaskEdits)));
+    }
+    assert_eq!(panel.ask_edit("edit", "session", false), Choice::TaskEdits);
+    assert_eq!(panel.ask_edit("next", "session", true), Choice::Yes);
+    assert_eq!(panel.ask("command", Some("exact")), Choice::No);
+    assert_eq!(panel.ask("full access", None), Choice::No);
+    assert_eq!(
+        String::from_utf8(out)
+            .unwrap()
+            .matches("\"taskEdits\":true")
+            .count(),
+        1
+    );
+}
+#[cfg(target_os = "macos")]
+#[test]
+fn task_edits_do_not_authorize_a_command_or_copy_its_results() {
+    let stop = AtomicBool::new(false);
+    let p = place();
+    let mut a = agent(&p, Mode::Ask, &stop);
+    if !a.shell.sandboxed() {
+        return;
+    }
+    let brain = Script::new(vec![
+        calls(&[
+            ("edit_file", fix()),
+            (
+                "run_command",
+                json!({"command":"echo test > from-command.txt","reason":"test"}),
+            ),
+        ]),
+        done(),
+    ]);
+    let mut user = User {
+        answers: [Choice::TaskEdits, Choice::Yes, Choice::No].into(),
+        ..User::default()
+    };
+    a.task("Test", &brain, &mut user).unwrap();
+    assert_eq!(user.asked.len(), 3);
+    assert!(!p.root.join("from-command.txt").exists());
+    assert!(p.read("src/total.js").contains("a + b"));
+}
+#[test]
 fn modes_ask_only_for_what_they_should() {
     let stop = AtomicBool::new(false);
     let p = place();

@@ -321,7 +321,21 @@ impl App {
                     }
                 }
                 let mut options = vec![(t!("Izinkan", "Allow").to_string(), Choice::Yes)];
-                if let Some(always) = event["always"].as_str() {
+                // Key 3 stays Refuse. Broader session access is explicit via /edit.
+                if event["taskEdits"] == true
+                    && matches!(self.items.last(), Some(Item::Change { .. }))
+                {
+                    options.push((
+                        t!(
+                            "Izinkan semua edit tugas ini",
+                            "Allow all edits for this task"
+                        )
+                        .into(),
+                        Choice::TaskEdits,
+                    ));
+                } else if event["taskEdits"] != true
+                    && let Some(always) = event["always"].as_str()
+                {
                     options.push((
                         t!(format!("Izinkan {always}"), format!("Allow {always}")),
                         Choice::Always,
@@ -454,8 +468,16 @@ impl App {
                 KeyCode::PageDown => panel.offset = panel.offset.saturating_add(panel.page),
                 KeyCode::Home => panel.offset = 0,
                 KeyCode::End => panel.offset = usize::MAX,
-                KeyCode::Esc | KeyCode::Char('q') => self.usage = None,
-                KeyCode::Char('c') if control => self.usage = None,
+                KeyCode::Esc | KeyCode::Char('q') | KeyCode::Char('c')
+                    if key.code != KeyCode::Char('c') || control =>
+                {
+                    self.usage = None;
+                    // A prompt can arrive while hidden. Give it the full reading
+                    // interval after it becomes visible, not while Usage is on top.
+                    if let Some(question) = &mut self.question {
+                        question.since = Instant::now();
+                    }
+                }
                 _ => {}
             }
             return vec![];
@@ -474,7 +496,14 @@ impl App {
                 self.all = !self.all;
                 self.drawn.iter_mut().for_each(|d| *d = None);
             }
-            _ if self.question.is_some() => return self.reply(key.code),
+            _ if self.question.is_some() => {
+                if key.kind != ratatui::crossterm::event::KeyEventKind::Press
+                    && !matches!(key.code, KeyCode::Up | KeyCode::Down)
+                {
+                    return vec![];
+                }
+                return self.reply(key.code);
+            }
             _ => return self.write(key.code, control, alt),
         }
         vec![]
