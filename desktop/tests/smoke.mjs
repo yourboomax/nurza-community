@@ -38,6 +38,8 @@ async function verify(flag, expected) {
   let result = "";
   app.stdout.setEncoding("utf8").on("data", (text) => (result += text));
   const [code, signal] = await once(app, "close");
+  const failed = result.match(/^NURZA_WORKSPACE_FAILED_([0-9]+)$/m);
+  if (failed) throw Error("Uji ruang kode gagal pada langkah " + failed[1]);
   assert.equal(code, 0, "Aplikasi berhenti " + (signal || code) + " " + flag);
   assert.ok(
     result.trim().split(/\r?\n/).includes(expected),

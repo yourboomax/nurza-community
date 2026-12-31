@@ -65,13 +65,26 @@ fn show_workspace(app: &AppHandle) -> tauri::Result<()> {
     let builder = if smoke::workspace() {
         builder
             .visible(false)
+            .background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Disabled)
             .incognito(true)
             .on_page_load(|window, load| {
                 if load.event() == PageLoadEvent::Finished && policy::workspace(load.url()) {
-                    let _ = window.eval(include_str!("../../tests/workspace-exercise.js"));
+                    eprintln!("Native smoke: workspace loaded");
+                    if window
+                        .eval(include_str!("../../tests/workspace-exercise.js"))
+                        .is_err()
+                    {
+                        eprintln!("Native smoke: could not start workspace exercise");
+                        window.app_handle().exit(1);
+                    }
                 }
             })
             .on_document_title_changed(|window, title| {
+                if let Some(step) = title.strip_prefix("NURZA_WORKSPACE_STEP_")
+                    && let Ok(step) = step.parse::<u8>()
+                {
+                    eprintln!("Native smoke: workspace step {step}");
+                }
                 if title == "NURZA_WORKSPACE_READY" || title.starts_with("NURZA_WORKSPACE_FAILED") {
                     println!("{title}");
                     window
@@ -155,6 +168,13 @@ fn show_chat(app: &AppHandle) -> tauri::Result<()> {
         });
     #[cfg(debug_assertions)]
     let builder = if site != Site::Official {
+        // Only hidden test windows need to keep processing in the background.
+        let builder = if smoke::enabled() {
+            builder
+                .background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Disabled)
+        } else {
+            builder
+        };
         builder
             .visible(!smoke::enabled())
             .incognito(true)
