@@ -4,6 +4,31 @@ import type { Update } from "../../shared/updates.ts";
 // dua bahasa juga tersedia saat koneksi ke layanan rilis terputus.
 export const published: Update[] = [
   {
+    date: "2026-12-31T05:51:16Z", product: "web",
+    id: {
+      title: "Panduan NURZA Desktop Beta untuk mengedit proyek",
+      detail: "Buka Pasang aplikasi lalu pilih panduan Desktop Beta. Pelajari cara membuka satu folder, meninjau perubahan beberapa berkas dan mengurungkannya. Kode sumber tersedia untuk pengujian di Mac dengan Apple Silicon. Desktop masih dalam pengembangan dan belum memiliki penginstal publik."
+    },
+    en: {
+      title: "Edit a project with the NURZA Desktop Beta guide",
+      detail: "Open Install app and follow the Desktop Beta guide. Learn how to choose a folder, review changes to several files and undo them. Source code is available to test on Apple Silicon Macs. Desktop is still in development with no public installer yet."
+    }
+  },
+  {
+    "product": "cli",
+    "version": "0.7.0",
+    "id": {
+      "title": "Lanjutkan percakapan lama dan izinkan edit untuk satu tugas",
+      "detail": "Ketik /resume atau jalankan nurza --continue untuk melanjutkan percakapan di folder proyek. Tersedia juga /rename, /compact, /context, /diff, /review, /init dan /export. Saat agen mengusulkan edit, pilih 2 untuk mengizinkan semua edit tugas itu. Perintah tetap meminta izin. Riwayat tersimpan di komputermu maksimal 30 hari dan dihapus saat nurza logout. NURZA CLI masih dalam tahap beta."
+    },
+    "en": {
+      "title": "Continue earlier conversations and allow edits for one task",
+      "detail": "Type /resume or run nurza --continue to pick up a conversation in a project folder. Also new: /rename, /compact, /context, /diff, /review, /init and /export. When the agent proposes an edit, choose 2 to allow all edits for that task. Commands still ask. History stays on your computer for up to 30 days and is deleted by nurza logout. NURZA CLI is in beta."
+    },
+    "date": "2026-12-31T05:49:32Z",
+    "tag": "v0.7.0"
+  },
+  {
     "product": "cli",
     "version": "0.6.1",
     "id": {

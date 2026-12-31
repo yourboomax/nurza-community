@@ -7,6 +7,7 @@ import { library, type Guide, type Section } from '../guide/articles'
 import { useLabels, type ReaderLanguage } from '../guide/language'
 import { GuideSearch } from '../guide/GuideSearch'
 import river from '../assets/batanghari.webp'
+import desktopReview from '../assets/desktop-beta.png'
 import '../guide/docs.css'
 
 function Topics({ page }: { page: Guide }) {
@@ -84,6 +85,20 @@ function Part({ section, model, page }: { section: Section; model: Session; page
       {page.path==='/docs' && id==='mulai' && <a className="guide-more" href="/pasang">{labels.install} <ArrowRight size={16}/></a>}
       {id==='pemakaian' && <a className="guide-more" href="/settings/usage">{labels.lang==='id'?'Buka Penggunaan':'Open Usage'} <ArrowRight size={16}/></a>}
       {id==='editor' && <a className="guide-more" href="https://github.com/yourboomax/nurza-community/releases/latest/download/nurza-vscode.vsix" target="_blank" rel="noreferrer">{labels.lang==='id'?'Unduh ekstensi VS Code':'Download the VS Code extension'} <ArrowRight size={16}/></a>}
+      {id === 'sumber-desktop' && (
+        <a className="guide-more" href="https://github.com/yourboomax/nurza-community/tree/main/desktop" target="_blank" rel="noopener noreferrer">
+          {labels.lang === 'id' ? 'Kode sumber dan panduan build di GitHub' : 'Source code and build guide on GitHub'}
+          <ArrowRight size={16} />
+        </a>
+      )}
+      {id === 'ubah-berkas' && (
+        <figure className="guide-desktop">
+          <img width={1220} height={810} loading="lazy" src={desktopReview} alt={labels.lang === 'id'
+            ? 'Dialog izin memperlihatkan fungsi sum yang mengganti pengurangan menjadi penjumlahan.'
+            : 'The approval dialog shows a change from subtraction to addition in the sum function.'} />
+          <figcaption>{labels.lang === 'id' ? 'Contoh tinjauan perubahan di proyek uji.' : 'Example edit review in a test project.'}</figcaption>
+        </figure>
+      )}
       {items && (
         <dl>
           {items.map(([label, details]) => (

@@ -134,7 +134,7 @@ test("The help menu, topic list and pagination lead to the right article", async
   );
   await menu(page);
   const topics = page.getByRole("navigation", { name: "Topik panduan" });
-  await expect(topics.getByRole("link")).toHaveCount(14);
+  await expect(topics.getByRole("link")).toHaveCount(15);
   await topics.getByRole("link", { name: "Membuat gambar" }).click();
   await expect(page.getByRole("dialog")).not.toBeVisible();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(

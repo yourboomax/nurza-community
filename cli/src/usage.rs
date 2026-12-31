@@ -1,4 +1,4 @@
-use nurza_cli::{Outcome, PROTOCOL, t};
+use crate::{Outcome, PROTOCOL, t};
 use serde_json::Value;
 use time::{OffsetDateTime, UtcOffset};
 

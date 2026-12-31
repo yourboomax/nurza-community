@@ -1,12 +1,10 @@
 mod agent_cli;
-mod api;
 mod screen;
-mod store;
 mod tui;
-mod usage;
 use api::{Api, Link};
 use nurza_cli::{CANCEL, OUTPUT, lang, t};
 use nurza_cli::{CONFIRM, LOGIN, Outcome, SIZE, keys, prompt};
+use nurza_cli::{api, store};
 use screen::{attended, show, tell, visible};
 use std::{
     env,

@@ -1,14 +1,19 @@
 {
   "name": "nurza-desktop",
-  "version": "0.1.0",
+  "version": "0.2.0-beta.1",
   "private": true,
   "scripts": {
     "dev": "tauri dev",
     "build": "tauri build",
-    "check": "node --test tests/package.test.mjs && cargo fmt --manifest-path src-tauri/Cargo.toml --check && cargo clippy --manifest-path src-tauri/Cargo.toml --locked --all-targets -- -D warnings && cargo test --manifest-path src-tauri/Cargo.toml --locked",
-    "smoke": "cargo build --locked --manifest-path src-tauri/Cargo.toml && node tests/smoke.mjs"
+    "check": "npm run ui && node --test tests/package.test.mjs && cargo fmt --manifest-path src-tauri/Cargo.toml --check && cargo clippy --manifest-path src-tauri/Cargo.toml --locked --all-targets -- -D warnings && cargo test --manifest-path src-tauri/Cargo.toml --locked",
+    "smoke": "npm run ui && cargo build --locked --manifest-path src-tauri/Cargo.toml && node tests/smoke.mjs",
+    "ui": "tsc --noEmit -p workspace/tsconfig.json && node workspace.vite.mjs",
+    "test:ui": "npm run ui && node tests/workspace-ui.mjs"
   },
   "devDependencies": {
     "@tauri-apps/cli": "2.13.1"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "2.13.0"
   }
 }

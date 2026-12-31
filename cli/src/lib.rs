@@ -1,8 +1,12 @@
 //! Single-turn questions never inspect a working tree. Only `agent` reads a
 //! project, after the user has approved the folder.
 pub mod agent;
+// The native workspace and terminal share the same device grant, protocol and checks.
+pub mod api;
 pub mod keys;
 pub mod lang;
+pub mod store;
+mod usage;
 use regex::Regex;
 use std::sync::LazyLock;
 

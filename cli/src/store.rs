@@ -1,6 +1,6 @@
 //! Where the sign-in is kept: macOS Keychain, Windows Credential Manager, or a
 //! file only the user can read on Linux, where a keyring is often missing.
-use nurza_cli::{LOGIN, Outcome, STORE as FAILED, opaque};
+use crate::{LOGIN, Outcome, STORE as FAILED, opaque};
 
 #[cfg(target_os = "macos")]
 mod system {

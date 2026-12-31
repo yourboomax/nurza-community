@@ -1,4 +1,4 @@
-use nurza_cli::{
+use crate::{
     LOGIN, NETWORK, Outcome, PROTOCOL, SITE,
     agent::{Reply, step_reply},
     code, opaque, reply, status_message,
@@ -133,6 +133,18 @@ impl Api {
         })
     }
     pub fn login(&self, show: impl FnOnce(&str), pause: impl Fn()) -> Outcome<String> {
+        self.login_while(show, || {
+            pause();
+            true
+        })
+    }
+
+    /// A native window may close while an approval code is pending.
+    pub fn login_while(
+        &self,
+        show: impl FnOnce(&str),
+        pause: impl Fn() -> bool,
+    ) -> Outcome<String> {
         let start = Instant::now();
         let pair = self.json("start", None, Some(json!({"client":"cli"})), false)?;
         let device = pair["device"]
@@ -145,7 +157,9 @@ impl Api {
         }
         show(&format!("{}-{}", &pin[..4], &pin[4..]));
         while start.elapsed() < Duration::from_secs(300) {
-            pause();
+            if !pause() {
+                return Err(crate::agent::STOPPED);
+            }
             if start.elapsed() >= Duration::from_secs(300) {
                 break;
             }
@@ -195,17 +209,17 @@ impl Api {
         prompt: &str,
         update: impl FnMut(&str) -> Outcome<()>,
     ) -> Outcome<()> {
-        self.ask_with_effort(token, prompt, nurza_cli::agent::Effort::Low, update)
+        self.ask_with_effort(token, prompt, crate::agent::Effort::Low, update)
     }
     pub fn ask_with_effort(
         &self,
         token: &str,
         prompt: &str,
-        effort: nurza_cli::agent::Effort,
+        effort: crate::agent::Effort,
         update: impl FnMut(&str) -> Outcome<()>,
     ) -> Outcome<()> {
         self.session(token)?;
-        let level = if effort == nurza_cli::agent::Effort::Low {
+        let level = if effort == crate::agent::Effort::Low {
             "default"
         } else {
             effort.name()
@@ -254,7 +268,12 @@ mod tests {
                     }
                     assert!(!s.starts_with("cookie:"));
                 }
-                assert_eq!(auth, step.ends_with("chat") || step.ends_with("session"));
+                assert_eq!(
+                    auth,
+                    ["chat", "session", "usage", "agent"]
+                        .iter()
+                        .any(|suffix| step.ends_with(suffix))
+                );
                 let mut bytes = vec![0; size];
                 reader.read_exact(&mut bytes).unwrap();
                 if step.ends_with("start") {
@@ -270,7 +289,13 @@ mod tests {
                         json!({"prompt":"sample","mode":"coding","level":"default","history":[],"attachments":[],"newConversation":true,"temporary":true})
                     );
                 }
-                let mime = if step.ends_with("chat") {
+                if step.ends_with("agent") {
+                    let body: Value = serde_json::from_slice(&bytes).unwrap();
+                    assert_eq!(body["effort"], "high");
+                    assert_eq!(body["readonly"], false);
+                    assert!(body.get("token").is_none());
+                }
+                let mime = if step.ends_with("chat") || step.ends_with("agent") {
                     "text/event-stream"
                 } else {
                     "application/json"
@@ -311,6 +336,55 @@ mod tests {
         assert_eq!(output, "Hi");
         api.logout(&t).unwrap();
         assert_eq!(api.ask(&t, "sample", |_| Ok(())), Err(LOGIN));
+        h.join().unwrap();
+    }
+    #[test]
+    fn closing_native_pairing_does_not_claim_the_device() {
+        let (api, h) = mock(vec![(
+            "POST /api/editor/start",
+            200,
+            json!({"client":"cli","seconds":300,"code":"TEST2345","device":"x".repeat(43)})
+                .to_string(),
+        )]);
+        assert_eq!(
+            api.login_while(|code| assert_eq!(code, "TEST-2345"), || false),
+            Err(crate::agent::STOPPED)
+        );
+        h.join().unwrap();
+    }
+
+    #[test]
+    fn shared_device_stream_delivers_only_complete_edits_and_separate_usage() {
+        let input = json!({"path":"sample.txt","content":"sample"}).to_string();
+        let call = json!({"type":"calls","calls":[{"id":"one","name":"write_file","input":input}]});
+        let delta = json!({"type":"delta","text":"Working"});
+        let done = json!({"type":"done"});
+        let values = json!({"tokens":23,"estimatedTokens":7,"requests":3,"unreported":1,"failed":0,"stopped":0});
+        let usage = json!({"today":values,"month":values,"breakdown":[],"limits":{"hour":{"used":3,"limit":300,"resetAt":null},"day":{"used":8,"limit":1200,"resetAt":null}}});
+        let (api, h) = mock(vec![
+            (
+                "POST /api/editor/agent",
+                200,
+                format!("data: {delta}\n\ndata: {call}\n\ndata: {done}\n\n"),
+            ),
+            ("GET /api/editor/usage", 200, usage.to_string()),
+            ("POST /api/editor/agent", 200, format!("data: {call}\n\n")),
+        ]);
+        let token = "b".repeat(43);
+        let body = json!({"effort":"high","readonly":false,"project":"fixture","messages":[{"role":"user","content":"test"}]});
+        let mut received = String::new();
+        let reply = api
+            .step(&token, body.clone(), |text| {
+                received.push_str(text);
+                Ok(())
+            })
+            .unwrap();
+        assert_eq!(received, "Working");
+        assert_eq!(reply.calls.len(), 1);
+        assert_eq!(reply.calls[0].input, input);
+        let report = api.usage(&token).unwrap();
+        assert!(report.contains("3/300") && report.contains("8/1200"));
+        assert_eq!(api.step(&token, body, |_| Ok(())), Err(crate::NETWORK));
         h.join().unwrap();
     }
     #[test]

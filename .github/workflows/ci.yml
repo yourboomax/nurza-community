@@ -75,3 +75,33 @@ jobs:
       - run: npm run check
       - run: npm ci --ignore-scripts && npm test
         working-directory: extensions/vscode
+  desktop:
+    if: github.event_name == 'pull_request'
+    runs-on: macos-15
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false, fetch-depth: 2 }
+      - id: scope
+        name: Check for native workspace or shared agent changes
+        run: |
+          git diff --name-only HEAD^1 HEAD -- desktop cli/src cli/Cargo.toml cli/Cargo.lock package.json package-lock.json .github/workflows/ci.yml > "$RUNNER_TEMP/native-files"
+          if test -s "$RUNNER_TEMP/native-files"; then echo "native=true" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.scope.outputs.native == 'true'
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: 24 }
+      - if: steps.scope.outputs.native == 'true'
+        name: Check the shared agent and hidden macOS webviews
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy,rustfmt
+          rustup default stable
+          npm ci --ignore-scripts
+          npm --prefix desktop ci --ignore-scripts
+          npm run build
+          npm --prefix desktop run check
+          npm --prefix desktop run smoke
+      - if: steps.scope.outputs.native == 'true'
+        name: Verify permissions and keyboard behavior in Chromium and WebKit
+        run: |
+          ./node_modules/.bin/playwright install chromium webkit
+          npm --prefix desktop run test:ui

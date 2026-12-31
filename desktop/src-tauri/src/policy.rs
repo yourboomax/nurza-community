@@ -113,7 +113,7 @@ fn is_id(value: &str) -> bool {
         })
 }
 
-pub fn shell(url: &Url) -> bool {
+fn local(url: &Url) -> bool {
     let native = if cfg!(target_os = "windows") {
         url.scheme() == "http" && url.host_str() == Some("tauri.localhost")
     } else {
@@ -124,7 +124,12 @@ pub fn shell(url: &Url) -> bool {
         && url.port().is_none()
         && url.query().is_none()
         && url.fragment().is_none()
-        && matches!(url.path(), "/" | "/index.html" | "/offline.html")
+}
+pub fn shell(url: &Url) -> bool {
+    local(url) && matches!(url.path(), "/" | "/index.html" | "/offline.html")
+}
+pub fn workspace(url: &Url) -> bool {
+    local(url) && url.path() == "/workspace.html"
 }
 
 pub fn external(url: &Url) -> bool {
@@ -241,6 +246,26 @@ mod tests {
             assert!(!shell(&url(&format!("{base}{path}"))));
         }
         assert!(!shell(&url("https://localhost/")));
+        assert!(workspace(&url(&format!("{base}/workspace.html"))));
+        assert!(!shell(&url(&format!("{base}/workspace.html"))));
+        for route in [
+            "/",
+            "/index.html",
+            "/offline.html",
+            "/workspace.html?task=edit",
+            "/workspace.html#file",
+            "/chat",
+        ] {
+            assert!(!workspace(&url(&format!("{base}{route}"))));
+        }
+        for uri in [
+            "https://nurza.ai.id/workspace.html",
+            "https://localhost/workspace.html",
+            "tauri://other/workspace.html",
+            "http://127.0.0.1:4185/workspace.html",
+        ] {
+            assert!(!workspace(&url(uri)));
+        }
     }
 
     #[test]
