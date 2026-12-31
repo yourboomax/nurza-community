@@ -4,6 +4,7 @@ use crate::{
     connect, current,
     screen::{attended, tell},
     signed_in,
+    tui::Opening,
 };
 use nurza_cli::t;
 use nurza_cli::{
@@ -12,6 +13,7 @@ use nurza_cli::{
         Agent, Brain, Choice, Effort, Mode, Reply, STOPPED, Screen,
         bridge::{Message, Panel, VERSION, listen, pair, serve},
         project::Project,
+        sessions::{self, Sessions},
         shell::Shell,
         ui::Terminal,
     },
@@ -110,6 +112,7 @@ fn open() -> Outcome<Project> {
 
 const HELP: &str =
     "Perintah: /auto  /edit  /tanya  /rencana  /preview  /undo  /baru  /bantuan  /exit
+/resume  /rename  /compact  /context  /diff  /review  /export  /usage  /effort  /mcp
 Ctrl+C menghentikan langkah yang berjalan.";
 
 /// First signal stops the task. Another, or one while idle, leaves.
@@ -164,6 +167,16 @@ fn panel_token<W: Write>(api: &Api, panel: &mut Panel<W>) -> Outcome<Option<Stri
     })?;
     Ok(Some(token))
 }
+/// Conversations stay on this computer unless the user turns this off.
+fn remember(agent: &mut Agent, token: &str) -> Outcome<()> {
+    sessions::expire(&home()?);
+    if std::env::var_os("NURZA_NO_HISTORY").is_none_or(|v| v.is_empty() || v == "0") {
+        let sessions = Sessions::open(&home()?, token, &agent.project.root);
+        sessions.tidy();
+        agent.sessions = Some(sessions);
+    }
+    Ok(())
+}
 fn bind_usage(source: &crate::tui::UsageSource, api: &Arc<Api>, token: &str) {
     let (api, token) = (api.clone(), token.to_owned());
     source.bind(move || api.usage(&token));
@@ -206,6 +219,10 @@ fn attached<W: Write>(
     };
     let mut agent = Agent::new(project, shell, Mode::Ask, &STOP);
     agent.mcp = nurza_cli::agent::mcp::Catalog::load(&agent.project.root);
+    // The editor panel has its own conversation view.
+    if usage.is_some() {
+        remember(&mut agent, &brain.token)?;
+    }
     serve(&mut agent, &brain, panel, &STOP, &WORKING)
 }
 /// Questions without a project. Each one is a new temporary conversation.
@@ -247,7 +264,12 @@ fn questions<W: Write>(panel: &mut Panel<W>, usage: &crate::tui::UsageSource) ->
     }
 }
 /// Open the full-screen view on top of the same agent.
-fn full_screen(start: Mode, task: String, project: bool) -> Outcome<()> {
+fn full_screen(
+    start: Mode,
+    task: String,
+    mut opening: Option<Opening>,
+    project: bool,
+) -> Outcome<()> {
     signals(t!("Menghentikan.", "Stopping."))?;
     let folder = std::env::current_dir().map_err(|_| {
         t!(
@@ -264,6 +286,7 @@ fn full_screen(start: Mode, task: String, project: bool) -> Outcome<()> {
             control,
             mode,
             task,
+            opening.take(),
             &folder,
             project,
             move |events, usage| {
@@ -286,7 +309,7 @@ fn full_screen(start: Mode, task: String, project: bool) -> Outcome<()> {
     }
 }
 pub fn chat() -> Outcome<()> {
-    full_screen(Mode::Ask, String::new(), false)
+    full_screen(Mode::Ask, String::new(), None, false)
 }
 
 pub fn agent(args: &[String]) -> Outcome<()> {
@@ -295,8 +318,14 @@ pub fn agent(args: &[String]) -> Outcome<()> {
     }
     let (mut mode, mut yes, mut plain) = (Mode::Ask, false, false);
     let (mut options, mut words) = (true, Vec::new());
+    let mut opening = None;
     for arg in args {
         match arg.as_str() {
+            "--continue" | "-c" if options => opening = Some(Opening::Latest),
+            "--resume" | "-r" if options => opening = Some(Opening::Pick),
+            id if options && opening == Some(Opening::Pick) && sessions::valid(id) => {
+                opening = Some(Opening::Saved(id.into()));
+            }
             "--auto" if options => mode = Mode::Auto,
             "--edit" if options => mode = Mode::Edit,
             "--plan" if options => mode = Mode::Plan,
@@ -321,7 +350,15 @@ pub fn agent(args: &[String]) -> Outcome<()> {
         ));
     }
     if interactive && !plain && !yes && crate::tui::supported() {
-        return full_screen(mode, task, true);
+        return full_screen(mode, task, opening, true);
+    }
+    // There is no list to choose from here, and a new conversation would
+    // silently lack the context the task relies on.
+    if opening == Some(Opening::Pick) && !task.trim().is_empty() {
+        return Err(t!(
+            "Tambahkan ID: nurza --resume ID \"tugas\". Lihat ID dengan 'nurza sessions', atau pakai --continue.",
+            "Add an ID: nurza --resume ID \"task\". Find it with 'nurza sessions', or use --continue."
+        ));
     }
     let project = open()?;
     let api = Arc::new(Api::new()?);
@@ -356,6 +393,19 @@ pub fn agent(args: &[String]) -> Outcome<()> {
     };
     let mut agent = Agent::new(project, shell, mode, &STOP);
     agent.mcp = nurza_cli::agent::mcp::Catalog::load(&agent.project.root);
+    remember(&mut agent, &brain.token)?;
+    match &opening {
+        Some(Opening::Pick) => listing(&mut agent),
+        Some(open) => {
+            let id = match open {
+                Opening::Saved(id) => Some(id.as_str()),
+                _ => None,
+            };
+            let title = agent.resume(id).map_err(show)?;
+            println!("{}", continuing(&title));
+        }
+        None => {}
+    }
     if !task.trim().is_empty() {
         agent.interactive_preview = false;
         let result = work(&mut agent, &task, &brain, &mut screen);
@@ -364,7 +414,7 @@ pub fn agent(args: &[String]) -> Outcome<()> {
     }
     let help = t!(
         HELP,
-        "Commands: /auto  /edit  /ask  /plan  /preview  /undo  /new  /help  /exit\nCtrl+C stops the current step."
+        "Commands: /auto  /edit  /ask  /plan  /preview  /undo  /new  /help  /exit\n/resume  /rename  /compact  /context  /diff  /review  /export  /usage  /effort  /mcp\nCtrl+C stops the current step."
     );
     println!("{help}\n");
     loop {
@@ -374,7 +424,61 @@ pub fn agent(args: &[String]) -> Outcome<()> {
         };
         match line.trim() {
             "" => {}
-            "/exit" | "/keluar" => break,
+            "/exit" | "/keluar" | "/quit" => break,
+            "/resume" | "/lanjut" | "/continue" => listing(&mut agent),
+            cmd if cmd.starts_with("/resume ") => {
+                let wanted = cmd[8..].trim();
+                // The number from the list, or the id itself.
+                let id = wanted
+                    .parse::<usize>()
+                    .ok()
+                    .filter(|_| !sessions::valid(wanted));
+                let id = match id {
+                    Some(n) => agent
+                        .conversations()
+                        .ok()
+                        .and_then(|list| list.get(n.checked_sub(1)?).map(|s| s.id.clone())),
+                    None => Some(wanted.to_owned()),
+                };
+                match agent.resume(Some(id.as_deref().unwrap_or_default())) {
+                    Ok(title) => {
+                        if matches!(agent.mode, Mode::Edit | Mode::Auto) {
+                            agent.mode = Mode::Ask;
+                        }
+                        println!("{}\nMode {}", continuing(&title), screen.mode(agent.mode));
+                    }
+                    Err(e) => println!("{e}"),
+                }
+            }
+            cmd if cmd == "/rename" || cmd.starts_with("/rename ") => {
+                println!("{}", agent.rename(&cmd[7..]).unwrap_or_else(|e| e))
+            }
+            "/context" => println!("{}", agent.room()),
+            "/export" => println!("{}", agent.export().unwrap_or_else(|e| e)),
+            "/diff" => {
+                if !agent.diff(&mut screen) {
+                    println!(
+                        "{}",
+                        t!(
+                            "Belum ada berkas yang berubah di sesi ini.",
+                            "No files changed in this session yet."
+                        )
+                    );
+                }
+            }
+            command @ ("/compact" | "/review") => {
+                STOP.store(false, Ordering::SeqCst);
+                WORKING.store(true, Ordering::SeqCst);
+                let result = if command == "/review" {
+                    agent.review(&brain, &mut screen)
+                } else {
+                    agent.compact(&brain, &mut screen)
+                };
+                WORKING.store(false, Ordering::SeqCst);
+                if let Err(error) = result {
+                    println!("{}", nurza_cli::lang::tr(error));
+                }
+            }
             "/preview" | "/preview stop" => println!(
                 "{}",
                 agent
@@ -397,7 +501,7 @@ pub fn agent(args: &[String]) -> Outcome<()> {
                 None => println!("/effort low | medium | high"),
             },
             "/bantuan" | "/help" => println!("{help}"),
-            "/baru" | "/new" => {
+            "/baru" | "/new" | "/clear" => {
                 agent.forget();
                 println!("{}", t!("Percakapan baru.", "New conversation."))
             }
@@ -428,6 +532,101 @@ pub fn agent(args: &[String]) -> Outcome<()> {
     }
     finish(&agent, &screen);
     Ok(())
+}
+fn continuing(title: &str) -> String {
+    t!(
+        format!("Melanjutkan: {title}\nBerkas bisa sudah berubah sejak percakapan ini."),
+        format!("Continuing: {title}\nFiles may have changed since this conversation.")
+    )
+}
+/// The saved conversations of this folder, for the line-by-line display.
+fn listing(agent: &mut Agent) {
+    match agent.conversations() {
+        Ok(list) if list.is_empty() => println!(
+            "{}",
+            t!(
+                "Belum ada percakapan tersimpan di folder ini.",
+                "This folder has no saved conversation yet."
+            )
+        ),
+        Ok(list) => {
+            for (i, s) in list.iter().enumerate() {
+                println!("{:>3}. {}  ({})", i + 1, s.title, s.id);
+            }
+            println!(
+                "{}",
+                t!(
+                    "Buka dengan /resume nomor.",
+                    "Open one with /resume number."
+                )
+            );
+        }
+        Err(error) => println!("{error}"),
+    }
+}
+/// The next person to sign in on this computer must not see these.
+pub fn forget_all() -> Outcome<()> {
+    sessions::clear(&home()?).map_err(|_| {
+        t!(
+            "Sudah keluar, tetapi percakapan tersimpan gagal dihapus. Hapus folder ~/.nurza/sessions.",
+            "Signed out, but the saved conversations could not be deleted. Delete the folder ~/.nurza/sessions."
+        )
+    })
+}
+/// `nurza sessions` lists this folder. `nurza sessions clear` removes all.
+pub fn saved(args: &[String]) -> Outcome<()> {
+    match args {
+        [] => {
+            let root = open()?.root;
+            let token = crate::store::load()?.ok_or(LOGIN)?;
+            let list = Sessions::open(&home()?, &token, &root).list();
+            if list.is_empty() {
+                println!(
+                    "{}",
+                    t!(
+                        "Belum ada percakapan tersimpan di folder ini.",
+                        "This folder has no saved conversation yet."
+                    )
+                );
+            }
+            for s in list {
+                println!("{}  {}", s.id, s.title);
+            }
+            Ok(())
+        }
+        [one, rest @ ..] if one == "clear" && (rest.is_empty() || rest == ["--yes"]) => {
+            if rest.is_empty() {
+                if !attended() {
+                    return Err(t!(
+                        "Tanpa terminal interaktif, pakai: nurza sessions clear --yes.",
+                        "Without an interactive terminal, use: nurza sessions clear --yes."
+                    ));
+                }
+                let question = t!(
+                    "Hapus semua percakapan tersimpan dari setiap folder?",
+                    "Delete the saved conversations of every folder?"
+                );
+                if Terminal::default().ask(question, None) != Choice::Yes {
+                    return Err(t!("Dibatalkan.", "Canceled."));
+                }
+            }
+            sessions::clear(&home()?).map_err(|_| {
+                t!(
+                    "Percakapan tersimpan gagal dihapus.",
+                    "Could not delete the saved conversations."
+                )
+            })?;
+            println!(
+                "{}",
+                t!(
+                    "Semua percakapan tersimpan di perangkat ini dihapus.",
+                    "All saved conversations on this computer were deleted."
+                )
+            );
+            Ok(())
+        }
+        _ => Err("nurza sessions | nurza sessions clear [--yes]"),
+    }
 }
 fn work(agent: &mut Agent, task: &str, brain: &Remote, screen: &mut Terminal) -> Outcome<()> {
     STOP.store(false, Ordering::SeqCst);

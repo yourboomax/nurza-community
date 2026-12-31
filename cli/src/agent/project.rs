@@ -30,14 +30,14 @@ const SKIP: [&str; 12] = [
     "coverage",
     ".idea",
 ];
-type Done<T> = Result<T, String>;
+pub(super) type Done<T> = Result<T, String>;
 
-fn mark(bytes: &[u8]) -> String {
+pub(super) fn mark(bytes: &[u8]) -> String {
     let mut h = DefaultHasher::new();
     bytes.hash(&mut h);
     format!("{:016x}{:x}", h.finish(), bytes.len())
 }
-fn failed(action: &str) -> impl Fn(std::io::Error) -> String {
+pub(super) fn failed(action: &str) -> impl Fn(std::io::Error) -> String {
     move |e| {
         t!(
             format!("{action} gagal: {}", e.kind()),
@@ -45,7 +45,7 @@ fn failed(action: &str) -> impl Fn(std::io::Error) -> String {
         )
     }
 }
-fn private_dir(path: &Path) -> std::io::Result<()> {
+pub(super) fn private_dir(path: &Path) -> std::io::Result<()> {
     fs::create_dir_all(path)?;
     #[cfg(unix)]
     {
@@ -55,7 +55,7 @@ fn private_dir(path: &Path) -> std::io::Result<()> {
     Ok(())
 }
 /// Replace the file in one rename so an interruption cannot leave half a file.
-fn replace(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+pub(super) fn replace(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     let parent = path.parent().ok_or(std::io::ErrorKind::InvalidInput)?;
     fs::create_dir_all(parent)?;
     let stamp = SystemTime::now()
@@ -177,6 +177,8 @@ pub struct Incoming {
     pub before: Option<Vec<u8>>,
     pub after: Option<Vec<u8>>,
 }
+/// Name, content before and content now.
+pub type Change = (String, Option<Vec<u8>>, Option<Vec<u8>>);
 /// A checked change that has not been written yet.
 pub struct Pending {
     path: PathBuf,
@@ -545,6 +547,87 @@ impl Project {
     }
     pub fn changed(&self) -> Vec<&str> {
         self.changes.keys().map(String::as_str).collect()
+    }
+
+    /// What this session changed so far.
+    pub fn diff(&self) -> Vec<Change> {
+        self.changes
+            .iter()
+            .filter_map(|(name, entry)| {
+                let before = match &entry.before {
+                    Some(file) => Some(fs::read(self.session.join(file)).ok()?),
+                    None => None,
+                };
+                let now = resolve(&self.root, name)
+                    .ok()
+                    .and_then(|(path, _)| fs::read(path).ok());
+                (before != now).then(|| (name.clone(), before, now))
+            })
+            .collect()
+    }
+
+    /// Uncommitted changes as text. Private files are left out, and settings
+    /// of the project cannot replace the diff program.
+    pub fn uncommitted(&self) -> Done<String> {
+        let git = |args: &[&str], names: &[String]| -> Option<Vec<u8>> {
+            let out = Command::new("git")
+                .args(["-c", "core.fsmonitor=false", "--literal-pathspecs"])
+                .args(args)
+                .arg("--")
+                .args(names)
+                .current_dir(&self.root)
+                .stdin(Stdio::null())
+                .stderr(Stdio::null())
+                .output()
+                .ok()?;
+            out.status.success().then_some(out.stdout)
+        };
+        let names = |raw: Vec<u8>| -> Vec<String> {
+            raw.split(|b| *b == 0)
+                .filter_map(|b| std::str::from_utf8(b).ok())
+                .filter(|n| {
+                    !n.is_empty()
+                        && !private(Path::new(n))
+                        && !n.chars().any(super::super::forbidden)
+                })
+                .take(200)
+                .map(str::to_owned)
+                .collect()
+        };
+        let diff = [
+            "diff",
+            "--no-ext-diff",
+            "--no-textconv",
+            "--no-color",
+            "--relative",
+        ];
+        let changed = names(
+            git(&[&diff[..], &["--name-only", "-z", "HEAD"]].concat(), &[]).ok_or(t!(
+                "Peninjauan butuh proyek Git yang sudah punya commit.",
+                "A review needs a Git project with at least one commit."
+            ))?,
+        );
+        let added =
+            names(git(&["ls-files", "-z", "-o", "--exclude-standard"], &[]).unwrap_or_default());
+        if changed.is_empty() && added.is_empty() {
+            return Err(t!(
+                "Tidak ada perubahan yang belum di-commit.",
+                "There are no uncommitted changes."
+            )
+            .into());
+        }
+        let mut out = String::new();
+        if !added.is_empty() {
+            out.push_str(&t!(
+                format!("Berkas baru: {}\n", added.join(", ")),
+                format!("New files: {}\n", added.join(", "))
+            ));
+        }
+        if !changed.is_empty() {
+            let raw = git(&[&diff[..], &["HEAD"]].concat(), &changed).unwrap_or_default();
+            out.push_str(&String::from_utf8_lossy(&raw));
+        }
+        Ok(out)
     }
 
     /// Remember file contents before a command so its changes can be undone too.

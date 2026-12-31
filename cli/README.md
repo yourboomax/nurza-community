@@ -74,6 +74,30 @@ The sign-in is stored in the macOS Keychain, Windows Credential Manager, or on L
 - `/effort low`, `/effort medium`, `/effort high` select the requested reasoning level for subsequent turns in the current session. Model support varies. This never changes file or command permissions.
 - `/status` and `/permissions` show the current mode, folder, and command restrictions. `/mcp` shows the local configuration, not a list of running processes.
 
+### Continue a conversation
+
+Agent conversations are saved per project folder, so you can close the terminal and go on later.
+
+| Command | Effect |
+| --- | --- |
+| `nurza --continue` or `-c` | Open the latest conversation of this folder |
+| `nurza --resume` or `-r` | Choose one from a list. Add an ID to open it directly |
+| `nurza sessions` | List the conversations of this folder with their IDs |
+| `nurza sessions clear` | Delete the saved conversations of every folder, after a question. `--yes` skips it |
+| `/resume` | Choose a conversation. Type to search, Enter to open, Ctrl+D twice to delete |
+| `/rename name` | Name the current conversation |
+| `/new` or `/clear` | Start a new conversation. The previous one stays in `/resume` |
+| `/compact` | Replace a long history with a summary. This uses one agent step. The full version stays in `/resume` |
+| `/context` | Show how full the history is |
+| `/diff` | Show the files changed in this session |
+| `/export` | Write the conversation to `nurza-ID.md` in the project, without file contents or command output |
+| `/review` | Review uncommitted Git changes. NURZA sends the diff, shortened if it is long. The agent can read files but cannot edit or run anything during the review. Uses agent steps |
+| `/init` | Ask the agent to write or improve `AGENTS.md`. This is an ordinary task and uses agent steps |
+
+`nurza --continue "task"` opens the latest conversation and starts the task. Files may have changed since then. Permissions do not come back with a conversation. `/resume` also returns from `/edit` or `/auto` to ask mode, and plan mode stays read-only. Add `--edit`, `--auto` or `--plan` on the command line to start in another mode.
+
+The history is stored in `~/.nurza/sessions` on this computer, in a folder that only your user can open on macOS and Linux. It holds your messages, the answers, and the parts of files and command output the agent used, with likely secrets masked. The filter is not perfect. NURZA keeps the 30 latest conversations per folder for up to 30 days. Set `NURZA_NO_HISTORY=1` to save nothing. The history belongs to the sign-in on this computer. A new sign-in, also with the same account, starts with an empty list. `nurza logout` deletes the history. After a sign-in expires or is revoked on the web, its history is deleted within the 30 days. Questions in `nurza chat` and the VS Code panel are not saved here.
+
 ## Preview a static site
 
 In an interactive project with an `index.html`, run `/preview`. Open the displayed loopback URL. The agent remains available for another task. Run `/preview` again after edits to refresh the snapshot, then reload your browser. Run `/preview stop` to close it. Switching projects or exiting the session also stops the preview.

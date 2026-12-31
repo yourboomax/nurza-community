@@ -10,6 +10,8 @@
 
 ### Client previews
 
+- CLI 0.7.0 saves agent conversations per project on your computer. Continue with `nurza --continue`, `nurza --resume` or `/resume`. New commands: `/rename`, `/compact`, `/context`, `/diff`, `/export`, `/review`, `/init` and `/clear`. Set `NURZA_NO_HISTORY=1` to save nothing. `nurza logout` now deletes the saved conversations too. See [the CLI guide](cli/README.md#continue-a-conversation).
+- CLI 0.7.0 can allow all text edits for one task. Commands still ask separately.
 - CLI 0.6.0: switch folders from full-screen chat, check account usage and permissions, select reasoning effort, and approve optional local MCP tools. See [the guide](https://nurza.ai.id/docs/terminal).
 - [Updates](https://nurza.ai.id/pembaruan) collects public web changes and stable releases in English and Indonesian.
 

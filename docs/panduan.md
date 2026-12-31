@@ -100,10 +100,17 @@ Mulai dari versi 0.6.0, ketik `/folder ~/Projects/shop` di layar penuh atau `/fo
 | --- | --- |
 | `/status` dan `/permissions` | Lihat versi, folder, mode, effort dan batas perintah. |
 | Sejak 0.6.1, `/preview` dan `/preview stop` | Tampilkan atau hentikan pratinjau situs statis dari folder proyek yang berisi `index.html`. |
+| Sejak 0.7.0, `/resume` atau `nurza --resume` dari shell | Cari dan lanjutkan percakapan lama di folder ini. `nurza --continue` membuka yang terakhir. |
+| `/rename nama` | Beri nama percakapan ini. |
+| `/compact`, `/context` | Ringkas percakapan panjang, atau lihat seberapa penuh riwayatnya. |
+| `/diff`, `/export` | Lihat perubahan sesi ini, atau simpan percakapan ke Markdown. |
+| `/review`, `/init` | Minta agen meninjau perubahan, atau menulis `AGENTS.md`. Keduanya memakai langkah agen. |
 | `/usage` atau `nurza usage` dari shell | Lihat langkah terpakai, sisa, waktu reset dan token akun. |
 | `/effort low`, `/effort medium`, `/effort high` | Minta penalaran ringan, sedang atau mendalam untuk giliran berikutnya. Chat mulai dari low, agen dari medium. Dukungan model bervariasi. Tidak menambah izin. |
 | `/rencana`, `/tanya`, `/edit`, `/auto` | Hanya baca, minta izin, terapkan edit otomatis, atau jalankan juga perintah dalam sandbox macOS. Di Windows dan Linux setiap perintah tetap perlu izin. |
 | `/baru`, `/salin`, `/undo`, `/exit` | Bersihkan percakapan, tampilkan untuk disalin, pulihkan sesi terakhir, atau keluar. |
+
+Percakapan agen tersimpan di `~/.nurza/sessions` di komputermu, maksimal 30 per folder selama 30 hari. Isinya pesan, jawaban, serta potongan berkas dan keluaran perintah yang dipakai agen. Hapus semuanya dengan `nurza sessions clear`, atau setel `NURZA_NO_HISTORY=1` agar tidak disimpan. `nurza logout` juga menghapusnya. Riwayat terikat pada sambungan di perangkat ini, jadi login baru dimulai dengan daftar kosong meski akunnya sama. Riwayat sambungan yang kedaluwarsa atau dicabut lewat web terhapus paling lama setelah 30 hari.
 
 Buka [Pengaturan → Penggunaan](https://nurza.ai.id/settings/usage). Batas agen adalah 300 permintaan per jam dan 1.200 per 24 jam per akun, bukan jumlah percakapan. Setiap periode dimulai dari permintaan pertama setelah reset. Satu tugas bisa memerlukan beberapa langkah. Ringkasan harian mencakup hari ini dan 29 hari sebelumnya (WIB), mulai sejak fitur diaktifkan. Token yang dilaporkan, estimasi, dan permintaan tanpa laporan dipisahkan. Ini bukan tagihan. Pemilik dan pengelola berwenang bisa melihat ringkasan, tanpa isi percakapan, kode, atau nama berkas.
 

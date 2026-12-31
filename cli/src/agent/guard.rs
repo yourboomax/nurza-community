@@ -129,6 +129,23 @@ pub fn redact(text: &str) -> String {
     out
 }
 
+/// "kata sandinya adalah kuda-7" in a sentence. Too broad for source code, so
+/// it only covers what people and answers say in a saved conversation.
+static TOLD: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)(\b(?:(?:kata )?sandi|password|passwd|passcode|passphrase|pin|otp|token|secret|(?:api|access|private)[ -]?key|kunci (?:api|akses|rahasia))(?:nya|ku|mu)?\b[^\n.!?:=]{0,40}?(?:\b(?:adalah|ialah|yaitu|yakni|is|was)\b|[:=])\s*[\x22'`*]*)([^\s\x22'`*,;]{4,})")
+        .expect("spoken pattern")
+});
+pub fn redact_talk(text: &str) -> String {
+    TOLD.replace_all(&redact(text), |c: &Captures| {
+        if looks_real(&c[2]) {
+            format!("{}{MARK}", &c[1])
+        } else {
+            c[0].to_owned()
+        }
+    })
+    .into_owned()
+}
+
 static ANSI: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)?|[@-Z\\-_])")
         .expect("terminal sequences")
