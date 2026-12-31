@@ -8,13 +8,16 @@ export function EditorLinks({
   name,
   initial,
   request = "",
+  en = false,
 }: {
+  en?: boolean;
   owner: string;
   name: string;
   initial: "cli" | "vscode";
   /** A code filled in by the link from the terminal or editor. */
   request?: string;
 }) {
+  const tr=(id:string,english:string)=>en?english:id
   const [client, choose] = useState(initial);
   const label = client === "cli" ? "CLI" : "VS Code";
   const [code, enter] = useState("");
@@ -52,8 +55,8 @@ export function EditorLinks({
               .map((item) => item.id);
             tell(
               list.some((item) => ids.includes(item.id) && item.active)
-                ? "Sambungan aktif. Kembali ke aplikasi Anda."
-                : "Sambungan dibatalkan atau kode kedaluwarsa.",
+                ? tr("Sambungan aktif. Kembali ke aplikasi Anda.", "Connected. Return to your app.")
+                : tr("Sambungan dibatalkan atau kode kedaluwarsa.", "Connection canceled or code expired."),
             );
           }
           show(list);
@@ -83,8 +86,8 @@ export function EditorLinks({
       }
       tell(
         remove
-          ? "Akses editor dicabut."
-          : "Akses disetujui. Kembali ke aplikasi untuk menyelesaikan sambungan.",
+          ? tr("Akses editor dicabut.", "Editor access revoked.")
+          : tr("Akses disetujui. Kembali ke aplikasi untuk menyelesaikan sambungan.", "Access approved. Return to your app to finish connecting."),
       );
     } catch (error) {
       warn(errorText(error));
@@ -93,27 +96,24 @@ export function EditorLinks({
     }
   }
   const format = (value: string) =>
-    new Date(value).toLocaleString("id-ID", {
+    new Date(value).toLocaleString(en?"en-US":"id-ID", {
       dateStyle: "medium",
       timeStyle: "short",
     });
   return (
     <div className="editor-links">
       <p>
-        Akun <b>{name}</b> memberi akses ke chat Coding sementara dan agen
-        pemrograman. VS Code dan CLI tidak bisa membaca riwayat, memori, atau
-        berkas akun.
+        {tr('Akun','Account')} <b>{name}</b> {tr('memberi akses ke chat Coding sementara dan agen pemrograman. VS Code dan CLI tidak bisa membaca riwayat, memori, atau berkas akun.','grants access to temporary coding chats and coding agents. VS Code and the CLI cannot read your history, memories or account files.')}
       </p>
       {asked && (
         <section className="editor-request" aria-labelledby="editor-request">
           <h3 id="editor-request">
-            Izinkan {client === "cli" ? "NURZA CLI" : "VS Code"} masuk?
+            {tr('Izinkan','Allow')} {client === "cli" ? "NURZA CLI" : "VS Code"} {tr('masuk?', 'to sign in?')}
           </h3>
-          <p>Pastikan kode ini sama dengan yang tampil di perangkat Anda.</p>
+          <p>{tr("Pastikan kode ini sama dengan yang tampil di perangkat Anda.", "Make sure this code matches the one on your device.")}</p>
           <output>{asked.slice(0, 4) + "-" + asked.slice(4)}</output>
           <p>
-            Jangan izinkan jika Anda tidak baru saja menjalankan NURZA, atau
-            jika tautan ini dikirim orang lain.
+            {tr('Jangan izinkan jika Anda tidak baru saja menjalankan NURZA, atau jika tautan ini dikirim orang lain.','Only approve if you just started NURZA yourself. Never approve a link sent by someone else.')}
           </p>
           <div>
             <button
@@ -121,14 +121,14 @@ export function EditorLinks({
               disabled={busy}
               onClick={() => void change(undefined, asked)}
             >
-              Izinkan
+              {tr('Izinkan','Allow')}
             </button>
             <button
               className="secondary"
               disabled={busy}
               onClick={() => answer("")}
             >
-              Bukan saya
+              {tr("Bukan saya", "Not me")}
             </button>
           </div>
         </section>
@@ -141,7 +141,7 @@ export function EditorLinks({
           void change();
         }}
       >
-        <label htmlFor="editor-client">Aplikasi</label>
+        <label htmlFor="editor-client">{tr('Aplikasi','Application')}</label>
         <select
           id="editor-client"
           value={client}
@@ -156,19 +156,18 @@ export function EditorLinks({
           <option value="vscode">VS Code</option>
           <option value="cli">Terminal (CLI)</option>
         </select>
-        <label htmlFor="editor-code">Kode dari {label}</label>
+        <label htmlFor="editor-code">{tr('Kode dari','Code from')} {label}</label>
         <p id="editor-hint">
           {client === "cli" ? (
             <>
-              Jalankan <b>nurza login</b> di terminal.
+              {tr('Jalankan','Run')} <b>nurza login</b> {tr('di terminal.','in your terminal.')}
             </>
           ) : (
             <>
-              Pilih <b>NURZA: Masuk</b> di VS Code.
+              {tr('Pilih','Select')} <b>NURZA: Masuk</b> {tr('di VS Code.','in VS Code.')}
             </>
           )}{" "}
-          Gunakan kode 8 karakter dari perangkat Anda sendiri dalam 5 menit.
-          Jangan masukkan kode dari orang lain.
+          {tr('Gunakan kode 8 karakter dari perangkat Anda sendiri dalam 5 menit. Jangan masukkan kode dari orang lain.', 'Use the eight-character code from your own device within five minutes. Never enter a code from someone else.')}
         </p>
         <input
           id="editor-code"
@@ -190,18 +189,17 @@ export function EditorLinks({
         />
         <button className="primary" disabled={!valid || busy}>
           <CodeXml size={18} />
-          Hubungkan {label}
+          {tr('Hubungkan','Connect')} {label}
         </button>
       </form>
       {notice && <p role="status">{notice}</p>}
       {issue && <p role="alert">{issue}</p>}
-      <h3>Sambungan editor</h3>
+      <h3>{tr("Sambungan editor", "Editor connections")}</h3>
       <p>
-        Akses berlaku hingga 30 hari dan berakhir lebih awal jika sesi web yang
-        menyetujuinya berakhir.
+        {tr('Akses berlaku hingga 30 hari dan berakhir lebih awal jika sesi web yang menyetujuinya berakhir.','Access lasts up to 30 days and ends earlier if the web session that granted it expires.')}
       </p>
-      {!links && !issue && <p role="status">Memuat sambungan…</p>}
-      {links?.length === 0 && <p>Belum ada editor yang terhubung.</p>}
+      {!links && !issue && <p role="status">{tr("Memuat sambungan…", "Loading connections…")}</p>}
+      {links?.length === 0 && <p>{tr("Belum ada editor yang terhubung.", "No editors connected.")}</p>}
       {links?.map((link) => (
         <div className="editor-device" key={link.id}>
           <span>
@@ -209,9 +207,9 @@ export function EditorLinks({
               {link.client === "cli" ? "CLI" : "VS Code"} ·{" "}
               {link.id.slice(0, 6)}
             </b>
-            <small>Disetujui {format(link.createdAt)}</small>
+            <small>{tr('Disetujui','Approved')} {format(link.createdAt)}</small>
             <small>
-              {link.active ? "Terhubung" : "Menunggu editor"} hingga{" "}
+              {link.active ? tr("Terhubung", "Connected") : tr("Menunggu editor", "Waiting for the editor")} {tr('hingga','until')}{" "}
               {format(link.expires)}
             </small>
           </span>
@@ -219,7 +217,7 @@ export function EditorLinks({
             disabled={busy}
             className="secondary"
             aria-label={
-              "Cabut akses " +
+              tr("Cabut akses ", "Revoke access to ") +
               (link.client === "cli" ? "CLI" : "VS Code") +
               " " +
               link.id.slice(0, 6)
@@ -227,7 +225,7 @@ export function EditorLinks({
             onClick={() => void change(link.id)}
           >
             <Unplug size={16} />
-            Cabut
+            {tr("Cabut","Revoke")}
           </button>
         </div>
       ))}

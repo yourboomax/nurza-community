@@ -1,0 +1,147 @@
+.account-avatar {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  font-size: 14px;
+  font-weight: 550;
+  border-radius: 50%;
+  overflow: hidden;
+  color: #fff;
+  background: var(--avatar-tint, #6d42a5);
+}
+[data-color='iris'] {
+  --avatar-tint: #7346b6;
+}
+[data-color='ocean'] {
+  --avatar-tint: #2265a5;
+}
+[data-color='forest'] {
+  --avatar-tint: #20715a;
+}
+[data-color='clay'] {
+  --avatar-tint: #ac4e24;
+}
+[data-color='rose'] {
+  --avatar-tint: #a93661;
+}
+[data-color='graphite'] {
+  --avatar-tint: #4f5767;
+}
+.account-avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.workspace .profile .account-avatar {
+  width: 30px;
+  height: 30px;
+  font-size: 13px;
+}
+.profile .account-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.profile .account-title small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.profile-popup .profile-summary .account-avatar {
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  aspect-ratio: 1;
+}
+.workspace .profile-popup {
+  max-width: calc(100vw - 24px);
+  max-height: min(450px, calc(100dvh - 85px));
+  overflow-y: auto;
+}
+.workspace .profile-popup .profile-summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 8px;
+  min-width: 0;
+}
+.profile-summary > span:last-child {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.profile-summary b,
+.profile-summary small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.86rem;
+}
+.profile-summary small {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.greeting > .companion-angso {
+  width: 150px;
+  display: flex;
+}
+.greeting > .companion-angso .angso {
+  width: 100%;
+  height: auto;
+  margin: 0;
+}
+.workspace .welcome-name {
+  overflow-wrap: anywhere;
+}
+.workspace .thread-menu {
+  overflow-y: auto;
+  max-height: calc(100dvh - 30px);
+}
+:root[data-chat-text='large'] .workspace .entry {
+  font-size: 1.15rem;
+}
+:root[data-chat-text='small'] .workspace .entry {
+  font-size: 0.9rem;
+}
+:root[data-motion='reduce'] :is(.workspace, .settings-root, .pop-window) *,
+:root[data-motion='reduce'] :is(.workspace, .settings-root, .pop-window) *::before {
+  transition-duration: 0s !important;
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  scroll-behavior: auto !important;
+}
+:root[data-contrast='high'] :is(.workspace, .settings-root, .pop-window) {
+  --muted: color-mix(in srgb, var(--fg) 86%, var(--bg));
+  --dim: var(--muted);
+  --stroke: color-mix(in srgb, var(--fg) 48%, var(--bg));
+  --strong: var(--stroke);
+}
+:root[data-accent='violet'] {
+  --chat-hue: #9656e6;
+}
+:root[data-accent='blue'] {
+  --chat-hue: #2272df;
+}
+:root[data-accent='green'] {
+  --chat-hue: #138560;
+}
+:root[data-accent='orange'] {
+  --chat-hue: #d66a21;
+}
+:root[data-accent='pink'] {
+  --chat-hue: #cd4683;
+}
+:root[data-accent]:not([data-accent='default']) :is(.workspace, .settings-root, .pop-window) {
+  --accent: color-mix(in srgb, var(--chat-hue) 68%, var(--fg));
+  --ring: var(--accent);
+}
+:root[data-accent]:not([data-accent='default']) .workspace .bubble {
+  background: color-mix(in srgb, var(--chat-hue) 16%, var(--bg));
+}
+:root[data-accent]:not([data-accent='default']) .workspace :is(.submit:not(:disabled), .primary) {
+  background: var(--accent);
+  color: var(--bg);
+}

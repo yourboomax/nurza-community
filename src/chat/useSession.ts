@@ -1,3 +1,6 @@
+import {localize, type Language} from '../guide/language'
+import {useProfile} from '../settings/useProfile'
+import {useDeviceSettings} from '../settings/device'
 import { useEffect, useRef, useState } from "react";
 import { checkOfflineOwner,clearOffline,refreshOffline } from '../services/offline';
 import { answerTimeoutMs, isLevel, type Level } from "../levels";
@@ -67,7 +70,8 @@ function lastLevel(): Level {
   return isLevel(value) ? value : "default";
 }
 
-export function useSession() {
+export function useSession(lang: Language) {
+  const tr = localize[lang];
   const [identity, setIdentity] = useState(blank),
     [ready, setReady] = useState(false),
     [connected, connect] = useState(false);
@@ -84,6 +88,14 @@ export function useSession() {
   const [memoryNotice, setMemoryNotice] = useState<{entry:string;notice:MemoryNotice}>();
   const dismissMemory=()=>setMemoryNotice(undefined);
   const memory = useRef<Desk | null>(null);
+  // Keep only the original files of the current draft in memory while settings is open.
+  // Never serialize them into the conversation, offline history or an API request.
+  const originals = useRef(new Map<Attachment, File>());
+  useEffect(() => {
+    for (const file of originals.current.keys()) {
+      if (!data.files.includes(file) && !memory.current?.files.includes(file)) originals.current.delete(file);
+    }
+  }, [data.files, privateChat]);
   const timer = useRef(0),
     epoch = useRef(0);
   const controllers = useRef(new Map<string, AbortController>());
@@ -91,6 +103,10 @@ export function useSession() {
   const saves = useRef(Promise.resolve());
   const [syncError, setSyncError] = useState("");
   const account = identity.account;
+  const profile=useProfile(account, !!identity.profiles, (id,name)=>{
+    setIdentity(prev=>prev.account?.id===id && prev.account.name!==name?{...prev,account:{...prev.account,name}}:prev)
+  })
+  const {device,configure,answerReady}=useDeviceSettings(notify, tr)
   const owner = useRef(account);
   owner.current = account;
   const exhausted =
@@ -134,6 +150,9 @@ export function useSession() {
     epoch.current++;
     dismissMemory();
     publicMode.current = session.authMode === "public";
+    if (owner.current?.id && owner.current.id !== session.account?.id) {
+      try { sessionStorage.removeItem("nurza:contact:" + owner.current.id); } catch {}
+    }
     owner.current = session.account;
     writeLocal("nurza:member", session.account ? true : null);
     void purgeOtherAccounts(session.account?.id);
@@ -180,6 +199,9 @@ export function useSession() {
     const wipe = window.setInterval(() => void purgePictures(), 3600000);
     function changed(e: StorageEvent) {
       if (e.key === "nurza:session") {
+        if (owner.current) {
+          try { sessionStorage.removeItem("nurza:contact:" + owner.current.id); } catch {}
+        }
         interrupt();
         location.reload();
       } else if (e.key === "nurza:quota") void checkQuota();
@@ -221,6 +243,9 @@ export function useSession() {
     changeMode(value);
     writeLocal("nurza:mode", value);
   }
+  useEffect(() => {
+    if ((!device.web && mode === "research") || (!device.images && mode === "image")) setMode("chat");
+  }, [device.images, device.web, mode]);
   function setLevel(value: Level) {
     changeLevel(value);
     writeLocal("nurza:level", value);
@@ -243,7 +268,7 @@ export function useSession() {
         if (e instanceof RequestError && e.status === 401) {
           adopt({ ...identity, account: null, threads: [] });
           go("/masuk", true);
-          notify("Sesi berakhir. Silakan masuk lagi.");
+          notify(tr("Sesi berakhir. Silakan masuk lagi.", "Session expired. Sign in again."));
           return;
         }
         setSyncError(
@@ -339,7 +364,7 @@ export function useSession() {
       go(chatRoute(previous.current));
     } else {
       if (controllers.current.size) {
-        notify("Tunggu jawaban di chat lain selesai.");
+        notify(tr("Tunggu jawaban di chat lain selesai.", "Wait for the response in the other chat to finish."));
         return;
       }
       memory.current = ref.current;
@@ -373,7 +398,25 @@ export function useSession() {
       await api.remove(owner, id, revisions.current.get(id) || 0);
       revisions.current.delete(id);
     });
-    notify("Percakapan dihapus.");
+    notify(tr("Percakapan dihapus.", "Chat deleted."));
+  }
+  function archive(ids:string[],archived:boolean){
+    if(memory.current)return
+    const keys=new Set(ids)
+    const changed:Chat[]=[]
+    const threads=ref.current.threads.map(t=>{
+      if(!keys.has(t.id)||!!t.archived===archived||t.entries.at(-1)?.pending)return t
+      const next={...t,archived}
+      changed.push(next)
+      return next
+    })
+    if(!changed.length)return
+    const removingCurrent=archived&&changed.some(t=>t.id===ref.current.current)
+    update({threads,...(removingCurrent?{current:'',project:undefined}:{})})
+    if(account)for(const chat of changed)persist(chat)
+    else sync(async()=>{})
+    if(removingCurrent&&isChat())go('/chat',true)
+    notify(archived?tr('Chat dipindahkan ke arsip.','Chat archived.'):tr('Chat dikembalikan ke riwayat.','Chat restored.'))
   }
   function clear() {
     if (account&&!privateChat)clearOffline();
@@ -391,7 +434,7 @@ export function useSession() {
       await api.clear(owner);
       revisions.current.clear();
     });
-    notify("Riwayat dihapus.");
+    notify(tr("Riwayat dihapus.", "History cleared."));
   }
   const guestChats = account ? [] : (memory.current || ref.current).threads;
   async function confirm(token: string) {
@@ -429,13 +472,13 @@ export function useSession() {
     setWelcome("");
     if (identity.authMode === "public") await checkQuota();
     writeLocal("nurza:session", uid());
-    notify(confirmation ? "Akun dihapus." : "Anda telah keluar.");
+    notify(confirmation ? tr("Akun dihapus.", "Account deleted.") : tr("Anda telah keluar.", "You’ve signed out."));
   }
   async function rename(name: string) {
     if (!account) return;
     const updated = await api.rename(account.id, name);
-    setIdentity((i) => ({ ...i, account: updated }));
-    notify("Nama diperbarui.");
+    setIdentity(i => i.account?.id===updated.id?{...i,account:updated}:i);
+    notify(tr("Nama diperbarui.", "Name updated."));
   }
   function attach(files: Attachment[]) {
     const all = [...ref.current.files, ...files];
@@ -455,11 +498,11 @@ export function useSession() {
   ) {
     if (!ready) return;
     if (!navigator.onLine||!connected){
-      notify('Pesan belum dikirim. Sambungkan lagi, lalu tekan Kirim.');
+      notify(tr('Pesan belum dikirim. Sambungkan lagi, lalu tekan Kirim.', 'Message not sent. Reconnect and press Send.'));
       return;
     }
     if (exhausted) {
-      notify("Daftar atau masuk untuk melanjutkan percakapan.");
+      notify(tr("Daftar atau masuk untuk melanjutkan percakapan.", "Sign up or sign in to continue chatting."));
       return;
     }
     const d = ref.current;
@@ -494,7 +537,7 @@ export function useSession() {
         ((!f.thumb && !f.text) || (!!f.expires && f.expires < Date.now())),
     );
     if (expired) {
-      notify("Lampiran sudah tidak tersedia. Tambahkan lagi berkasnya.");
+      notify(tr("Lampiran sudah tidak tersedia. Tambahkan lagi berkasnya.", "This file is no longer available. Attach it again."));
       return;
     }
     const context = redo
@@ -505,13 +548,15 @@ export function useSession() {
     const requested = redo ? history.at(-1)?.mode || mode : mode;
     // Server decides whether a general question needs image generation.
     const useMode = requested;
+    if (!device.images&&useMode==='image'){notify(tr('Aktifkan pembuatan gambar di Pengaturan untuk memakai mode ini.', 'Turn on image creation in Settings to use this mode.'));return}
+    if (!device.web&&(useMode==='research'||files.some(f=>f.kind==='link'))){notify(tr('Aktifkan pencarian web di Pengaturan untuk memakai riset atau tautan.', 'Turn on web search in Settings to use research or links.'));return}
     const automaticImage = !!(redo && history.at(-1)?.automaticImage);
     if (useMode === "image" && files.some((f) => f.kind !== "image")) {
-      notify("Untuk membuat gambar, gunakan lampiran foto saja.");
+      notify(tr("Untuk membuat gambar, gunakan lampiran foto saja.", "Only attach pictures for image creation."));
       return;
     }
     if (useMode === "image" && prompt.length > 2400) {
-      notify("Ringkas deskripsi gambar hingga 2.400 karakter.");
+      notify(tr("Ringkas deskripsi gambar hingga 2.400 karakter.", "Use up to 2,400 characters for your image description."));
       return;
     }
     // Jangan timpa satu-satunya PNG jika percobaan baru ditolak karena kuota atau gagal.
@@ -590,6 +635,8 @@ export function useSession() {
       const reply = await answer(
         {
           automaticImage,
+          ...(!device.web?{noWeb:true}:{}),
+          ...(!device.images?{noImages:true}:{}),
           prompt: user.body,
           attachments: files,
           history: context,
@@ -611,6 +658,7 @@ export function useSession() {
         account?.id,
         notice=>{if(alive()&&account&&owner.current?.id===account.id&&!memory.current)setMemoryNotice({entry:id,notice})},
       );
+      if(alive()&&!privateChat)answerReady()
       if (alive() && reply.picture && !privateChat) {
         const cached = await cachePicture(id, reply.picture, account?.id);
         if (!alive()) {
@@ -646,7 +694,7 @@ export function useSession() {
           void checkQuota();
         if (err instanceof RequestError && err.status === 401 && account) {
           void load();
-          notify("Sesi berakhir. Masuk kembali.");
+          notify(tr("Sesi berakhir. Masuk kembali.", "Session expired. Sign in again."));
           return;
         }
         const prior = ref.current.threads
@@ -674,6 +722,7 @@ export function useSession() {
     }
   }
   return {
+    ...profile,device,configure,originals,
     account,
     current,
     data,
@@ -705,6 +754,7 @@ export function useSession() {
     choose,
     attach,
     patch,
+    archive,
     remove,
     ephemeral,
     clear,

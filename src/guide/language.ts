@@ -102,6 +102,11 @@ const en: typeof id = {
 const labels = { id, en }
 export const Labels = createContext(id)
 export const useLabels = () => useContext(Labels)
+export const localize = {
+  id: (indonesian: string, _english: string) => indonesian,
+  en: (_indonesian: string, english: string) => english,
+}
+export const useText = () => localize[useLabels().lang]
 
 export type ReaderLanguage = ReturnType<typeof useReaderLanguage>
 

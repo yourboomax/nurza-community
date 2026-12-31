@@ -1,4 +1,5 @@
 import { storageType, type Library, type Stored, type StoredFile } from '../../shared/storage.ts'
+import type {Profile,ProfileEdit} from '../../shared/profile.ts'
 import type {MemoryMode,MemoryNotice} from '../../shared/memory.ts'
 import type { Account, Chat, Entry, Reply, Attachment, AuthMode } from '../types'
 import {containsSecret,sensitiveFiles} from '../../shared/privacy.ts'
@@ -9,7 +10,7 @@ import type { Mode } from '../modes'
 export type Quota={limit:number;used:number;remaining:number}
 export type Access=Identity&{registered:boolean;transferred:boolean;recoveryCode?:string}
 export type MemberForm={mode:AuthMode;name:string;username:string;password:string;code:string}
-export type Identity = {accounts:boolean;authMode?:'public';emailLogin?:boolean;googleLogin?:boolean;quota?:Quota|null;account:Account|null; threads:Chat[]; preview:boolean; online:boolean; research:boolean; pictures?:'native'|'illustration'|false}
+export type Identity = {profiles?:boolean;accountUsage?:boolean;accounts:boolean;authMode?:'public';emailLogin?:boolean;googleLogin?:boolean;quota?:Quota|null;account:Account|null; threads:Chat[]; preview:boolean; online:boolean; research:boolean; pictures?:'native'|'illustration'|false}
 export type EditorDevice={id:string;client?:"cli"|"vscode";createdAt:string;expires:string;active:boolean}
 export type Device = {id:string;label:string;current:boolean;seen:string}
 export type Ticket = {email:string; previewLink?:string}
@@ -45,6 +46,7 @@ export function errorText(err:unknown){
  return err instanceof RequestError?err.message:'Koneksi ke NURZA terputus. Periksa jaringan dan coba lagi.'
 }
 export const api={
+ accountUsage:(owner:string,signal:AbortSignal)=>json<unknown>('account/usage','GET',undefined,owner,signal),
  files:(owner:string,page:number,signal:AbortSignal)=>json<Library>('account/files'+(page?'/page/'+page:''),'GET',undefined,owner,signal),
  storeFile:(owner:string,file:File,signal:AbortSignal)=>json<Stored>('account/files','POST',file,owner,signal),
  async loadFile(owner:string,item:StoredFile,signal:AbortSignal){
@@ -86,6 +88,9 @@ export const api={
  revoke:(owner:string,id:string)=>json('account/sessions/'+id,'DELETE',{},owner),
  logout:(owner:string,everywhere=false)=>json('account/logout','POST',{everywhere},owner),
  removeAccount:(owner:string,confirm:string)=>json('account','DELETE',{confirm},owner),
+ profile:(owner:string,signal?:AbortSignal)=>json<Profile>('account/profile','GET',undefined,owner,signal),
+ saveProfile:(owner:string,profile:ProfileEdit)=>json<Profile>('account/profile','PUT',profile,owner),
+ passwordChange:(owner:string,current:string,next:string)=>json<{ok:true}>('account/password','PUT',{current,next},owner),
  rename:(owner:string,name:string)=>json<Account>('account','PATCH',{name},owner),
  save:(owner:string,thread:Chat,revision:number)=>json<{revision:number}>('threads/'+thread.id,'PUT',{thread:sanitize(thread),revision},owner),
  remove:(owner:string,id:string,revision:number)=>json('threads/'+id,'DELETE',{revision},owner),
@@ -95,7 +100,7 @@ export const api={
 export function sanitize(thread:Chat):Chat {
  return {...thread,project:typeof thread.project==='string'?thread.project:undefined,entries:thread.entries.map(({stage:_,picture:_picture,sessionOnly:_session,...e})=>({...e,...(e.pending?{pending:false,stopped:true,body:e.body||'Jawaban dihentikan.'}:{}),files:e.files?.map(({name,kind,info,bytes,url})=>({name,kind,info,bytes,url}))}))}
 }
-type Turn={automaticImage?:boolean;prompt:string;history:Entry[];attachments:Attachment[];mode:Mode;level:Level;temporary:boolean;newConversation:boolean}
+type Turn={noWeb?:boolean;noImages?:boolean;automaticImage?:boolean;prompt:string;history:Entry[];attachments:Attachment[];mode:Mode;level:Level;temporary:boolean;newConversation:boolean}
 export async function answer(turn:Turn,signal:AbortSignal,onProgress:(entry:Partial<Entry>)=>void,onQuota?:(quota:Quota)=>void,owner?:string,onMemory?:(notice:MemoryNotice)=>void){
  // A failed or blocked answer invalidates its question and attachments too.
  const history:Entry[]=[]

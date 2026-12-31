@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { avatarColors, emptyProfile, privateDetails, tones, validThumbnail, validHandle, validName } from "../shared/profile.ts";
 import { library } from "./library.mjs";
 import { stream } from "./chat.mjs";
 
@@ -14,6 +15,7 @@ function newViewer() {
 function profile(email, name) {
   return {
     account: { id: randomUUID(), email, name: name || "Demo" },
+    profile: { ...emptyProfile, version: 0, methods: {password:false,passkey:false,google:false} },
     threads: new Map(),
     editors: [],
     notes: [],
@@ -34,6 +36,7 @@ function identity(viewer) {
   const user = viewer.active;
   return {
     accounts: true,
+    profiles: true,
     online: true,
     research: true,
     pictures: "illustration",
@@ -69,7 +72,7 @@ export function sandbox() {
       res.writeHead(status, { "Content-Type": "application/json" });
       res.end(JSON.stringify(data));
     };
-    const fail = (message, status = 400) => send({ message }, status);
+    const fail = (message, status = 400, code) => send({ message, code }, status);
     const { origin, host } = req.headers;
     if (
       !loopback.test(host) ||
@@ -222,7 +225,24 @@ export function sandbox() {
         viewer.active = null;
         return send({ ok: true });
       }
+      if (action === "GET account/profile")
+        return send({ ...user.profile, name: user.account.name });
+      if (action === "PUT account/profile") {
+        if (input.version !== user.profile.version)
+          return fail("Profil berubah di tab lain. Muat ulang sebelum menyunting.", 409, "profile_version");
+        if (!validName(input.name) || !validHandle(input.handle) || !validThumbnail(input.photo) ||
+            !avatarColors.includes(input.color) || !tones.includes(input.tone) || typeof input.personalize !== "boolean" ||
+            [input.nickname,input.occupation,input.instructions,input.about].some((s,i)=>typeof s!=="string" || s.length>[48,80,1200,500][i] || privateDetails(s)))
+          return fail("Periksa isian profil.", 422);
+        if (input.handle && [...viewer.profiles.values()].some(other => other !== user && other.profile.handle === input.handle))
+          return fail("Nama pengguna sudah dipakai.",409,"profile_handle");
+        const fields=Object.fromEntries(Object.keys(emptyProfile).map(k=>[k,input[k]]));
+        user.account.name=input.name;
+        user.profile={ ...user.profile, ...fields, version: user.profile.version + 1 };
+        return send({ ...user.profile, name:user.account.name });
+      }
       if (action === "PATCH account") {
+        user.profile.version++;
         user.account.name = String(input.name).slice(0, 48);
         return send(user.account);
       }

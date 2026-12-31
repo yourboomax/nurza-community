@@ -151,10 +151,11 @@ test("Settings point to Community without sending a draft or account context", a
     .click();
   const privacy = page.getByRole("dialog", { name: "Privasi", exact: true });
   await privacy.getByRole("button", { name: "Pengaturan" }).click();
-  const settings = page.getByRole("dialog", {
-    name: "Pengaturan",
-    exact: true,
-  });
+  await expect(page).toHaveURL(/\/settings\/account$/);
+  await expect(page.getByRole("heading", { name: "Akun", level: 1 })).toBeVisible();
+  const mobile = page.getByRole("button", { name: "Buka menu pengaturan" });
+  if (await mobile.isVisible()) await mobile.click();
+  const settings = page.getByRole("navigation", {name: "Pengaturan",exact:true});
   const link = settings.getByRole("link", {
     name: /NURZA Community di GitHub/,
   });
@@ -165,7 +166,7 @@ test("Settings point to Community without sending a draft or account context", a
   );
   await expect(link).toHaveAttribute("target", "_blank");
   await expect(link).toHaveAttribute("rel", "noopener noreferrer");
-  await settings.getByRole("button", { name: "Tutup", exact: true }).click();
+  await settings.getByRole("link", { name: "Kembali ke chat", exact: true }).click();
   await expect(page.getByLabel("Pesan untuk NURZA")).toHaveValue(
     "sample-draft-781",
   );

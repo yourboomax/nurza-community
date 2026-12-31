@@ -113,12 +113,12 @@ test("Language and theme carry over to Features and examples open as editable dr
   await expect(page.locator(".feature-answer")).toContainText("boat ticket");
   const prompt = await page.locator(".feature-question").innerText();
   await page.getByRole("button", { name: "Try in chat" }).click();
-  await expect(page.getByLabel("Pesan untuk NURZA")).toHaveValue(prompt);
-  await expect(page.getByLabel("Pesan untuk NURZA")).toBeFocused();
-  await expect(page.locator("html")).toHaveAttribute("lang", "id");
+  await expect(page.getByLabel("Message NURZA")).toHaveValue(prompt);
+  await expect(page.getByLabel("Message NURZA")).toBeFocused();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(page.locator(".bot")).toHaveCount(0);
   await page.keyboard.press("Control+k");
-  await expect(page.getByRole("dialog", { name: "Cari chat" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Search chats" })).toBeVisible();
 });
 
 test("The help menu, topic list and pagination lead to the right article", async ({

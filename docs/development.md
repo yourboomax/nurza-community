@@ -41,6 +41,12 @@ The simulation does not perform live inference or search. External references an
 4. In **Pengaturan → VS Code dan CLI**, use `TEST-2345` to exercise the local approval and revocation screens. This example code only changes the simulated UI. It cannot sign in an extension.
 5. Stop the process to discard its in-memory account data. Clear site data in the test profile to remove device preferences and any offline copies.
 
+### Verify settings
+
+Use `/settings/account` after the fictional registration above. Edit the profile name, open the same account in another tab and check that the name updates. Open `/settings/appearance` to try a different theme. Choose **Umum → Bahasa tampilan** to test English. Visit `/settings/usage` to check activity and storage. The browser tests use sample usage totals, including requests that lack token counts.
+
+A service without profile support still accepts the previous display-name action. If usage totals are unavailable, saved chat counts and file storage remain accessible. The sandbox does not issue real credentials or contact other people.
+
 ## Test the web client
 
 From the repository root, run the checks and install the browsers for the first test run. Stop any demo already using port 4185. Playwright starts and stops its own server.

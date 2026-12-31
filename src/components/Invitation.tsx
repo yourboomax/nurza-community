@@ -1,3 +1,4 @@
+import {useLabels} from '../guide/language'
 import {useState} from 'react'
 import {readLocal,writeLocal} from '../services/local'
 
@@ -26,9 +27,10 @@ function next(page:Page){
 
 export function Invitation({page,name}:{page:Page;name?:string}){
  // One greeting per chat. Don't change it while a visitor types, attaches a file or opens a menu.
- const [label]=useState(()=>next(page))
+ const en=useLabels().lang==='en'
+ const [label]=useState(()=>en?'What’s on your mind today?':next(page))
  return <>
-   {name&&<p className="welcome-name">Halo, {name}</p>}
+   {name&&<p className="welcome-name">{en?'Hi':'Halo'}, {name}</p>}
    <h1 className="invitation" aria-label={label}>{label.split(' ').map((word,i)=><span key={i} aria-hidden="true" style={{animationDelay:(.04+i*.065)+'s'}}>{word}{' '}</span>)}</h1>
  </>
 }
