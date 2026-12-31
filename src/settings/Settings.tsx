@@ -119,7 +119,7 @@ export default function Settings(props: Omit<Panels, 't'>) {
       document.documentElement.lang = prev
     }
   }, [language.lang, selected.slug])
-  useEffect(() => {
+  useLayoutEffect(() => {
     function key(e: KeyboardEvent) {
       if (e.defaultPrevented || document.querySelector('dialog[open]') || e.isComposing) return
       if (

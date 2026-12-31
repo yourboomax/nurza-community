@@ -345,115 +345,120 @@ test('Keyboard search finds the profile and the help menu points to the release 
   await expect(page.getByRole('button', { name: /Ubah nama tampilan/ })).toBeVisible()
 })
 
-test('Usage separates estimates from reported tokens, validates data and respects the active account', async ({
-  page,
-}) => {
-  const counts = {
-    requests: 17,
-    tokens: 1234,
-    estimatedTokens: 56,
-    unreported: 2,
-    failed: 1,
-    stopped: 0,
-  }
-  const monthly = {
-    requests: 58,
-    tokens: 2345,
-    estimatedTokens: 175,
-    unreported: 6,
-    failed: 3,
-    stopped: 2,
-  }
-  const fixture = {
-    today: counts,
-    month: monthly,
-    breakdown: [
-      { ...counts, channel: 'agent', effort: 'high' },
-      {
-        requests: 41,
-        tokens: 1111,
-        estimatedTokens: 119,
-        unreported: 4,
-        failed: 2,
-        stopped: 2,
-        channel: 'web',
-        effort: 'other',
-      },
-    ],
-    limits: {
-      hour: { used: 4, limit: 300, resetAt: null },
-      day: { used: 17, limit: 1200, resetAt: Date.UTC(2026, 11, 31, 17, 0) },
-    },
-  }
-  let owner = ''
-  let hits = 0
-  let mode = 'normal'
-  await page.route('**/api/account/usage', async (route) => {
-    const req = route.request()
-    owner = (await req.headerValue('x-nurza-account')) || ''
-    hits++
-    expect(req.method()).toBe('GET')
-    // WebKit attaches HttpOnly cookies after the route handler runs.
-    const cookies = await page.context().cookies(req.url())
-    expect(cookies.some((cookie) => cookie.name === 'nurza_demo' && cookie.httpOnly)).toBe(true)
-    expect(req.postData()).toBeNull()
-    if (mode === 'unavailable') await route.fulfill({ status: 404, json: {} })
-    else if (mode === 'bad')
-      await route.fulfill({ json: { today: counts, month: { ...monthly, tokens: -1 } } })
-    else if (mode === 'old')
-      await route.fulfill({
-        json: {
-          today: { ...counts, estimatedTokens: undefined },
-          month: { ...monthly, estimatedTokens: 0 },
-          breakdown: [],
+test.describe('Account usage fixtures', () => {
+  // Use Playwright's request interception for this scenario. Other settings tests run with the worker.
+  test.use({ serviceWorkers: 'block' })
+  test('Usage separates estimates from reported tokens, validates data and respects the active account', async ({
+    page,
+  }) => {
+    const counts = {
+      requests: 17,
+      tokens: 1234,
+      estimatedTokens: 56,
+      unreported: 2,
+      failed: 1,
+      stopped: 0,
+    }
+    const monthly = {
+      requests: 58,
+      tokens: 2345,
+      estimatedTokens: 175,
+      unreported: 6,
+      failed: 3,
+      stopped: 2,
+    }
+    const fixture = {
+      today: counts,
+      month: monthly,
+      breakdown: [
+        { ...counts, channel: 'agent', effort: 'high' },
+        {
+          requests: 41,
+          tokens: 1111,
+          estimatedTokens: 119,
+          unreported: 4,
+          failed: 2,
+          stopped: 2,
+          channel: 'web',
+          effort: 'other',
         },
-      })
-    else await route.fulfill({ json: fixture })
+      ],
+      limits: {
+        hour: { used: 4, limit: 300, resetAt: null },
+        day: { used: 17, limit: 1200, resetAt: Date.UTC(2026, 11, 31, 17, 0) },
+      },
+    }
+    let owner = ''
+    let hits = 0
+    let mode = 'normal'
+    await page.context().route('**/api/account/usage', async (route) => {
+      const req = route.request()
+      owner = (await req.headerValue('x-nurza-account')) || ''
+      hits++
+      expect(req.method()).toBe('GET')
+      // WebKit attaches HttpOnly cookies after the route handler runs.
+      const cookies = await page.context().cookies(req.url())
+      expect(cookies.some((cookie) => cookie.name === 'nurza_demo' && cookie.httpOnly)).toBe(true)
+      expect(req.postData()).toBeNull()
+      if (mode === 'unavailable') await route.fulfill({ status: 404, json: {} })
+      else if (mode === 'bad')
+        await route.fulfill({ json: { today: counts, month: { ...monthly, tokens: -1 } } })
+      else if (mode === 'old')
+        await route.fulfill({
+          json: {
+            today: { ...counts, estimatedTokens: undefined },
+            month: { ...monthly, estimatedTokens: 0 },
+            breakdown: [],
+          },
+        })
+      else await route.fulfill({ json: fixture })
+    })
+    await page.goto('/settings/usage')
+    await expect(page.getByText('Pesan tamu tersisa')).toBeVisible()
+    expect(hits).toBe(0)
+    await register(page)
+    await page.goto('/settings/usage')
+    const table = page.getByRole('table', { name: 'Pemakaian akun' })
+    await expect(table).toBeVisible()
+    const session = await page.request.get('/api/session', { headers: { 'X-Nurza': 'chat' } })
+    expect(owner).toMatch(/^[0-9a-f-]{36}$/i)
+    expect(owner).toBe((await session.json()).account.id)
+    expect(hits).toBe(1)
+    await expect(table.getByRole('row', { name: /Token dilaporkan/ }).getByRole('cell')).toHaveText([
+      '1.234',
+      '2.345',
+    ])
+    await expect(table.getByRole('row', { name: /Estimasi token/ }).getByRole('cell')).toHaveText([
+      '56',
+      '175',
+    ])
+    await expect(page.getByRole('heading', { name: 'Batas permintaan agen' })).toBeVisible()
+    await expect(page.getByRole('progressbar', { name: 'Per jam' })).toHaveAttribute('value', '4')
+    await expect(page.getByRole('progressbar', { name: 'Per hari' })).toHaveAttribute('max', '1200')
+    await expect(page.locator('.set-usage-limit time')).toHaveCount(1)
+    await expect(page.locator('.set-usage-limit time')).toHaveAttribute(
+      'datetime',
+      '2026-12-31T17:00:00.000Z',
+    )
+    const agent = page.locator('details').filter({ hasText: 'Agen · Tinggi' })
+    await agent.locator('summary').click()
+    await expect(agent.locator('dd')).toHaveText(['1.234', '56', '2', '1', '0'])
+    await section(page, 'Umum')
+    await page.getByLabel('Bahasa tampilan').selectOption('en')
+    await section(page, 'Usage')
+    await expect(page.getByRole('table', { name: 'Account usage' })).toContainText('1,234')
+    mode = 'bad'
+    await page.getByRole('button', { name: 'Refresh usage' }).click()
+    await expect(page.getByRole('alert')).toContainText('Could not refresh usage.')
+    mode = 'old'
+    await page.getByRole('button', { name: 'Retry' }).click()
+    await expect(page.getByRole('alert')).not.toBeVisible()
+    await expect(page.getByText('Estimated tokens')).toHaveCount(0)
+    await expect(page.getByText('Reported tokens')).toBeVisible()
+    mode = 'unavailable'
+    await page.getByRole('button', { name: 'Refresh usage' }).click()
+    await expect(page.getByText(/This service does not provide/)).toBeVisible()
+    await expect(page.getByRole('table')).toHaveCount(0)
+    await expect(page.getByText('Saved chats', { exact: true })).toBeVisible()
   })
-  await page.goto('/settings/usage')
-  await expect(page.getByText('Pesan tamu tersisa')).toBeVisible()
-  expect(hits).toBe(0)
-  await register(page)
-  await page.goto('/settings/usage')
-  const table = page.getByRole('table', { name: 'Pemakaian akun' })
-  await expect(table).toBeVisible()
-  const session = await page.request.get('/api/session', { headers: { 'X-Nurza': 'chat' } })
-  expect(owner).toMatch(/^[0-9a-f-]{36}$/i)
-  expect(owner).toBe((await session.json()).account.id)
-  expect(hits).toBe(1)
-  await expect(table.getByRole('row', { name: /Token dilaporkan/ }).getByRole('cell')).toHaveText([
-    '1.234',
-    '2.345',
-  ])
-  await expect(table.getByRole('row', { name: /Estimasi token/ }).getByRole('cell')).toHaveText([
-    '56',
-    '175',
-  ])
-  await expect(page.getByRole('progressbar', { name: 'Per jam' })).toHaveAttribute('value', '4')
-  await expect(page.getByRole('progressbar', { name: 'Per hari' })).toHaveAttribute('max', '1200')
-  await expect(page.locator('.set-usage-limit time')).toHaveCount(1)
-  await expect(page.locator('.set-usage-limit time')).toHaveAttribute(
-    'datetime',
-    '2026-12-31T17:00:00.000Z',
-  )
-  const agent = page.locator('details').filter({ hasText: 'Agen · Tinggi' })
-  await agent.locator('summary').click()
-  await expect(agent.locator('dd')).toHaveText(['1.234', '56', '2', '1', '0'])
-  await section(page, 'Umum')
-  await page.getByLabel('Bahasa tampilan').selectOption('en')
-  await section(page, 'Usage')
-  await expect(page.getByRole('table', { name: 'Account usage' })).toContainText('1,234')
-  mode = 'bad'
-  await page.getByRole('button', { name: 'Refresh usage' }).click()
-  await expect(page.getByRole('alert')).toContainText('Could not refresh usage.')
-  mode = 'old'
-  await page.getByRole('button', { name: 'Retry' }).click()
-  await expect(page.getByRole('alert')).not.toBeVisible()
-  await expect(page.getByText('Estimated tokens')).toHaveCount(0)
-  await expect(page.getByText('Reported tokens')).toBeVisible()
-  mode = 'unavailable'
-  await page.getByRole('button', { name: 'Refresh usage' }).click()
-  await expect(page.getByText(/This service does not provide/)).toBeVisible()
-  await expect(page.getByRole('table')).toHaveCount(0)
-  await expect(page.getByText('Saved chats', { exact: true })).toBeVisible()
 })

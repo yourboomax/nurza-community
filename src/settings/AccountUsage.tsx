@@ -133,7 +133,7 @@ export function AccountUsage({ owner, lang, t }: Props) {
         )}
       </div>
       {data?.limits && (
-        <Group title={t('Batas permintaan', 'Request limits')}>
+        <Group title={t('Batas permintaan agen', 'Agent request limits')}>
           {(['hour', 'day'] as const).map((key) => {
             const { used, limit, resetAt } = data.limits![key]
             const period = key === 'hour' ? t('Per jam', 'Hourly') : t('Per hari', 'Daily')
@@ -148,7 +148,7 @@ export function AccountUsage({ owner, lang, t }: Props) {
                 <progress aria-label={period} value={Math.min(used, limit)} max={limit} />
                 {resetAt !== null && (
                   <p>
-                    {t('Diperbarui pada ', 'Resets ')}
+                    {t('Batas diatur ulang pada ', 'Resets ')}
                     <time dateTime={new Date(resetAt).toISOString()}>{when.format(resetAt)} WIB</time>
                   </p>
                 )}
