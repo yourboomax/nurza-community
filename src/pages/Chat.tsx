@@ -193,7 +193,7 @@ export function Workspace({model:m,modal,embed=false,en=false}:Common&{embed?:bo
        <Composer model={m} modal={modal} compact={embed} empty={!m.current}/>
        {m.device.suggestions&&!embed&&!temporary&&!m.current&&!m.data.draft&&!m.data.files.length&&m.mode==='chat'&&<Suggestions model={m}/>}
      </div>
-     <div className="desk-foot">{tr('NURZA bisa keliru. Periksa informasi penting.','NURZA can make mistakes. Check important information.')} {!embed&&<button onClick={()=>overlay('privacy')}>{tr('Privasi','Privacy')}</button>}</div>
+     <div className="desk-foot"><strong className="beta-badge">Beta</strong> {tr('NURZA masih dalam tahap pengembangan. Periksa jawaban penting.','NURZA is still in development. Check important answers.')} {!embed&&<button onClick={()=>overlay('privacy')}>{tr('Privasi','Privacy')}</button>}</div>
    </main>
  </div>
 }

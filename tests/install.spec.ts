@@ -191,3 +191,21 @@ test('Web manifest points to a real chat shortcut with both icon sizes', async (
     ).toEqual([size, size])
   }
 })
+
+test('Beta status is visible before installation and in chat, with no native download', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('.landing-beta')).toContainText('Masih dalam tahap pengembangan')
+  await expect(page.locator('.landing-beta .beta-badge')).toBeInViewport()
+  await page.goto('/chat')
+  await expect(page.locator('.desk-foot .beta-badge')).toHaveText('Beta')
+  await expect(page.locator('.desk-foot')).toContainText('masih dalam tahap pengembangan')
+  await page.goto('/pasang')
+  await expect(page.locator('.install-beta')).toContainText('NURZA Desktop masih dalam tahap pengembangan')
+  await page.getByRole('button', { name: /English/ }).click()
+  await expect(page.locator('.install-beta')).toContainText('NURZA Desktop is still in development')
+  await expect(page.locator('a[download], a[href$=".dmg"], a[href$=".exe"]')).toHaveCount(0)
+  await page.goto('/pembaruan')
+  await expect(page.getByRole('heading', { name: 'NURZA Beta is still in development' })).toBeVisible()
+  await page.goto('/')
+  await expect(page.locator('.landing-beta')).toContainText('Still in development')
+})

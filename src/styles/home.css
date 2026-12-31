@@ -283,3 +283,14 @@ display:grid;grid-template-columns:2fr 1fr 1fr 1.25fr;gap:26px;align-items:start
 }
 .landing-install:hover {background:var(--wash);border-color:var(--subtle)}
 .footer-install svg {display:none}
+
+.landing-beta {
+  display:flex;
+  gap:8px;
+  align-items:center;
+  margin-top:15px;
+  font-size:.84rem;
+  line-height:1.35;
+  color:var(--text);
+}
+.landing-hero .landing-beta + :is(.prompt-box,.quota-gate) {margin-top:22px}

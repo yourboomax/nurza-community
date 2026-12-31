@@ -208,3 +208,12 @@
     max-width: 100%;
   }
 }
+
+.install-beta {
+  max-width: 56ch;
+  color: var(--text);
+  margin-top: 14px;
+  font-size: .875rem;
+  text-wrap: balance;
+}
+.install-beta .beta-badge { margin-right: 6px }

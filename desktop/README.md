@@ -1,4 +1,6 @@
-# NURZA desktop
+# NURZA Desktop Beta
+
+**Still in development.** This is a source build for testing. There is no public native installer yet.
 
 **[Install the web app now](https://nurza.ai.id/pasang)** · [Browser instructions](../docs/install.md) · [Petunjuk bahasa Indonesia](../docs/pasang.md)
 

@@ -4,6 +4,17 @@ import type { Update } from "../../shared/updates.ts";
 // dua bahasa juga tersedia saat koneksi ke layanan rilis terputus.
 export const published: Update[] = [
   {
+    date: "2026-12-31T04:50:00Z", product: "web",
+    id: {
+      title: "NURZA Beta masih dalam tahap pengembangan",
+      detail: "Label Beta kini terlihat di beranda dan chat. Fitur dapat berubah selama pengujian. Halaman Pasang menjelaskan cara memasang aplikasi web dan status pengembangan NURZA Desktop.",
+    },
+    en: {
+      title: "NURZA Beta is still in development",
+      detail: "The home page and chat now show the Beta label. Features may change during testing. The install page explains how to install the web app and shows the development status of NURZA Desktop.",
+    },
+  },
+  {
     date: "2026-12-31T02:11:00Z", product: "web",
     id: {title: "Pasang NURZA di komputer atau ponsel", detail: "Pilih Pasang aplikasi di beranda atau di sidebar chat. Konfirmasikan di browser jika tersedia, atau ikuti langkah untuk perangkat Anda. Setelah terpasang, buka NURZA dari Dock, daftar aplikasi, atau layar utama."},
     en: {title: "Install NURZA on your computer or phone", detail: "Choose Install app on the home page or in the chat sidebar. Confirm in the browser if prompted, or follow the steps for your device. Open NURZA from the Dock, your apps or the home screen."},

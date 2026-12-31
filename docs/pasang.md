@@ -25,7 +25,9 @@ Jika tombol **Pasang di perangkat ini** muncul, tekan dan konfirmasikan di brows
 
 ## Pilih aplikasi sesuai kebutuhan
 
-Browser memasang aplikasi web. [NURZA Desktop native](../desktop/README.md) memakai Rust dan Tauri dan masih berupa pratinjau kode sumber. Belum ada penginstal native publik. Memasang aplikasi web tidak memberi asisten akses ke isi Mac atau PC.
+Browser memasang aplikasi web. [NURZA Desktop Beta](../desktop/README.md) masih dalam tahap pengembangan dan tersedia sebagai kode sumber untuk diuji. Belum ada penginstal native publik. Memasang aplikasi web tidak memberi asisten akses ke isi Mac atau PC.
+
+[Beranda Beta](assets/beta-home.jpg) · [Status Desktop di ponsel](assets/beta-install.jpg)
 
 Untuk mengerjakan kode di folder proyek, ikuti [panduan terminal](https://nurza.ai.id/docs/terminal) atau gunakan [ekstensi VS Code](../extensions/vscode/README.md). Terminal menyediakan `/folder`, `/permissions`, `/usage`, `/status`, dan `/effort`. Beri izin hanya untuk proyek dan alat yang kamu percaya.
 

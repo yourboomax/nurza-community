@@ -25,7 +25,9 @@ If **Install on this device** appears, select it and confirm in the browser. Oth
 
 ## Which client do I need?
 
-The browser installs a web app. The separate [native desktop client](../desktop/README.md) is a Rust and Tauri source preview. There is no public native installer yet. A browser installation does not give the assistant access to the contents of your Mac or PC.
+The browser installs a web app. [NURZA Desktop Beta](../desktop/README.md) is still in development and available as source code for testing. There is no public native installer yet. A browser installation does not give the assistant access to the contents of your Mac or PC.
+
+[Beta home page](assets/beta-home.jpg) · [Desktop status on mobile](assets/beta-install.jpg)
 
 To work in a project folder, use the [terminal guide](https://nurza.ai.id/docs/terminal) or [VS Code extension](../extensions/vscode/README.md). The terminal supports `/folder`, `/permissions`, `/usage`, `/status` and `/effort`. Approve only the project and tools you trust.
 
