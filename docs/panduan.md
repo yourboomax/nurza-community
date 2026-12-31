@@ -80,7 +80,7 @@ Pilih **NURZA: Ubah kode pilihan** untuk meninjau perubahan. Klik **Terapkan** h
 
 ### Layar dan bahasa terminal
 
-`nurza` dan `nurza chat` membuka layar tersendiri. Ketik `/` untuk daftar perintah, Ctrl+J untuk baris baru, Esc untuk berhenti, dan `/exit` untuk kembali ke terminal. Pakai `nurza --plain` atau `nurza chat --plain` untuk tampilan lama.
+`nurza` dan `nurza chat` membuka layar tersendiri. Ketik `/` lalu tekan Enter untuk melihat pemakaian akun. Tombol panah memilih perintah lain, Tab melengkapi nama dan Esc menutup menu atau panel. Anda tetap bisa memeriksa pemakaian saat agen bekerja. Gunakan Ctrl+J untuk baris baru dan `/exit` untuk kembali ke terminal. Pakai `nurza --plain` atau `nurza chat --plain` untuk tampilan lama.
 
 Wilayah Indonesia memakai bahasa Indonesia. Wilayah lain memakai bahasa Inggris. Pendeteksian hanya menggunakan pengaturan perangkat, tanpa IP atau GPS. Ketik `nurza lang` untuk memeriksa bahasa, `nurza lang en` atau `nurza lang id` untuk menyimpan pilihan, dan `nurza lang auto` untuk kembali mengikuti wilayah. `nurza --lang en chat` hanya berlaku sekali. Ini mengubah antarmuka CLI, bukan isi kode atau bahasa jawaban AI.
 
@@ -97,12 +97,19 @@ Mulai dari versi 0.6.0, ketik `/folder ~/Projects/shop` di layar penuh atau `/fo
 | Perintah | Kegunaan |
 | --- | --- |
 | `/status` dan `/permissions` | Lihat versi, folder, mode, effort dan batas perintah. |
+| Sejak 0.6.1, `/preview` dan `/preview stop` | Tampilkan atau hentikan pratinjau situs statis dari folder proyek yang berisi `index.html`. |
 | `/usage` atau `nurza usage` dari shell | Lihat langkah terpakai, sisa, waktu reset dan token akun. |
 | `/effort low`, `/effort medium`, `/effort high` | Minta penalaran ringan, sedang atau mendalam untuk giliran berikutnya. Chat mulai dari low, agen dari medium. Dukungan model bervariasi. Tidak menambah izin. |
 | `/rencana`, `/tanya`, `/edit`, `/auto` | Hanya baca, minta izin, terapkan edit otomatis, atau jalankan juga perintah dalam sandbox macOS. Di Windows dan Linux setiap perintah tetap perlu izin. |
 | `/baru`, `/salin`, `/undo`, `/exit` | Bersihkan percakapan, tampilkan untuk disalin, pulihkan sesi terakhir, atau keluar. |
 
 Buka [Pengaturan → Penggunaan](https://nurza.ai.id/settings/usage). Batas agen adalah 300 permintaan per jam dan 1.200 per 24 jam per akun, bukan jumlah percakapan. Setiap periode dimulai dari permintaan pertama setelah reset. Satu tugas bisa memerlukan beberapa langkah. Ringkasan harian mencakup hari ini dan 29 hari sebelumnya (WIB), mulai sejak fitur diaktifkan. Token yang dilaporkan, estimasi, dan permintaan tanpa laporan dipisahkan. Ini bukan tagihan. Pemilik dan pengelola berwenang bisa melihat ringkasan, tanpa isi percakapan, kode, atau nama berkas.
+
+### Pratinjau situs statis
+
+Ketik `/preview` di sesi agen. Buka alamat `http://127.0.0.1` dengan nomor port yang ditampilkan. Anda bisa langsung memberi tugas berikutnya. Setelah mengedit berkas, jalankan `/preview` lagi lalu muat ulang halaman di browser. Ketik `/preview stop` untuk menghentikan pratinjau. Pindah proyek atau keluar dari NURZA juga menutupnya.
+
+Jika agen mengusulkan `python3 -m http.server 8000`, NURZA meminta izin untuk memakai pratinjau bawaan. Jika port tersebut sudah dipakai, NURZA memilih port lain. Pratinjau hanya menyajikan salinan HTML dan aset web statis yang terlihat oleh proyek, maksimal 64 MiB. Aplikasi lain di komputer yang sama bisa mengaksesnya. Gunakan proyek tepercaya yang aman untuk ditampilkan di browser.
 
 ### Alat MCP lokal
 

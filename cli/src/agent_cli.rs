@@ -108,7 +108,8 @@ fn open() -> Outcome<Project> {
     Project::open(&folder, &home()?).map_err(show)
 }
 
-const HELP: &str = "Perintah: /auto  /edit  /tanya  /rencana  /undo  /baru  /bantuan  /exit
+const HELP: &str =
+    "Perintah: /auto  /edit  /tanya  /rencana  /preview  /undo  /baru  /bantuan  /exit
 Ctrl+C menghentikan langkah yang berjalan.";
 
 /// First signal stops the task. Another, or one while idle, leaves.
@@ -356,13 +357,14 @@ pub fn agent(args: &[String]) -> Outcome<()> {
     let mut agent = Agent::new(project, shell, mode, &STOP);
     agent.mcp = nurza_cli::agent::mcp::Catalog::load(&agent.project.root);
     if !task.trim().is_empty() {
+        agent.interactive_preview = false;
         let result = work(&mut agent, &task, &brain, &mut screen);
         finish(&agent, &screen);
         return result;
     }
     let help = t!(
         HELP,
-        "Commands: /auto  /edit  /ask  /plan  /undo  /new  /help  /exit\nCtrl+C stops the current step."
+        "Commands: /auto  /edit  /ask  /plan  /preview  /undo  /new  /help  /exit\nCtrl+C stops the current step."
     );
     println!("{help}\n");
     loop {
@@ -373,6 +375,12 @@ pub fn agent(args: &[String]) -> Outcome<()> {
         match line.trim() {
             "" => {}
             "/exit" | "/keluar" => break,
+            "/preview" | "/preview stop" => println!(
+                "{}",
+                agent
+                    .preview(line.trim() == "/preview stop")
+                    .unwrap_or_else(|message| message)
+            ),
             "/mcp" => println!("{}", agent.mcp.status()),
             "/usage" => println!(
                 "{}",

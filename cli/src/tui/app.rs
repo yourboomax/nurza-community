@@ -22,13 +22,14 @@ const SPIN: [&str; 6] = ["·", "✢", "✳", "✶", "✳", "✢"];
 /// An accidental key must never approve a new request. Esc only declines.
 const READ: Duration = Duration::from_millis(350);
 const MODES: [Mode; 4] = [Mode::Ask, Mode::Edit, Mode::Auto, Mode::Plan];
-const COMMANDS: [(&str, &str); 15] = [
+const COMMANDS: [(&str, &str); 16] = [
     ("/usage", "Pemakaian akun, jatah langkah dan reset"),
     ("/effort", "Tingkat penalaran: low, medium, high"),
     ("/status", "Versi, sesi, folder dan mode"),
     ("/folder", "Pilih folder proyek di perangkat ini"),
     ("/permissions", "Periksa akses dan persetujuan"),
     ("/mcp", "Status koneksi MCP"),
+    ("/preview", "Lihat index.html di browser · /preview stop"),
     ("/auto", "Kerja sendiri, perintah di salinan uji"),
     ("/edit", "Edit otomatis, perintah ditanya"),
     ("/tanya", "Tanya sebelum mengubah atau menjalankan"),
@@ -40,13 +41,14 @@ const COMMANDS: [(&str, &str); 15] = [
     ("/exit", "Keluar"),
 ];
 
-const EN_COMMANDS: [(&str, &str); 15] = [
+const EN_COMMANDS: [(&str, &str); 16] = [
     ("/usage", "Account usage, step limits and resets"),
     ("/effort", "Reasoning effort: low, medium, high"),
     ("/status", "Version, session, folder and mode"),
     ("/folder", "Select a local project folder"),
     ("/permissions", "Check access and approvals"),
     ("/mcp", "MCP connection status"),
+    ("/preview", "Preview index.html locally · /preview stop"),
     ("/auto", "Edit automatically and run sandboxed commands"),
     ("/edit", "Edit automatically, ask before commands"),
     ("/ask", "Ask before edits and commands"),
@@ -483,7 +485,15 @@ impl App {
         }
         self.stopping = true;
         self.question = None;
-        self.queued = None;
+        if let Some(queued) = self.queued.take()
+            && self.input.is_empty()
+        {
+            self.input.set(&queued);
+            self.tell(t!(
+                "Pesan berikutnya kembali ke draf.",
+                "Next message returned to your draft."
+            ));
+        }
         self.doing = t!("Menghentikan", "Stopping");
         vec![Action::Send(Message::Stop)]
     }
@@ -556,10 +566,15 @@ impl App {
                 vec![]
             };
         };
+        let command = matches!(self.items.last(), Some(Item::Command { .. }));
         let sign = if *choice == Choice::No { "✗" } else { "✓" };
         self.add(Item::Note(format!("{sign} {name}")));
         if matches!(self.stage, Stage::Ready) {
-            self.doing = t!("Bekerja", "Working");
+            self.doing = if command && *choice != Choice::No {
+                t!("Menjalankan perintah", "Running a command")
+            } else {
+                t!("Bekerja", "Working")
+            };
         }
         vec![Action::Send(Message::Answer(id, *choice))]
     }
@@ -660,7 +675,9 @@ impl App {
     }
     fn activate(&mut self, name: &str) -> Vec<Action> {
         // Keep the choice while connecting so Enter can retry it once ready.
-        if matches!(name, "/usage" | "/mcp") && matches!(self.stage, Stage::Start) {
+        if matches!(name, "/usage" | "/mcp" | "/preview" | "/preview stop")
+            && matches!(self.stage, Stage::Start)
+        {
             self.tell(t!("Tunggu hingga siap.", "Wait until ready."));
             return vec![];
         }
@@ -673,6 +690,9 @@ impl App {
         let value = self.input.value();
         if value.trim().is_empty() {
             return vec![];
+        }
+        if self.project && value.trim_end_matches(' ') == "/preview stop" {
+            return self.activate("/preview stop");
         }
         if let Some((name, arg)) = value.trim().split_once(' ')
             && matches!(name, "/folder" | "/effort")
@@ -787,6 +807,12 @@ impl App {
                 };
                 self.add(Item::Note(format!("NURZA {} · {}\nFolder: {folder}\nMode: {access}\nEffort: {} · Sandbox: {sandbox}",env!("CARGO_PKG_VERSION"),if matches!(self.stage,Stage::Ready){t!("terhubung","connected")}else{t!("menunggu","waiting")},self.effort.name())));
                 self.scroll = 0;
+            }
+            "/preview" | "/preview stop" if self.project && self.busy.is_none() => {
+                self.scroll = 0;
+                return vec![Action::Send(Message::Preview {
+                    stop: name == "/preview stop",
+                })];
             }
             "/mcp" if !self.project => self.add(Item::Note(
                 t!(

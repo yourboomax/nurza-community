@@ -1,5 +1,7 @@
 # NURZA CLI
 
+**Beta.** This terminal client is in active development.
+
 Ask coding questions from a terminal, or let `nurza agent` work through a task in your project. The agent reads the code, edits files, runs your tests and tries again until it is done. Other commands only see the question and text you pipe to them. For reviewed changes inside an editor, use [NURZA for VS Code](../extensions/vscode/README.md#edit-a-selection).
 
 ## Install
@@ -34,7 +36,7 @@ With Rust 1.92 or newer, run `cargo install --locked --path cli` from the reposi
 
 ## Screen and language
 
-`nurza` and `nurza chat` open a separate full-screen terminal view. Press Enter to send, Ctrl+J to insert a newline, PgUp/PgDn to scroll, and Esc to stop. Type `/` for commands, Shift+Tab to switch agent modes and `/exit` to return to your shell. `nurza --plain` and `nurza chat --plain` keep the line-by-line interface. Pipes and the editor bridge do not open the full-screen interface.
+`nurza` and `nurza chat` open a separate full-screen terminal view. Press Enter to send, Ctrl+J to insert a newline, PgUp/PgDn to scroll, and Esc to stop. Type `/` to open the command menu. Use ↑ and ↓ to select a command and Enter to run it. The first choice is `/usage`, so `/` followed by Enter shows your account usage. Use ↑, ↓ or PgUp/PgDn to scroll the usage panel and Esc to close it. You can check usage while a task runs. Its contents stay out of the conversation and copied transcript. Tab completes a name, Esc closes the menu and Shift+Tab switches agent modes. Type `/exit` to return to your shell. `nurza --plain` and `nurza chat --plain` keep the line-by-line interface. Pipes and the editor bridge do not open the full-screen interface.
 
 The CLI and installer use Indonesian for Indonesia and English otherwise. Detection stays on the device: macOS region, Windows home region, or Unix locale and time zone. No IP or geolocation service is used. Your messages and source files are not translated. The language setting controls the CLI, not the language of the website or model responses.
 
@@ -71,6 +73,12 @@ The sign-in is stored in the macOS Keychain, Windows Credential Manager, or on L
 - `/usage` or `nurza usage` reads the signed-in account’s totals today and over 30 calendar days (Jakarta time), agent step limits and reset times. The limits are 300 steps in one hour and 1,200 in 24 hours per account. Each window starts at its first step. Reported tokens, estimates and requests without token data are separate. You and authorized administrators can see account aggregates, not prompts or file names in the report. [Usage on the web](https://nurza.ai.id/settings/usage). A single task may use many steps; these numbers are not a bill. Historical data starts when the service enables accounting.
 - `/effort low`, `/effort medium`, `/effort high` select the requested reasoning level for subsequent turns in the current session. Model support varies. This never changes file or command permissions.
 - `/status` and `/permissions` show the current mode, folder, and command restrictions. `/mcp` shows the local configuration, not a list of running processes.
+
+## Preview a static site
+
+In an interactive project with an `index.html`, run `/preview`. Open the displayed loopback URL. The agent remains available for another task. Run `/preview` again after edits to refresh the snapshot, then reload your browser. Run `/preview stop` to close it. Switching projects or exiting the session also stops the preview.
+
+When the agent proposes a standalone `python3 -m http.server 8000`, NURZA asks before starting its built-in preview, even in automatic mode. It binds only to `127.0.0.1` and chooses another port if needed. It serves a snapshot of the project's visible HTML, CSS, JavaScript, images, fonts and videos up to 64 MiB total. Other local software can access the preview. Only preview trusted files intended for the browser. Dynamic backends and framework development servers need their own setup.
 
 ## Optional local MCP tools
 

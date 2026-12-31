@@ -25,6 +25,9 @@ pub enum Message {
     Mode(Mode),
     Effort(Effort),
     Usage,
+    Preview {
+        stop: bool,
+    },
     Mcp,
     Stop,
     Undo,
@@ -297,6 +300,9 @@ pub fn serve<W: Write>(
             }
             Message::Usage => panel.usage(brain.usage()),
             Message::Mcp => panel.note(&agent.mcp.status()),
+            Message::Preview { stop } => {
+                panel.note(&agent.preview(stop).unwrap_or_else(|message| message))
+            }
             Message::Effort(level) => brain.set_effort(level),
             Message::Mode(mode) => {
                 agent.mode = mode;

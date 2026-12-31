@@ -634,3 +634,48 @@ fn usage_is_scrollable_private_and_never_confirms_an_underlying_prompt() {
     let actions = press(&mut a, KeyCode::Enter);
     assert!(!format!("{actions:?}").contains("private_end"));
 }
+
+#[test]
+fn preview_commands_stay_local_to_a_project() {
+    let mut a = app(true);
+    all(&mut a, &[ready()]);
+    write(&mut a, "/preview");
+    assert_eq!(
+        press(&mut a, KeyCode::Enter),
+        [Action::Send(Message::Preview { stop: false })]
+    );
+    a.event(json!({"type":"note","text":"http://127.0.0.1:8000/"}));
+    assert!(screen(&mut a, 88, 22).contains("127.0.0.1:8000"));
+    write(&mut a, "/preview stop");
+    assert_eq!(
+        press(&mut a, KeyCode::Enter),
+        [Action::Send(Message::Preview { stop: true })]
+    );
+    let mut chat = app(false);
+    all(&mut chat, &[ready()]);
+    write(&mut chat, "/preview");
+    assert!(press(&mut chat, KeyCode::Enter).is_empty());
+    assert!(!screen(&mut chat, 88, 22).contains("› /preview "));
+}
+
+#[test]
+fn stopping_a_long_command_recovers_the_followup_as_an_unsent_draft() {
+    let mut a = app(true);
+    all(&mut a, &[ready()]);
+    write(&mut a, "Coba proyek");
+    press(&mut a, KeyCode::Enter);
+    a.event(json!({"type":"command","command":"npm test","reason":"Uji","elevated":false}));
+    a.event(json!({"type":"ask","id":44,"question":"Jalankan?"}));
+    read();
+    press(&mut a, KeyCode::Enter);
+    assert!(screen(&mut a, 86, 24).contains("Menjalankan perintah"));
+    write(&mut a, "Cek hasil");
+    press(&mut a, KeyCode::Enter);
+    assert_eq!(press(&mut a, KeyCode::Esc), [Action::Send(Message::Stop)]);
+    assert!(a.event(json!({"type":"done","ok":false})).is_empty());
+    assert_eq!(a.input.value(), "Cek hasil");
+    assert_eq!(
+        press(&mut a, KeyCode::Enter),
+        [Action::Send(Message::Task("Cek hasil".into()))]
+    );
+}
