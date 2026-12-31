@@ -16,7 +16,7 @@ curl -fsSL https://nurza.ai.id/install.sh | sh
 irm https://nurza.ai.id/install.ps1 | iex
 ```
 
-Then open a new terminal in a project folder and run `nurza`. Your browser opens for sign-in the first time.
+Then open a new terminal in a project folder and run `nurza`. Press Enter on the sign-in screen to open your browser.
 
 | System | Builds |
 | --- | --- |
@@ -32,6 +32,21 @@ Update with `nurza update`. To uninstall, run `nurza logout` and delete the `nur
 
 With Rust 1.92 or newer, run `cargo install --locked --path cli` from the repository root. On Linux you also need a C compiler, `pkg-config` and the OpenSSL headers.
 
+## Screen and language
+
+`nurza` and `nurza chat` open a separate full-screen terminal view. Press Enter to send, Ctrl+J to insert a newline, PgUp/PgDn to scroll, and Esc to stop. Type `/` for commands, Shift+Tab to switch agent modes and `/exit` to return to your shell. `nurza --plain` and `nurza chat --plain` keep the line-by-line interface. Pipes and the editor bridge do not open the full-screen interface.
+
+The CLI and installer use Indonesian for Indonesia and English otherwise. Detection stays on the device: macOS region, Windows home region, or Unix locale and time zone. No IP or geolocation service is used. Your messages and source files are not translated. The language setting controls the CLI, not the language of the website or model responses.
+
+| Command | Effect |
+| --- | --- |
+| `nurza lang` | Print the current language, without signing in |
+| `nurza lang id` / `nurza lang en` | Remember a language in `~/.nurza/language` |
+| `nurza lang auto` | Clear the saved preference |
+| `nurza --lang en chat` | Override for this run only |
+
+The `--lang` option comes first. It overrides `NURZA_LANG`, then the saved preference, then region detection. Set `NURZA_LANG` to `id` or `en` to override the installer as well.
+
 ## Try it offline
 
 ```sh
@@ -42,7 +57,7 @@ The command prints the exact prompt. No account check or network request occurs.
 
 ## Connect an account
 
-1. Run `nurza`, or `nurza login`. The browser opens with the code filled in.
+1. Run `nurza` and press Enter on the sign-in screen, or run `nurza login` directly. The browser opens with the code filled in.
 2. Sign in or create an account. Compare the code with your terminal and choose **Izinkan**. Never approve a code someone else sent you.
 3. Return to the terminal. It continues by itself.
 

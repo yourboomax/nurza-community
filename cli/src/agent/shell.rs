@@ -2,6 +2,7 @@
 //! commands run in a disposable copy without internet, Git writes or access to
 //! other folders of the user. Only approved commands touch the real project.
 use super::guard::{plain, shorten};
+use crate::t;
 use regex::Regex;
 use std::{
     io::Read,
@@ -162,11 +163,18 @@ impl Shell {
             COUNT.fetch_add(1, Ordering::Relaxed)
         ));
         let _ = std::fs::remove_dir_all(&base);
-        std::fs::create_dir_all(base.join("tmp"))
-            .map_err(|_| "Folder sementara tidak tersedia.")?;
-        let temporary = base
-            .canonicalize()
-            .map_err(|_| "Folder sementara tidak tersedia.")?;
+        std::fs::create_dir_all(base.join("tmp")).map_err(|_| {
+            t!(
+                "Folder sementara tidak tersedia.",
+                "The temporary folder is not available."
+            )
+        })?;
+        let temporary = base.canonicalize().map_err(|_| {
+            t!(
+                "Folder sementara tidak tersedia.",
+                "The temporary folder is not available."
+            )
+        })?;
         let home = home.canonicalize().unwrap_or_else(|_| home.to_owned());
         // Probe the exact profile. A sandbox that cannot start must not count.
         let profile = cfg!(target_os = "macos")
@@ -190,12 +198,20 @@ impl Shell {
     }
     /// The disposable copy. Clones share disk blocks on APFS, so this is cheap.
     pub fn copy(&mut self) -> Result<PathBuf, String> {
-        let name = self.root.file_name().ok_or("Folder proyek tidak valid.")?;
+        let name = self.root.file_name().ok_or(t!(
+            "Folder proyek tidak valid.",
+            "The project folder is not valid."
+        ))?;
         let place = self.temporary.join("work");
         let copy = place.join(name);
         if !self.ready {
             self.discard();
-            std::fs::create_dir_all(&place).map_err(|_| "Salinan uji tidak dapat dibuat.")?;
+            std::fs::create_dir_all(&place).map_err(|_| {
+                t!(
+                    "Salinan uji tidak dapat dibuat.",
+                    "The test copy cannot be created."
+                )
+            })?;
             // Unreadable or special files may be skipped. Source files are
             // compared with the project afterwards.
             let _ = Command::new("/bin/cp")
@@ -207,7 +223,11 @@ impl Shell {
                 .stderr(Stdio::null())
                 .status();
             if !copy.is_dir() {
-                return Err("Salinan uji tidak dapat dibuat.".into());
+                return Err(t!(
+                    "Salinan uji tidak dapat dibuat.",
+                    "The test copy cannot be created."
+                )
+                .into());
             }
             self.ready = true;
         }
@@ -264,7 +284,12 @@ impl Shell {
             cmd.process_group(0);
         }
         let start = Instant::now();
-        let mut child = cmd.spawn().map_err(|_| "Perintah tidak dapat dimulai.")?;
+        let mut child = cmd.spawn().map_err(|_| {
+            t!(
+                "Perintah tidak dapat dimulai.",
+                "The command cannot be started."
+            )
+        })?;
         let readers = [
             child
                 .stdout
@@ -283,9 +308,9 @@ impl Shell {
                 Err(_) => break None,
             }
             if stop.load(Ordering::SeqCst) {
-                ended = Some("Dihentikan pengguna.");
+                ended = Some(t!("Dihentikan pengguna.", "Stopped by the user."));
             } else if start.elapsed() > limit {
-                ended = Some("Batas waktu habis.");
+                ended = Some(t!("Batas waktu habis.", "Timed out."));
             }
             if ended.is_some() {
                 kill(&mut child);

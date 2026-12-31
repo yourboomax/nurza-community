@@ -26,6 +26,7 @@ struct Place {
     home: PathBuf,
 }
 fn place() -> Place {
+    nurza_cli::lang::set_here(nurza_cli::lang::Lang::Id);
     let keep = tempfile::tempdir().unwrap();
     let base = keep.path().canonicalize().unwrap();
     let (home, root) = (base.join("home"), base.join("home/work/app"));

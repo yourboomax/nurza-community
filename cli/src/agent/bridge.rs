@@ -2,6 +2,7 @@
 //! agent in its own panel. Every check stays in this process: the editor only
 //! displays steps and returns the user's answers.
 use super::{Agent, Brain, Choice, Mode, Screen, project::Pending, ui::lines};
+use crate::t;
 use crate::{Outcome, clean};
 use serde_json::{Value, json};
 use std::{
@@ -73,35 +74,55 @@ pub struct Inbox {
     messages: Receiver<Message>,
     halts: Arc<AtomicUsize>,
 }
+/// Sends messages to a `Panel`. Stop and Close take effect at once, also while
+/// a command or request runs.
+#[derive(Clone)]
+pub struct Control {
+    send: Sender<Message>,
+    halts: Arc<AtomicUsize>,
+    stop: &'static AtomicBool,
+}
+impl Control {
+    /// False once the other side has ended.
+    pub fn send(&self, next: Message) -> bool {
+        if matches!(next, Message::Stop | Message::Close) {
+            // Count first. `begin` clears the flag and then reads the count.
+            self.halts.fetch_add(1, Ordering::SeqCst);
+            self.stop.store(true, Ordering::SeqCst);
+        }
+        self.send.send(next).is_ok()
+    }
+}
+pub fn pair(stop: &'static AtomicBool) -> (Control, Inbox) {
+    let (send, messages) = channel();
+    let halts = Arc::new(AtomicUsize::new(0));
+    let control = Control {
+        send,
+        halts: halts.clone(),
+        stop,
+    };
+    (control, Inbox { messages, halts })
+}
 /// Read on a separate thread so Stop works while a command or request runs.
 /// A closed or broken pipe also stops the work: nobody is left to approve it.
 pub fn listen(source: impl Read + Send + 'static, stop: &'static AtomicBool) -> Inbox {
-    let (send, messages) = channel();
-    let halts = Arc::new(AtomicUsize::new(0));
-    let count = halts.clone();
-    thread::spawn(move || read(source, stop, &count, &send));
-    Inbox { messages, halts }
-}
-fn read(source: impl Read, stop: &AtomicBool, halts: &AtomicUsize, send: &Sender<Message>) {
-    let mut source = BufReader::new(source);
-    loop {
-        let mut line = String::new();
-        let size = source.by_ref().take(LINE).read_line(&mut line);
-        let next = match size {
-            Ok(n) if n > 0 && line.ends_with('\n') => message(&line),
-            _ => None,
+    let (control, inbox) = pair(stop);
+    thread::spawn(move || {
+        let mut source = BufReader::new(source);
+        loop {
+            let mut line = String::new();
+            let next = match source.by_ref().take(LINE).read_line(&mut line) {
+                Ok(n) if n > 0 && line.ends_with('\n') => message(&line),
+                _ => None,
+            }
+            .unwrap_or(Message::Close);
+            let last = next == Message::Close;
+            if !control.send(next) || last {
+                return;
+            }
         }
-        .unwrap_or(Message::Close);
-        let last = next == Message::Close;
-        if last || next == Message::Stop {
-            // Count first. `begin` clears the flag and then reads the count.
-            halts.fetch_add(1, Ordering::SeqCst);
-            stop.store(true, Ordering::SeqCst);
-        }
-        if send.send(next).is_err() || last {
-            return;
-        }
-    }
+    });
+    inbox
 }
 
 pub struct Panel<W: Write> {
@@ -143,7 +164,7 @@ impl<W: Write> Panel<W> {
         next
     }
     /// Clear an old Stop, but keep one sent after the task that starts now.
-    fn begin(&self, stop: &AtomicBool) {
+    pub fn begin(&self, stop: &AtomicBool) {
         stop.store(false, Ordering::SeqCst);
         if self.inbox.halts.load(Ordering::SeqCst) > 0 {
             stop.store(true, Ordering::SeqCst);
@@ -193,7 +214,10 @@ impl<W: Write> Screen for Panel<W> {
             after.map(std::str::from_utf8).transpose(),
         ) {
             (Ok(before), Ok(after)) => self.diff(name, before, after, 400),
-            _ => self.note(&format!("Berkas biner {name}")),
+            _ => self.note(&t!(
+                format!("Berkas biner {name}"),
+                format!("Binary file {name}")
+            )),
         }
     }
     fn command(&mut self, command: &str, reason: &str, elevated: bool) {
@@ -251,7 +275,7 @@ pub fn serve<W: Write>(
                 working.store(false, Ordering::SeqCst);
                 let changed = agent.project.changed();
                 panel.emit(
-                    json!({"type":"done","ok":result.is_ok(),"message":result.err(),
+                    json!({"type":"done","ok":result.is_ok(),"message":result.err().map(crate::lang::tr),
                     "changed":changed,"mode":mode_name(agent.mode)}),
                 );
                 if result == Err(crate::LOGIN) {

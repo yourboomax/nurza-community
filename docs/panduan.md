@@ -50,7 +50,13 @@ Pilih **NURZA: Ubah kode pilihan** untuk meninjau perubahan. Klik **Terapkan** h
 
 ## Terminal
 
-[Pasang CLI](../cli/README.md#install) dengan satu perintah, lalu ketik `nurza` di folder proyek. Browser terbuka untuk masuk. Cocokkan kodenya dan klik **Izinkan**. Gunakan `nurza ask --preview` untuk memeriksa teks tanpa mengirimnya.
+[Pasang CLI](../cli/README.md#install) dengan satu perintah, lalu ketik `nurza` di folder proyek. Tekan Enter di layar masuk untuk membuka browser. Cocokkan kodenya dan klik **Izinkan**. Gunakan `nurza ask --preview` untuk memeriksa teks tanpa mengirimnya.
+
+### Layar dan bahasa terminal
+
+`nurza` dan `nurza chat` membuka layar tersendiri. Ketik `/` untuk daftar perintah, Ctrl+J untuk baris baru, Esc untuk berhenti, dan `/exit` untuk kembali ke terminal. Pakai `nurza --plain` atau `nurza chat --plain` untuk tampilan lama.
+
+Wilayah Indonesia memakai bahasa Indonesia. Wilayah lain memakai bahasa Inggris. Pendeteksian hanya menggunakan pengaturan perangkat, tanpa IP atau GPS. Ketik `nurza lang` untuk memeriksa bahasa, `nurza lang en` atau `nurza lang id` untuk menyimpan pilihan, dan `nurza lang auto` untuk kembali mengikuti wilayah. `nurza --lang en chat` hanya berlaku sekali. Ini mengubah antarmuka CLI, bukan isi kode atau bahasa jawaban AI.
 
 ### Agen di proyek
 

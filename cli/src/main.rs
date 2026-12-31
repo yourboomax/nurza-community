@@ -2,7 +2,9 @@ mod agent_cli;
 mod api;
 mod screen;
 mod store;
+mod tui;
 use api::{Api, Link};
+use nurza_cli::{CANCEL, OUTPUT, lang, t};
 use nurza_cli::{CONFIRM, LOGIN, Outcome, SIZE, keys, prompt};
 use screen::{attended, show, tell, visible};
 use std::{
@@ -22,6 +24,9 @@ Inisiatif UNH IT Center, Universitas Nurdin Hamzah
   nurza \"tugas\"              Kerjakan satu tugas
   nurza --auto \"tugas\"       Edit otomatis, perintah di salinan uji (macOS)
   nurza --edit | --plan      Edit otomatis saja, atau hanya buat rencana
+  nurza --plain              Tanpa layar penuh
+  nurza --lang id|en         Pilih bahasa untuk sekali pakai
+  nurza lang id|en|auto      Simpan pilihan atau ikuti wilayah perangkat
   nurza undo                 Kembalikan perubahan sesi agen terakhir
 
   nurza chat                 Tanya jawab tanpa membaca folder
@@ -39,13 +44,49 @@ Agen membaca folder, mengubah berkas dan menjalankan perintah setelah kamu
 menyetujui folder dan sesuai mode. Bagian kode yang dibaca dikirim ke NURZA
 dan penyedia modelnya. https://github.com/yourboomax/nurza-community"
 );
-const OUTPUT: &str = "Keluaran terminal tidak tersedia.";
-const CANCEL: &str = "Dibatalkan. Tidak ada teks yang dikirim.";
+const HELP_EN: &str = concat!(
+    "NURZA ",
+    env!("CARGO_PKG_VERSION"),
+    r#" · Terminal coding agent
+UNH IT Center initiative, Universitas Nurdin Hamzah
+
+  nurza                      Open the agent here, or chat at home
+  nurza "task"               Work on a task
+  nurza --auto "task"        Apply edits; sandboxed commands on macOS
+  nurza --edit | --plan      Apply edits only, or just plan
+  nurza --plain              Use a line-by-line display
+  nurza --lang id|en         Choose a language for one run
+  nurza lang id|en|auto      Save a preference or use your region
+  nurza undo                 Restore the last agent session
+  nurza chat                 Ask without reading a project
+  nurza ask "question"       Ask once, optionally with piped input
+  nurza ask --preview "…"    Preview without sending
+  nurza edit                 Edit a selection in VS Code
+  nurza login                Sign in via browser (--no-browser for SSH)
+  nurza status               Check your connection
+  nurza logout               Sign out and revoke access
+  nurza update               Install the latest version
+  nurza --version
+
+After you approve a folder, the agent can read files, edit and run commands
+according to the mode. Selected code goes to NURZA and its model provider.
+https://github.com/yourboomax/nurza-community"#
+);
 fn info(link: &Link) {
     println!(
-        "NURZA CLI · {} · Terhubung hingga {}",
-        &link.id[..6],
-        link.expires
+        "{}",
+        t!(
+            format!(
+                "NURZA CLI · {} · Terhubung hingga {}",
+                &link.id[..6],
+                link.expires
+            ),
+            format!(
+                "NURZA CLI · {} · Connected until {}",
+                &link.id[..6],
+                link.expires
+            )
+        )
     )
 }
 /// The saved sign-in, checked with the service. Removes one that has ended.
@@ -68,7 +109,10 @@ fn connect(api: &Api, show: impl FnOnce(&str)) -> Outcome<(String, Link)> {
     let finish = || -> Outcome<Link> {
         let link = api.session(&token)?;
         if store::load()?.is_some() {
-            return Err("Sambungan lain sudah aktif. Periksa 'nurza status'.");
+            return Err(t!(
+                "Sambungan lain sudah aktif. Periksa 'nurza status'.",
+                "Another connection is already active. Check 'nurza status'."
+            ));
         }
         store::save(&token)?;
         Ok(link)
@@ -82,7 +126,7 @@ fn connect(api: &Api, show: impl FnOnce(&str)) -> Outcome<(String, Link)> {
     }
 }
 /// A browser on this computer that the user can see.
-fn has_browser() -> bool {
+pub fn has_browser() -> bool {
     let set = |name: &str| env::var_os(name).is_some_and(|v| !v.is_empty());
     if set("SSH_CONNECTION") || set("SSH_TTY") {
         return false;
@@ -91,22 +135,50 @@ fn has_browser() -> bool {
 }
 fn sign_in(api: &Api, browser: bool) -> Outcome<(String, Link)> {
     if !visible() {
-        return Err("Login butuh terminal. Jalankan 'nurza login' langsung di terminal.");
+        return Err(t!(
+            "Login butuh terminal. Jalankan 'nurza login' langsung di terminal.",
+            "Sign-in needs a terminal. Run 'nurza login' directly in one."
+        ));
     }
     let result = connect(api, |code| {
         // The code is only filled in. The user still compares and approves it.
         let address = format!("{CONFIRM}/{code}");
         let opened = browser && has_browser() && open::that_detached(&address).is_ok();
-        tell(&format!(
-            "\nMasuk ke NURZA\n\n  {}\n  {address}\n\n  Kode  {code}\n\nCocokkan kodenya di browser, lalu klik Izinkan. Berlaku 5 menit.\nJangan bagikan kode ini. Ctrl+C untuk batal.\n",
-            if opened {
-                "Browser dibuka. Jika tidak muncul, buka:"
-            } else {
-                "Buka alamat ini di browser:"
-            }
+        tell(&t!(
+            format!(
+                "\nMasuk ke NURZA\n\n  {}\n  {address}\n\n  Kode  {code}\n\nCocokkan kodenya di browser, lalu klik Izinkan. Berlaku 5 menit.\nJangan bagikan kode ini. Ctrl+C untuk batal.\n",
+                if opened {
+                    t!(
+                        "Browser dibuka. Jika tidak muncul, buka:",
+                        "Your browser was opened. If nothing appears, open:"
+                    )
+                } else {
+                    t!(
+                        "Buka alamat ini di browser:",
+                        "Open this address in a browser:"
+                    )
+                }
+            ),
+            format!(
+                "\nSign in to NURZA\n\n  {}\n  {address}\n\n  Code  {code}\n\nCompare the code in your browser, then choose Izinkan (Allow). Valid for 5 minutes.\nDo not share this code. Ctrl+C to cancel.\n",
+                if opened {
+                    t!(
+                        "Browser dibuka. Jika tidak muncul, buka:",
+                        "Your browser was opened. If nothing appears, open:"
+                    )
+                } else {
+                    t!(
+                        "Buka alamat ini di browser:",
+                        "Open this address in a browser:"
+                    )
+                }
+            )
         ));
     })?;
-    tell(&format!("Berhasil masuk · {}\n", &result.1.id[..6]));
+    tell(&t!(
+        format!("Berhasil masuk · {}\n", &result.1.id[..6]),
+        format!("Signed in · {}\n", &result.1.id[..6])
+    ));
     Ok(result)
 }
 /// Continue with the saved sign-in, or start one right away.
@@ -124,7 +196,13 @@ fn login(browser: bool) -> Outcome<()> {
     match current(&api)? {
         Some((_, link)) => {
             info(&link);
-            println!("Sudah masuk. Jalankan 'nurza logout' untuk mengganti akun.");
+            println!(
+                "{}",
+                t!(
+                    "Sudah masuk. Jalankan 'nurza logout' untuk mengganti akun.",
+                    "Already signed in. Run 'nurza logout' to switch accounts."
+                )
+            );
         }
         None => {
             sign_in(&api, browser)?;
@@ -144,12 +222,13 @@ fn logout() -> Outcome<()> {
         if let Err(message) = revoked
             && message != LOGIN
         {
-            return Err(
+            return Err(t!(
                 "Akses lokal dihapus. Cabut sambungan CLI di Pengaturan NURZA melalui web.",
-            );
+                "Local access was removed. Revoke the CLI connection in NURZA settings on the web."
+            ));
         }
     }
-    println!("NURZA CLI telah keluar.");
+    println!("{}", t!("NURZA CLI telah keluar.", "NURZA CLI signed out."));
     Ok(())
 }
 /// Run the published installer again. It verifies the download itself.
@@ -174,16 +253,26 @@ fn update() -> Outcome<()> {
         let folder = folder.to_string_lossy().into_owned();
         installer.env("NURZA_INSTALL_DIR", folder.trim_start_matches(r"\\?\"));
     }
+    installer.env("NURZA_LANG", t!("id", "en"));
     match installer.status() {
         Ok(status) if status.success() => Ok(()),
-        _ => Err("Pembaruan gagal. Versi lama tetap terpasang."),
+        _ => Err(t!(
+            "Pembaruan gagal. Versi lama tetap terpasang.",
+            "The update failed. The old version is still installed."
+        )),
     }
 }
 fn confirm() -> Outcome<()> {
     if !visible() {
-        return Err("Tinjau dengan --preview. Gunakan --yes untuk mengonfirmasi stdin.");
+        return Err(t!(
+            "Tinjau dengan --preview. Gunakan --yes untuk mengonfirmasi stdin.",
+            "Review with --preview. Use --yes to confirm stdin."
+        ));
     }
-    show("Kirim cuplikan di atas ke NURZA? [y/N] ");
+    show(t!(
+        "Kirim cuplikan di atas ke NURZA? [y/N] ",
+        "Send the snippet above to NURZA? [y/N] "
+    ));
     let path = if cfg!(windows) { "CONIN$" } else { "/dev/tty" };
     let tty = File::open(path).map_err(|_| CANCEL)?;
     keys::steady(&tty);
@@ -211,16 +300,21 @@ fn consent(mut input: impl BufRead) -> Outcome<()> {
 const EDIT: &str = "vscode://yourboomax.nurza/edit";
 fn edit(args: &[String], launch: impl FnOnce(&str) -> io::Result<()>) -> Outcome<()> {
     if !args.is_empty() {
-        return Err(
+        return Err(t!(
             "Gunakan 'nurza edit' tanpa argumen. Pilih kode dan tulis instruksi di VS Code.",
-        );
+            "Use 'nurza edit' without arguments. Select code in VS Code."
+        ));
     }
-    launch(EDIT).map_err(
-        |_| "Tidak bisa membuka VS Code. Gunakan perintah 'NURZA: Ubah kode pilihan' di editor.",
-    )?;
-    tell(
+    launch(EDIT).map_err(|_| {
+        t!(
+            "Tidak bisa membuka VS Code. Gunakan perintah 'NURZA: Ubah kode pilihan' di editor.",
+            "Cannot open VS Code. Use the command 'NURZA: Ubah kode pilihan' in the editor."
+        )
+    })?;
+    tell(t!(
         "Lanjutkan di VS Code dengan ekstensi NURZA. Jika tidak muncul, pilih kode lalu jalankan 'NURZA: Ubah kode pilihan'.",
-    );
+        "Continue in VS Code with the NURZA extension. If nothing appears, select code and run 'NURZA: Ubah kode pilihan'."
+    ));
     Ok(())
 }
 
@@ -248,13 +342,19 @@ fn ask(args: &[String]) -> Outcome<()> {
             "--yes" if options => yes = true,
             "--" if options => options = false,
             option if options && option.starts_with('-') => {
-                return Err("Opsi tidak dikenal. Lihat 'nurza --help'.");
+                return Err(t!(
+                    "Opsi tidak dikenal. Lihat 'nurza --help'.",
+                    "Unknown option. See 'nurza --help'."
+                ));
             }
             _ => words.push(arg.as_str()),
         }
     }
     if words.is_empty() {
-        return Err("Contoh: nurza ask \"Apa arti borrowing di Rust?\"");
+        return Err(t!(
+            "Contoh: nurza ask \"Apa arti borrowing di Rust?\"",
+            "Example: nurza ask \"What is borrowing in Rust?\""
+        ));
     }
     let mut snippet = String::new();
     if !io::stdin().is_terminal() {
@@ -262,7 +362,12 @@ fn ask(args: &[String]) -> Outcome<()> {
             .lock()
             .take((SIZE * 4 + 1) as u64)
             .read_to_string(&mut snippet)
-            .map_err(|_| "Gunakan teks UTF-8 hingga 16.000 karakter.")?;
+            .map_err(|_| {
+                t!(
+                    "Gunakan teks UTF-8 hingga 16.000 karakter.",
+                    "Use UTF-8 text of up to 16,000 characters."
+                )
+            })?;
     }
     let input = (!snippet.is_empty()).then_some(snippet.as_str());
     let value = prompt(&words.join(" "), input)?;
@@ -271,17 +376,29 @@ fn ask(args: &[String]) -> Outcome<()> {
         return Ok(());
     }
     if input.is_some() && !yes {
-        tell(&format!("── Pratinjau ──\n{value}\n───────────────"));
+        tell(&t!(
+            format!("── Pratinjau ──\n{value}\n───────────────"),
+            format!("── Preview ──\n{value}\n─────────────")
+        ));
         confirm()?
     }
     send(&value)
 }
-fn chat() -> Outcome<()> {
+fn chat(plain: bool) -> Outcome<()> {
     if !attended() {
-        return Err("Gunakan 'nurza ask' dengan pertanyaan untuk menerima stdin.");
+        return Err(t!(
+            "Gunakan 'nurza ask' dengan pertanyaan untuk menerima stdin.",
+            "Use 'nurza ask' with a question to read stdin."
+        ));
+    }
+    if !plain && io::stdout().is_terminal() && tui::supported() {
+        return agent_cli::chat();
     }
     signed_in(&Api::new()?)?;
-    tell("Setiap pertanyaan memakai chat sementara baru. Ketik /exit untuk keluar.");
+    tell(t!(
+        "Setiap pertanyaan memakai chat sementara baru. Ketik /exit untuk keluar.",
+        "Each question starts a new temporary chat. Type /exit to leave."
+    ));
     loop {
         show("nurza › ");
         let mut s = String::new();
@@ -293,24 +410,50 @@ fn chat() -> Outcome<()> {
         }
         match prompt(s.trim(), None).and_then(|q| send(&q)) {
             Err(err) if err == LOGIN => return Err(err),
-            Err(err) => tell(err),
+            Err(err) => tell(lang::tr(err)),
             Ok(()) => {}
         }
     }
 }
 fn run() -> Outcome<()> {
-    let a: Vec<_> = env::args().skip(1).collect();
+    let mut a: Vec<_> = env::args().skip(1).collect();
+    if a.first().is_some_and(|s| s == "--lang") {
+        let choice = a
+            .get(1)
+            .and_then(|v| lang::parse(v))
+            .ok_or("nurza --lang id | en")?;
+        lang::set(choice);
+        a.drain(..2);
+    }
+    if a.first().is_some_and(|s| s == "lang") {
+        match a.get(1).map(String::as_str) {
+            None => (),
+            Some(name) if a.len() == 2 => {
+                let choice = if name == "auto" {
+                    None
+                } else {
+                    Some(lang::parse(name).ok_or("nurza lang id | en | auto")?)
+                };
+                lang::save(choice).map_err(|_| {
+                    t!(
+                        "Pilihan bahasa gagal disimpan.",
+                        "Could not save the language setting."
+                    )
+                })?;
+            }
+            _ => return Err("nurza lang id | en | auto"),
+        }
+        println!("{}", t!("Bahasa Indonesia (id)", "English (en)"));
+        return Ok(());
+    }
     let rest = a.get(1..).unwrap_or_default();
     match a.first().map(String::as_str) {
-        None if attended() && agent_cli::at_home() => {
-            tell(
-                "Ini bukan folder proyek, jadi NURZA membuka tanya jawab. Untuk agen, jalankan 'nurza' di folder proyek.",
-            );
-            chat()
-        }
+        None if attended() && agent_cli::at_home() => chat(false),
+        Some("--plain") if rest.is_empty() && agent_cli::at_home() => chat(true),
+        Some("chat") if rest == ["--plain"] => chat(true),
         None => agent_cli::agent(&[]),
         Some("-h" | "help" | "--help") => {
-            println!("{HELP}");
+            println!("{}", t!(HELP, HELP_EN));
             Ok(())
         }
         Some("-V" | "--version") => {
@@ -321,12 +464,15 @@ fn run() -> Outcome<()> {
             [] => login(true),
             [one] if one == "--open" => login(true),
             [one] if one == "--no-browser" => login(false),
-            _ => Err("Gunakan 'nurza login' atau 'nurza login --no-browser'."),
+            _ => Err(t!(
+                "Gunakan 'nurza login' atau 'nurza login --no-browser'.",
+                "Use 'nurza login' or 'nurza login --no-browser'."
+            )),
         },
         Some("status") if rest.is_empty() => status(),
         Some("logout") if rest.is_empty() => logout(),
         Some("update") if rest.is_empty() => update(),
-        Some("chat") if rest.is_empty() => chat(),
+        Some("chat") if rest.is_empty() => chat(false),
         Some("ask") => ask(rest),
         Some("agent") => agent_cli::agent(rest),
         Some("undo") => agent_cli::undo(rest),
@@ -336,7 +482,10 @@ fn run() -> Outcome<()> {
         Some(first) if first.starts_with("--") || first.trim().contains(' ') => {
             agent_cli::agent(&a)
         }
-        _ => Err("Perintah tidak dikenal. Lihat 'nurza --help'."),
+        _ => Err(t!(
+            "Perintah tidak dikenal. Lihat 'nurza --help'.",
+            "Unknown command. See 'nurza --help'."
+        )),
     }
 }
 fn main() -> ExitCode {
@@ -346,7 +495,7 @@ fn main() -> ExitCode {
     match run() {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
-            tell(&format!("NURZA · {e}"));
+            tell(&format!("NURZA · {}", lang::tr(e)));
             ExitCode::FAILURE
         }
     }
