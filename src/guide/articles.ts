@@ -544,9 +544,19 @@ function content(language: Language) {
         },
         {
           id: 'preview', heading: t('Melihat situs lokal dengan /preview', 'Preview a local site with /preview'),
-          body: t('Sejak NURZA CLI 0.6.1, buka agen di folder proyek yang berisi index.html. Ketik /preview dan buka alamat 127.0.0.1 beserta nomor port yang muncul. Anda bisa langsung memberi tugas berikutnya. Untuk melihat hasil edit, jalankan /preview lagi dan muat ulang browser.', 'Since NURZA CLI 0.6.1, open the agent in a folder with an index.html. Type /preview and open the 127.0.0.1 address with the displayed port. You can give the agent another task right away. To see changes, run /preview again and refresh your browser.'),
-          commands: [[t('Buka atau perbarui', 'Open or refresh'),'/preview'],[t('Hentikan', 'Stop'),'/preview stop']],
-          steps: [t('Pratinjau menyajikan HTML dan aset statis hingga 64 MiB. Gunakan berkas tepercaya yang aman ditampilkan di browser. Aplikasi lain di komputer ini dapat mengaksesnya.', 'The preview serves up to 64 MiB of static HTML and web assets. Use trusted files intended for the browser. Other apps on this computer can access it.'),t('Jika agen mengusulkan server Python sederhana, periksa permintaan izin pratinjau. NURZA memilih port lain jika port tujuan sudah terpakai. Pindah proyek atau keluar dari CLI juga menghentikan pratinjau.', 'If the agent suggests a simple Python file server, review the preview permission request. NURZA picks a different port if the requested one is busy. Changing projects or exiting the CLI also stops the preview.')],
+          body: t('Buka nurza di folder aplikasi. Jalankan /preview dan buka alamat 127.0.0.1 beserta port yang ditampilkan. Anda bisa langsung memberi tugas berikutnya. Mulai CLI 0.8 Beta, Anda juga bisa mengetik “jalankan lokal saya mau lihat”.', 'Open nurza in the app folder. Run /preview and open the displayed 127.0.0.1 address with its port. You can give the agent another task right away. Starting with CLI 0.8 Beta, you can also type “run locally”.'),
+          commands: [
+            [t('Buka atau perbarui', 'Open or refresh'), '/preview'],
+            [t('Lihat alamat', 'Show address'), '/preview status'],
+            [t('Periksa log', 'Check logs'), '/preview logs'],
+            [t('Hentikan', 'Stop'), '/preview stop'],
+          ],
+          steps: [
+            t('CLI 0.8 Beta mengenali Laravel, React, Vue dan Svelte dengan Vite, Next.js, Astro, Angular, Django dan PHP dengan public/index.php. Pasang dependensi proyek terlebih dahulu.', 'CLI 0.8 Beta detects Laravel, React, Vue and Svelte with Vite, Next.js, Astro, Angular, Django and PHP with public/index.php. Install your project dependencies first.'),
+            t('Untuk Laravel dengan Vite, periksa kedua perintah lalu buka alamat Laravel. Kode berjalan dengan akses akun Anda dan dapat membaca .env atau memakai basis data. Beri izin hanya untuk proyek tepercaya.', 'For Laravel with Vite, review both commands and open the Laravel address. Code runs with your account access and can read .env or use a database. Only approve trusted projects.'),
+            t('Sejak 0.6.1, situs statis memakai salinan index.html dan aset web hingga 64 MiB. Jalankan /preview lagi setelah mengedit, lalu muat ulang browser.', 'Since 0.6.1, static sites use a snapshot of index.html and up to 64 MiB of web assets. Run /preview again after edits, then reload the browser.'),
+            t('NURZA memilih port lain jika port tujuan sibuk. Aplikasi lain di komputer ini bisa membuka alamat lokal. Pindah proyek atau keluar dari CLI juga menghentikan pratinjau.', 'NURZA picks another port if the requested port is busy. Other apps on your computer can access the local address. Switching projects or exiting the CLI also stops the preview.'),
+          ],
         },
         {
           id: 'proyek', heading: t('Dari chat ke folder proyek', 'From chat to a project folder'),

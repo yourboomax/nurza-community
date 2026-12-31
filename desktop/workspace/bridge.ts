@@ -7,6 +7,7 @@ export type Folder = {
   path: string
   sandbox: boolean
   site?: string | null
+  framework?: string | null
   changed: string[]
   undo: string[]
 }
@@ -18,6 +19,7 @@ export type Action =
         | 'closeFolder'
         | 'openPreview'
         | 'stopPreview'
+        | 'previewLogs'
         | 'connect'
         | 'disconnect'
         | 'refresh'
@@ -64,6 +66,7 @@ export type Response =
   | { type: 'preview'; name: string; text: string }
   | { type: 'pair'; code: string }
   | { type: 'usage'; text: string }
+  | { type: 'previewLogs'; text: string }
   | { type: 'clear'; folderChanged?: boolean }
   | { type: 'idle'; ok: boolean; stopped: boolean }
   | { type: 'textEnd' }

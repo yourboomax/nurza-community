@@ -989,21 +989,22 @@ fn preview_addr(message: &str) -> &str {
         .unwrap()
         .trim_end_matches('/')
 }
+// A socket close can take a moment to reach the loopback interface when
+// unrelated tests are spawning processes in parallel.
+fn assert_stopped(addr: &str) {
+    let until = Instant::now() + Duration::from_secs(2);
+    while std::net::TcpStream::connect(addr).is_ok() {
+        assert!(
+            Instant::now() < until,
+            "preview is still accepting connections"
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
 #[test]
 fn agent_static_preview_handles_a_busy_port_and_accepts_followups() {
-    use std::net::{TcpListener, TcpStream};
-    // A socket close can take a moment to reach the loopback interface when
-    // unrelated tests are spawning processes in parallel.
-    fn assert_stopped(addr: &str) {
-        let until = Instant::now() + Duration::from_secs(2);
-        while TcpStream::connect(addr).is_ok() {
-            assert!(
-                Instant::now() < until,
-                "preview is still accepting connections"
-            );
-            std::thread::sleep(Duration::from_millis(20));
-        }
-    }
+    use std::net::TcpListener;
     let p = place();
     fs::write(p.root.join("index.html"), "<h1>First draft</h1>").unwrap();
     fs::write(p.root.join("site style.css"), "body{color:red}").unwrap();
@@ -1524,3 +1525,6 @@ fn old_conversations_of_any_sign_in_expire() {
     assert!(other.exists() && outside.exists());
     assert_eq!(a.conversations().unwrap().len(), 1);
 }
+
+#[path = "agent/development.rs"]
+mod development;

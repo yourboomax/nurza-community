@@ -11,7 +11,7 @@ use std::{
         atomic::{AtomicUsize, Ordering},
         mpsc::{Receiver, channel},
     },
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 fn control() -> (Arc<Control>, Receiver<Value>) {
@@ -339,6 +339,19 @@ fn a_real_test_command_runs_only_when_allowed_and_elevated_refusal_does_not_writ
     }
 }
 
+// A socket close can take a moment to reach the loopback interface when
+// unrelated tests are spawning processes in parallel.
+fn assert_stopped(addr: &str) {
+    let until = Instant::now() + Duration::from_secs(2);
+    while std::net::TcpStream::connect(addr).is_ok() {
+        assert!(
+            Instant::now() < until,
+            "preview is still accepting connections"
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
 #[test]
 fn static_preview_lives_only_for_the_current_project_and_never_uses_a_model_address() {
     let (c, rx) = control();
@@ -358,16 +371,84 @@ fn static_preview_lives_only_for_the_current_project_and_never_uses_a_model_addr
     let opened = perform(&mut s, &rx, start(), &[]);
     let url = s.folder().unwrap().preview_url().unwrap().to_owned();
     assert!(url.starts_with("http://127.0.0.1:"));
-    assert!(opened.iter().any(|evt| evt["folder"]["site"] == url));
+    assert!(
+        opened
+            .iter()
+            .any(|evt| evt["folder"]["site"] == url && evt["folder"]["framework"].is_null())
+    );
     let address = url.trim_start_matches("http://").trim_end_matches('/');
-    let connect = || std::net::TcpStream::connect(address);
-    assert!(connect().is_ok());
-    perform(&mut s, &rx, Action::StopPreview, &[]);
-    assert!(connect().is_err());
+    assert!(std::net::TcpStream::connect(address).is_ok());
+    let stopped = perform(&mut s, &rx, Action::StopPreview, &[]);
+    assert!(
+        stopped
+            .iter()
+            .any(|e| e["type"] == "state" && e["folder"]["site"].is_null())
+    );
+    assert_stopped(address);
     assert!(s.folder().unwrap().preview_url().is_none());
     perform(&mut s, &rx, start(), &[]);
     perform(&mut s, &rx, Action::New, &[]);
     assert!(s.folder().unwrap().preview_url().is_none());
+}
+
+#[test]
+fn a_vite_project_with_index_html_requires_an_explicit_command_review() {
+    let (c, rx) = control();
+    let mut s = demo(&c);
+    perform(&mut s, &rx, Action::Pick, &[true]);
+    let root = s.folder().unwrap().project.root.clone();
+    fs::write(root.join("index.html"), "Demo").unwrap();
+    fs::write(root.join("package.json"), r#"{"scripts":{"dev":"vite"}}"#).unwrap();
+    fs::create_dir_all(root.join("node_modules/vite/bin")).unwrap();
+    fs::write(
+        root.join("node_modules/vite/bin/vite.js"),
+        r#"
+const arg = name => process.argv[process.argv.indexOf(name) + 1]
+require('node:http').createServer((_, response) => response.end('Demo'))
+  .listen(Number(arg('--port')), arg('--host'), () => console.log('demo-running'))
+"#,
+    )
+    .unwrap();
+    let denied = perform(
+        &mut s,
+        &rx,
+        Action::StartPreview {
+            mode: "auto".into(),
+        },
+        &[false],
+    );
+    let review = denied.iter().find(|e| e["type"] == "review").unwrap();
+    assert_eq!(review["detail"]["items"][0]["elevated"], true);
+    assert!(
+        review["detail"]["items"][0]["command"]
+            .as_str()
+            .unwrap()
+            .contains("--host 127.0.0.1")
+    );
+    assert!(s.folder().unwrap().preview_url().is_none());
+    let approved = perform(
+        &mut s,
+        &rx,
+        Action::StartPreview {
+            mode: "edit".into(),
+        },
+        &[true],
+    );
+    let url = s.folder().unwrap().preview_url().unwrap().to_owned();
+    assert!(
+        approved
+            .iter()
+            .any(|e| e["folder"]["site"] == url && e["folder"]["framework"] == "Vite")
+    );
+    let address = url.trim_start_matches("http://").trim_end_matches('/');
+    assert!(std::net::TcpStream::connect(address).is_ok());
+    let log = perform(&mut s, &rx, Action::PreviewLogs, &[]);
+    assert!(log.iter().any(
+        |e| e["type"] == "previewLogs" && e["text"].as_str().unwrap().contains("demo-running")
+    ));
+    perform(&mut s, &rx, Action::CloseFolder, &[]);
+    assert!(s.agent.is_none());
+    assert_stopped(address);
 }
 
 struct Refactor(Cell<bool>);

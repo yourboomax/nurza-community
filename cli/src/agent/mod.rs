@@ -1,6 +1,8 @@
 //! The agent loop. The service proposes a step, this process checks it, asks
 //! when needed, runs it and returns the result until the task is finished.
 pub mod bridge;
+mod development;
+pub use development::{PreviewAction, stop_previews_on_exit};
 pub mod guard;
 pub mod mcp;
 mod preview;
@@ -174,6 +176,7 @@ pub struct Agent<'a> {
     stop: &'a AtomicBool,
     pub pause: Duration,
     preview: Option<preview::Preview>,
+    development: development::Development,
     pub interactive_preview: bool,
 }
 impl<'a> Agent<'a> {
@@ -190,6 +193,7 @@ impl<'a> Agent<'a> {
             commands: HashSet::new(),
             pause: Duration::from_secs(3),
             preview: None,
+            development: development::Development::default(),
             interactive_preview: true,
         }
     }
@@ -444,6 +448,24 @@ impl<'a> Agent<'a> {
                 "Tulis tugas 1–20.000 karakter tanpa karakter tersembunyi.",
                 "Write a task of 1–20,000 characters without hidden characters."
             ));
+        }
+        if let Some(action) = PreviewAction::shortcut(request) {
+            if self.stop.load(Ordering::SeqCst) {
+                return Err(STOPPED);
+            }
+            // Handle this locally, without spending a model request or
+            // recording local preview output in the conversation.
+            return match self.preview_action(action, screen) {
+                Ok(note) => {
+                    screen.note(&note);
+                    Ok(())
+                }
+                Err(error) if self.stop.load(Ordering::SeqCst) || error == STOPPED => Err(STOPPED),
+                Err(error) => {
+                    screen.note(&error);
+                    Err(t!("Pratinjau tidak dimulai.", "Preview did not start."))
+                }
+            };
         }
         let start = self.history.len();
         self.history
@@ -782,12 +804,15 @@ impl<'a> Agent<'a> {
     }
     /// The address belongs to a live, local preview, never to a model reply.
     pub fn preview_url(&self) -> Option<&str> {
-        self.preview.as_ref().map(|preview| preview.url.as_str())
+        self.development
+            .url()
+            .or_else(|| self.preview.as_ref().map(|preview| preview.url.as_str()))
     }
 
     pub fn preview(&mut self, stop: bool) -> Result<String, String> {
         if stop {
-            return Ok(if self.preview.take().is_some() {
+            let active = self.development.stop();
+            return Ok(if self.preview.take().is_some() || active {
                 t!("Pratinjau dihentikan.", "Preview stopped.")
             } else {
                 t!("Tidak ada pratinjau aktif.", "No preview is running.")
@@ -797,15 +822,9 @@ impl<'a> Agent<'a> {
         self.start_preview(0)
     }
     fn start_preview(&mut self, port: u16) -> Result<String, String> {
-        if self.mode == Mode::Plan {
-            return Err(t!("Mode rencana hanya membaca.", "Plan mode only reads.").into());
-        }
-        if !self.interactive_preview {
-            return Err(t!(
-                "Buka nurza di folder proyek dan jalankan /preview.",
-                "Open nurza in the project folder and run /preview."
-            )
-            .into());
+        self.check_preview()?;
+        if self.development.url().is_some() {
+            return Err(development::stop_first());
         }
         let url = preview::Preview::start(&mut self.preview, &self.project, port)?;
         Ok(t!(
@@ -831,33 +850,9 @@ impl<'a> Agent<'a> {
             )
             .into());
         }
-        // Do not turn a proposed file server into a long-running shell command.
-        // Announce the built-in alternative and obtain a separate approval even
-        // when the agent may run ordinary commands automatically.
-        if let Some(port) = preview::python(command) {
-            let port = port?;
-            if !self.interactive_preview {
-                return Err(t!(
-                    "Untuk pratinjau, buka nurza dan ketik /preview.",
-                    "For a preview, open nurza and type /preview."
-                )
-                .into());
-            }
-            screen.note(t!("Pratinjau bawaan NURZA untuk index.html dan aset web. Python tidak akan dijalankan.", "Built-in NURZA preview of index.html and web assets. Python will not run."));
-            if self.confirm(
-                screen,
-                t!(
-                    "Tampilkan situs statis di 127.0.0.1 selama sesi ini?",
-                    "Serve the static site on 127.0.0.1 for this session?"
-                ),
-                None,
-            ) != Choice::Yes
-            {
-                return Err(t!("Pratinjau ditolak.", "Preview declined.").into());
-            }
-            let note = self.start_preview(port)?;
-            screen.note(&note);
-            return Ok(note);
+        // Known dev servers need a supervised lifetime, not a foreground shell.
+        if let Some(preview) = self.proposed_preview(command, screen) {
+            return preview;
         }
         // Without a sandbox, every command has the user's full access.
         let open = elevated || !self.shell.sandboxed();

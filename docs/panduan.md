@@ -99,7 +99,7 @@ Mulai dari versi 0.6.0, ketik `/folder ~/Projects/shop` di layar penuh atau `/fo
 | Perintah | Kegunaan |
 | --- | --- |
 | `/status` dan `/permissions` | Lihat versi, folder, mode, effort dan batas perintah. |
-| Sejak 0.6.1, `/preview` dan `/preview stop` | Tampilkan atau hentikan pratinjau situs statis dari folder proyek yang berisi `index.html`. |
+| `/preview` dan `/preview stop` | Jalankan dan hentikan pratinjau lokal. CLI 0.8 Beta juga mendukung Laravel, React dan framework lain. |
 | Sejak 0.7.0, `/resume` atau `nurza --resume` dari shell | Cari dan lanjutkan percakapan lama di folder ini. `nurza --continue` membuka yang terakhir. |
 | `/rename nama` | Beri nama percakapan ini. |
 | `/compact`, `/context` | Ringkas percakapan panjang, atau lihat seberapa penuh riwayatnya. |
@@ -114,11 +114,22 @@ Percakapan agen tersimpan di `~/.nurza/sessions` di komputermu, maksimal 30 per 
 
 Buka [Pengaturan → Penggunaan](https://nurza.ai.id/settings/usage). Batas agen adalah 300 permintaan per jam dan 1.200 per 24 jam per akun, bukan jumlah percakapan. Setiap periode dimulai dari permintaan pertama setelah reset. Satu tugas bisa memerlukan beberapa langkah. Ringkasan harian mencakup hari ini dan 29 hari sebelumnya (WIB), mulai sejak fitur diaktifkan. Token yang dilaporkan, estimasi, dan permintaan tanpa laporan dipisahkan. Ini bukan tagihan. Pemilik dan pengelola berwenang bisa melihat ringkasan, tanpa isi percakapan, kode, atau nama berkas.
 
-### Pratinjau situs statis
+### Jalankan aplikasi di komputer sendiri
 
-Ketik `/preview` di sesi agen. Buka alamat `http://127.0.0.1` dengan nomor port yang ditampilkan. Anda bisa langsung memberi tugas berikutnya. Setelah mengedit berkas, jalankan `/preview` lagi lalu muat ulang halaman di browser. Ketik `/preview stop` untuk menghentikan pratinjau. Pindah proyek atau keluar dari NURZA juga menutupnya.
+Pada CLI 0.8 Beta, buka `nurza` di folder aplikasi. Ketik **jalankan lokal saya mau lihat** atau `/preview`. Periksa perintah yang muncul dan izinkan jika Anda memercayai proyek tersebut. Buka alamat `http://127.0.0.1` beserta port yang diberikan. Anda bisa langsung melanjutkan percakapan.
 
-Jika agen mengusulkan `python3 -m http.server 8000`, NURZA meminta izin untuk memakai pratinjau bawaan. Jika port tersebut sudah dipakai, NURZA memilih port lain. Pratinjau hanya menyajikan salinan HTML dan aset web statis yang terlihat oleh proyek, maksimal 64 MiB. Aplikasi lain di komputer yang sama bisa mengaksesnya. Gunakan proyek tepercaya yang aman untuk ditampilkan di browser.
+- **Laravel** menjalankan PHP melalui Artisan. Jika proyek memakai `laravel-vite-plugin`, NURZA juga menjalankan Vite untuk aset React, Vue atau JavaScript. Buka alamat Laravel. Jika aset sudah dibangun dan Vite belum terpasang, NURZA bisa memakai `public/build/manifest.json`.
+- **React, Vue dan Svelte** dapat memakai Vite. NURZA juga mengenali Next.js, Astro, Angular dan Create React App.
+- **Django** memakai `manage.py` dan Python dari `.venv` atau `venv` jika tersedia. Untuk PHP biasa, letakkan titik masuk di `public/index.php`.
+- **HTML statis** memakai salinan `index.html` dan aset web hingga 64 MiB. Jalankan `/preview` lagi setelah mengedit, lalu muat ulang halaman. Gunakan `/preview static` untuk memilih mode ini secara langsung.
+
+Pasang dependensi proyek terlebih dahulu. Untuk Laravel, siapkan juga konfigurasi lokal, kunci aplikasi dan basis data yang diperlukan. NURZA tidak memasang paket atau menjalankan migrasi secara otomatis. Jika `public/hot` sudah ada, periksa apakah Vite sedang berjalan. NURZA memilih port lain jika port bawaan sedang dipakai.
+
+Untuk memeriksa hasil build yang sudah ada, minta agen menjalankan `vite preview`, `astro preview` atau `next start`. NURZA juga mengenali `npm run preview` dan `npm start` jika skripnya memanggil perintah tersebut. Perintah `/preview` sendiri memakai mode pengembangan.
+
+Ketik `/preview status` untuk melihat alamat, `/preview logs` untuk membaca keluaran server di perangkat, atau `/preview stop` untuk berhenti. Pindah folder dan keluar dari sesi juga menutup server. Tekan Esc untuk membatalkan proses mulai di layar penuh. NURZA menghentikan server yang belum membuka port dalam 20 detik.
+
+Server pengembangan berjalan di folder asli dengan hak akses akun Anda. Kode proyek bisa membaca `.env`, menulis berkas sementara, atau mengakses basis data. Aplikasi lain di komputer ini juga bisa membuka alamat lokal. Tinjau log sebelum membagikannya. Mode otomatis tetap meminta izin dan mode rencana tidak dapat memulai server.
 
 ### Alat MCP lokal
 

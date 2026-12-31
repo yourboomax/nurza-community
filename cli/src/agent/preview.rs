@@ -8,7 +8,7 @@ use std::{
     collections::HashMap,
     fs::File,
     io::{self, Read, Write},
-    net::{Ipv4Addr, TcpListener, TcpStream},
+    net::{Ipv4Addr, TcpListener, TcpStream, UdpSocket},
     path::Path,
     sync::{Arc, RwLock, mpsc},
     thread::{self, JoinHandle},
@@ -18,6 +18,36 @@ use std::{
 const MAX_BYTES: u64 = 64 * 1024 * 1024;
 type Files = HashMap<String, (&'static str, Vec<u8>)>;
 type Site = Arc<RwLock<Arc<Files>>>;
+
+// A framework needs the TCP socket released before it can bind. Hold the
+// matching loopback UDP port as a cross-process claim during that gap, so a
+// second NURZA session cannot mistake the first server for its own. No data
+// is sent or read on the claim. Static previews already own their TCP socket.
+pub(super) fn reserve(preferred: u16) -> io::Result<(TcpListener, UdpSocket)> {
+    let bind = |port| {
+        let claim = UdpSocket::bind((Ipv4Addr::LOCALHOST, port))?;
+        let listener = TcpListener::bind(claim.local_addr()?)?;
+        Ok((listener, claim))
+    };
+    let mut result = bind(preferred);
+    for _ in 0..12 {
+        if result.is_ok() {
+            break;
+        }
+        result = bind(0);
+    }
+    result
+}
+
+#[test]
+fn concurrent_preview_skips_the_port_being_handed_to_a_framework() {
+    let (listener, _claim) = reserve(0).unwrap();
+    let address = listener.local_addr().unwrap();
+    drop(listener);
+    let (other, _) = reserve(address.port()).unwrap();
+    assert_ne!(other.local_addr().unwrap(), address);
+    let _framework = TcpListener::bind(address).unwrap();
+}
 
 pub(super) struct Preview {
     pub(super) url: String,
@@ -168,8 +198,7 @@ impl Preview {
             *running.site.write().map_err(|_| error())? = files;
             return Ok(running.url.clone());
         }
-        let bind = |p| TcpListener::bind((Ipv4Addr::LOCALHOST, p));
-        let listener = bind(port).or_else(|_| bind(0)).map_err(|_| error())?;
+        let (listener, _) = reserve(port).map_err(|_| error())?;
         listener.set_nonblocking(true).map_err(|_| error())?;
         let addr = listener.local_addr().map_err(|_| error())?.to_string();
         let url = format!("http://{addr}/");

@@ -5,7 +5,7 @@ use super::{
     picker::{Pick, Picker},
     text::{ACCENT, BAD, GOOD, WARN, bold, dim, markdown, plain, width, wrap},
 };
-use nurza_cli::agent::{Choice, Effort, Mode, bridge::Message};
+use nurza_cli::agent::{Choice, Effort, Mode, PreviewAction, bridge::Message};
 use nurza_cli::t;
 use ratatui::{
     Frame,
@@ -38,7 +38,7 @@ const COMMANDS: [(&str, &str); 24] = [
     ("/export", "Simpan percakapan ke berkas Markdown"),
     ("/permissions", "Periksa akses dan persetujuan"),
     ("/mcp", "Status koneksi MCP"),
-    ("/preview", "Lihat index.html di browser · /preview stop"),
+    ("/preview", "Jalankan aplikasi lokal · status, logs, stop"),
     ("/auto", "Kerja sendiri, perintah di salinan uji"),
     ("/edit", "Edit otomatis, perintah ditanya"),
     ("/tanya", "Tanya sebelum mengubah atau menjalankan"),
@@ -65,7 +65,7 @@ const EN_COMMANDS: [(&str, &str); 24] = [
     ("/export", "Save the conversation as Markdown"),
     ("/permissions", "Check access and approvals"),
     ("/mcp", "MCP connection status"),
-    ("/preview", "Preview index.html locally · /preview stop"),
+    ("/preview", "Run a local app · status, logs, stop"),
     ("/auto", "Edit automatically and run sandboxed commands"),
     ("/edit", "Edit automatically, ask before commands"),
     ("/ask", "Ask before edits and commands"),
@@ -171,6 +171,7 @@ pub struct App {
     question: Option<Question>,
     busy: Option<Instant>,
     stopping: bool,
+    starting_preview: bool,
     usage: Option<UsagePopup>,
     usage_pending: bool,
     picker: Option<Picker>,
@@ -230,6 +231,7 @@ impl App {
             question: None,
             busy: None,
             stopping: false,
+            starting_preview: false,
             usage: None,
             usage_pending: false,
             picker: None,
@@ -452,6 +454,20 @@ impl App {
                     return self.next();
                 }
             }
+            "preview_done" => {
+                self.starting_preview = false;
+                self.leaving = None;
+                self.busy = None;
+                self.stopping = false;
+                self.question = None;
+                let msg = text(&event["text"]);
+                self.add(if event["ok"] == true {
+                    Item::Note(msg)
+                } else {
+                    Item::Problem(msg)
+                });
+                return self.next();
+            }
             "done" => {
                 self.leaving = None;
                 self.busy = None;
@@ -569,10 +585,24 @@ impl App {
     }
     fn start(&mut self, task: String) -> Action {
         self.add(Item::User(task.trim().into()));
+        if self.project
+            && let Some(action) = PreviewAction::shortcut(&task)
+        {
+            return self.preview(action);
+        }
         self.scroll = 0;
         self.doing = t!("Berpikir", "Thinking");
         self.busy = Some(Instant::now());
         Action::Send(Message::Task(task))
+    }
+    fn preview(&mut self, action: PreviewAction) -> Action {
+        self.scroll = 0;
+        if !matches!(action, PreviewAction::Status | PreviewAction::Logs) {
+            self.busy = Some(Instant::now());
+            self.starting_preview = action == PreviewAction::Start;
+            self.doing = t!("Pratinjau", "Preview");
+        }
+        Action::Send(Message::Preview(action))
     }
 
     pub fn paste(&mut self, text: &str) {
@@ -865,6 +895,16 @@ impl App {
         vec![]
     }
     fn activate(&mut self, name: &str) -> Vec<Action> {
+        if self.busy.is_some()
+            && let Some(action) = PreviewAction::parse(name)
+            && !(self.starting_preview && action == PreviewAction::Stop)
+        {
+            self.tell(t!(
+                "Tunggu hingga tugas selesai.",
+                "Wait for the task to finish."
+            ));
+            return vec![];
+        }
         // Keep the choice while connecting so Enter can retry it once ready.
         if matches!(
             name,
@@ -872,6 +912,9 @@ impl App {
                 | "/mcp"
                 | "/preview"
                 | "/preview stop"
+                | "/preview static"
+                | "/preview status"
+                | "/preview logs"
                 | "/resume"
                 | "/rename"
                 | "/compact"
@@ -895,8 +938,15 @@ impl App {
         if value.trim().is_empty() {
             return vec![];
         }
-        if self.project && value.trim_end_matches(' ') == "/preview stop" {
+        if self.starting_preview && PreviewAction::shortcut(&value) == Some(PreviewAction::Stop) {
             return self.activate("/preview stop");
+        }
+        if self.project && value.trim_start().starts_with("/preview ") {
+            if PreviewAction::parse(&value).is_some() {
+                return self.activate(value.trim());
+            }
+            self.tell("/preview [status | logs | stop | static]");
+            return vec![];
         }
         if let Some((name, arg)) = value.trim().split_once(' ')
             && self.project
@@ -1001,6 +1051,14 @@ impl App {
             "/plan" => "/rencana",
             _ => name,
         };
+        if self.project
+            && let Some(action) = PreviewAction::parse(name)
+        {
+            if self.starting_preview && action == PreviewAction::Stop {
+                return self.stop();
+            }
+            return vec![self.preview(action)];
+        }
         match name {
             "/exit" => return vec![Action::Quit],
             "/status" | "/permissions" => {
@@ -1026,12 +1084,6 @@ impl App {
                 };
                 self.add(Item::Note(format!("NURZA {} · {}\nFolder: {folder}\nMode: {access}\nEffort: {} · Sandbox: {sandbox}",env!("CARGO_PKG_VERSION"),if matches!(self.stage,Stage::Ready){t!("terhubung","connected")}else{t!("menunggu","waiting")},self.effort.name())));
                 self.scroll = 0;
-            }
-            "/preview" | "/preview stop" if self.project && self.busy.is_none() => {
-                self.scroll = 0;
-                return vec![Action::Send(Message::Preview {
-                    stop: name == "/preview stop",
-                })];
             }
             "/mcp" if !self.project => self.add(Item::Note(
                 t!(

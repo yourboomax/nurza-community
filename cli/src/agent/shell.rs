@@ -72,7 +72,7 @@ pub struct Shell {
     temporary: PathBuf,
     profile: Option<String>,
     ready: bool,
-    desktop_path: Option<std::ffi::OsString>,
+    pub(super) desktop_path: Option<std::ffi::OsString>,
 }
 static COUNT: AtomicUsize = AtomicUsize::new(0);
 pub struct Output {
@@ -391,7 +391,7 @@ fn windows_shell(_: &str) -> Command {
     unreachable!("only used on Windows")
 }
 /// cmd cannot start in the long form (\\\\?\\C:\\…) of a Windows path.
-fn simple(path: &Path) -> PathBuf {
+pub(super) fn simple(path: &Path) -> PathBuf {
     match path.to_str().and_then(|p| p.strip_prefix(r"\\?\")) {
         Some(short) if short.as_bytes().get(1) == Some(&b':') => short.into(),
         _ => path.to_owned(),

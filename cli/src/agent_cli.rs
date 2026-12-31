@@ -10,7 +10,7 @@ use nurza_cli::t;
 use nurza_cli::{
     CONFIRM, LOGIN, Outcome,
     agent::{
-        Agent, Brain, Choice, Effort, Mode, Reply, STOPPED, Screen,
+        Agent, Brain, Choice, Effort, Mode, PreviewAction, Reply, STOPPED, Screen,
         bridge::{Message, Panel, VERSION, listen, pair, serve},
         project::Project,
         sessions::{self, Sessions},
@@ -120,6 +120,7 @@ fn signals(notice: &'static str) -> Outcome<()> {
     ctrlc::set_handler(move || {
         if !WORKING.load(Ordering::SeqCst) || STOP.swap(true, Ordering::SeqCst) {
             crate::tui::leave();
+            nurza_cli::agent::stop_previews_on_exit();
             std::process::exit(130);
         }
         if !crate::tui::active() {
@@ -479,12 +480,17 @@ pub fn agent(args: &[String]) -> Outcome<()> {
                     println!("{}", nurza_cli::lang::tr(error));
                 }
             }
-            "/preview" | "/preview stop" => println!(
-                "{}",
-                agent
-                    .preview(line.trim() == "/preview stop")
-                    .unwrap_or_else(|message| message)
-            ),
+            cmd if cmd == "/preview" || cmd.starts_with("/preview ") => {
+                let Some(action) = PreviewAction::parse(cmd) else {
+                    println!("/preview [status | logs | stop | static]");
+                    continue;
+                };
+                STOP.store(false, Ordering::SeqCst);
+                WORKING.store(true, Ordering::SeqCst);
+                let result = agent.preview_action(action, &mut screen);
+                WORKING.store(false, Ordering::SeqCst);
+                println!("{}", result.unwrap_or_else(|message| message));
+            }
             "/mcp" => println!("{}", agent.mcp.status()),
             "/usage" => println!(
                 "{}",

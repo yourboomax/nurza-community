@@ -4,6 +4,17 @@ import type { Update } from "../../shared/updates.ts";
 // dua bahasa juga tersedia saat koneksi ke layanan rilis terputus.
 export const published: Update[] = [
   {
+    date: "2026-12-31T08:34:18Z", product: "web",
+    id: {
+      title: "Panduan pratinjau aplikasi lokal di Terminal dan Desktop",
+      detail: "Pelajari cara membuka proyek Laravel dan React, memeriksa perintah sebelum memberi izin, dan menghentikan server setelah selesai. Panduan Terminal juga menjelaskan cara melihat alamat dan log saat aplikasi berjalan."
+    },
+    en: {
+      title: "A guide to local app previews in Terminal and Desktop",
+      detail: "Learn how to open a Laravel or React project, review commands before granting permission, and stop the servers when you finish. The Terminal guide also explains how to check the local address and read logs while your app runs."
+    }
+  },
+  {
     date: "2026-12-31T05:51:16Z", product: "web",
     id: {
       title: "Panduan NURZA Desktop Beta untuk mengedit proyek",

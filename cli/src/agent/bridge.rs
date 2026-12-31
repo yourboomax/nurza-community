@@ -1,7 +1,9 @@
 //! `nurza agent --bridge`. One JSON object per line lets an editor show the
 //! agent in its own panel. Every check stays in this process: the editor only
 //! displays steps and returns the user's answers.
-use super::{Agent, Brain, Choice, Effort, Mode, Screen, project::Pending, ui::lines};
+use super::{
+    Agent, Brain, Choice, Effort, Mode, PreviewAction, Screen, project::Pending, ui::lines,
+};
 use crate::t;
 use crate::{Outcome, clean};
 use serde_json::{Value, json};
@@ -25,9 +27,7 @@ pub enum Message {
     Mode(Mode),
     Effort(Effort),
     Usage,
-    Preview {
-        stop: bool,
-    },
+    Preview(PreviewAction),
     Mcp,
     Stop,
     Undo,
@@ -348,8 +348,22 @@ pub fn serve<W: Write>(
             }
             Message::Usage => panel.usage(brain.usage()),
             Message::Mcp => panel.note(&agent.mcp.status()),
-            Message::Preview { stop } => {
-                panel.note(&agent.preview(stop).unwrap_or_else(|message| message))
+            // A read-only query must not finish or cancel the next task if
+            // both commands arrive before the terminal draws another frame.
+            Message::Preview(action @ (PreviewAction::Status | PreviewAction::Logs)) => {
+                let report = agent.preview_action(action, panel);
+                panel.note(&report.unwrap_or_else(|message| message));
+            }
+            Message::Preview(action) => {
+                panel.begin(stop);
+                working.store(true, Ordering::SeqCst);
+                let result = agent.preview_action(action, panel);
+                working.store(false, Ordering::SeqCst);
+                panel.emit(json!({
+                    "type":"preview_done",
+                    "ok":result.is_ok(),
+                    "text":result.unwrap_or_else(|message|message)
+                }));
             }
             Message::Effort(level) => brain.set_effort(level),
             Message::Mode(mode) => {

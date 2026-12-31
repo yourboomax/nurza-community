@@ -10,6 +10,8 @@
 
 ### Client previews
 
+- In CLI 0.8 Beta and the Desktop workspace, [local previews](cli/README.md#preview-a-local-app) run Laravel with Vite, React, Next.js, Vue, Svelte, Astro, Angular, Django and PHP. Review the local commands once, then keep working while the server runs. Use `/preview logs` to inspect output and `/preview stop` to shut it down.
+
 - CLI 0.7.0 saves agent conversations per project on your computer. Continue with `nurza --continue`, `nurza --resume` or `/resume`. New commands: `/rename`, `/compact`, `/context`, `/diff`, `/export`, `/review`, `/init` and `/clear`. Set `NURZA_NO_HISTORY=1` to save nothing. `nurza logout` now deletes the saved conversations too. See [the CLI guide](cli/README.md#continue-a-conversation).
 - CLI 0.7.0 can allow all text edits for one task. Commands still ask separately.
 - CLI 0.6.0: switch folders from full-screen chat, check account usage and permissions, select reasoning effort, and approve optional local MCP tools. See [the guide](https://nurza.ai.id/docs/terminal).
