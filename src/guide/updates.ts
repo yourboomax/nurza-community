@@ -4,6 +4,20 @@ import type { Update } from "../../shared/updates.ts";
 // dua bahasa juga tersedia saat koneksi ke layanan rilis terputus.
 export const published: Update[] = [
   {
+    "product": "cli",
+    "version": "0.8.0",
+    "id": {
+      "title": "Jalankan Laravel dan React sambil melanjutkan percakapan",
+      "detail": "Buka folder aplikasi, ketik /preview atau “jalankan lokal saya mau lihat”, lalu periksa perintah sebelum memberi izin. NURZA CLI Beta menampilkan alamat lokal dan tetap menerima tugas. Laravel dengan Vite menjalankan dua server bersama. Gunakan /preview status untuk melihat alamat, /preview logs untuk memeriksa log, dan /preview stop untuk berhenti. Pasang dependensi proyek lebih dulu."
+    },
+    "en": {
+      "title": "Run Laravel and React while you keep working",
+      "detail": "Open your app folder, enter /preview or “run locally”, then review the commands before approving. NURZA CLI Beta shows the local address and stays ready for your next task. Laravel projects with Vite start both servers together. Use /preview status to see the address, /preview logs for diagnostics and /preview stop to stop the servers. Install your project dependencies first."
+    },
+    "date": "2026-12-31T08:49:45Z",
+    "tag": "v0.8.0"
+  },
+  {
     date: "2026-12-31T08:34:18Z", product: "web",
     id: {
       title: "Panduan pratinjau aplikasi lokal di Terminal dan Desktop",
