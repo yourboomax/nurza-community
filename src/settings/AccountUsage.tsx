@@ -6,12 +6,13 @@ import type { Translate } from './catalog'
 import { Group } from './controls'
 import { validUsage, type Usage } from './usage'
 
-type Props = { owner: string; lang: Language; t: Translate }
-export function AccountUsage({ owner, lang, t }: Props) {
+type Props = { owner: string; lang: Language; t: Translate; enabled: boolean }
+export function AccountUsage({ owner, lang, t, enabled }: Props) {
   const [data, setData] = useState<Usage>()
   const [state, setState] = useState<'loading' | 'ready' | 'unavailable' | 'error'>('loading')
   const [revision, retry] = useState(0)
   useEffect(() => {
+    if (!enabled) return
     const controller = new AbortController()
     const { signal } = controller
     setState('loading')
@@ -29,9 +30,9 @@ export function AccountUsage({ owner, lang, t }: Props) {
         setState(err instanceof RequestError && err.status === 404 ? 'unavailable' : 'error')
       })
     return () => controller.abort()
-  }, [owner, revision])
+  }, [owner, revision, enabled])
 
-  if (state === 'unavailable')
+  if (!enabled || state === 'unavailable')
     return (
       <p className="set-note">
         {t(

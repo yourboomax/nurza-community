@@ -11,6 +11,8 @@ import { AccountPanels } from './AccountPanels'
 import './settings.css'
 
 const mobile = '(max-width: 760px)'
+// A web build can ship before the optional release notes page.
+const hasUpdatesPage = Object.keys(import.meta.glob('../pages/Updates.tsx')).length > 0
 function settingsContent(p: Panels) {
   switch (p.section) {
     case 'account':
@@ -259,10 +261,12 @@ export default function Settings(props: Omit<Panels, 't'>) {
           {!query && (
             <div className="set-nav-group set-links">
               <h2>{t('Bantuan', 'Help')}</h2>
-              <a href="/pembaruan" target="_blank" rel="noopener noreferrer">
-                {t('Pembaruan', 'Updates')}
-                <ExternalLink size={14} />
-              </a>
+              {hasUpdatesPage && (
+                <a href="/pembaruan" target="_blank" rel="noopener noreferrer">
+                  {t('Pembaruan', 'Updates')}
+                  <ExternalLink size={14} />
+                </a>
+              )}
               <a href="/docs" target="_blank" rel="noopener noreferrer">
                 {t('Panduan NURZA', 'NURZA guides')}
                 <ExternalLink size={14} />

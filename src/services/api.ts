@@ -10,7 +10,7 @@ import type { Mode } from '../modes'
 export type Quota={limit:number;used:number;remaining:number}
 export type Access=Identity&{registered:boolean;transferred:boolean;recoveryCode?:string}
 export type MemberForm={mode:AuthMode;name:string;username:string;password:string;code:string}
-export type Identity = {profiles?:boolean;accounts:boolean;authMode?:'public';emailLogin?:boolean;googleLogin?:boolean;quota?:Quota|null;account:Account|null; threads:Chat[]; preview:boolean; online:boolean; research:boolean; pictures?:'native'|'illustration'|false}
+export type Identity = {profiles?:boolean;accountUsage?:boolean;accounts:boolean;authMode?:'public';emailLogin?:boolean;googleLogin?:boolean;quota?:Quota|null;account:Account|null; threads:Chat[]; preview:boolean; online:boolean; research:boolean; pictures?:'native'|'illustration'|false}
 export type EditorDevice={id:string;client?:"cli"|"vscode";createdAt:string;expires:string;active:boolean}
 export type Device = {id:string;label:string;current:boolean;seen:string}
 export type Ticket = {email:string; previewLink?:string}

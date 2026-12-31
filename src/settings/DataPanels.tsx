@@ -167,7 +167,15 @@ export function DataPanels(p: Panels) {
   if (section === 'usage')
     return (
       <>
-        {account && <AccountUsage owner={account.id} key={account.id} t={t} lang={language.lang} />}
+        {account && (
+          <AccountUsage
+            owner={account.id}
+            key={account.id}
+            enabled={identity.accountUsage !== false}
+            t={t}
+            lang={language.lang}
+          />
+        )}
         <Group title={t('Aktivitas', 'Activity')}>
           {quota && (
             <Row

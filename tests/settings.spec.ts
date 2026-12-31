@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
 
 test.beforeEach(async ({ context, baseURL }) => {
   await context.route('**/*', (route) =>
@@ -322,17 +323,20 @@ test('Device controls update the actual available tools and message payload', as
   await expect(page.locator('.history')).not.toContainText('Contoh pertanyaan uji')
 })
 
-test('Keyboard search finds the profile and the help menu points to the release notes', async ({
-  page,
-}) => {
+test('Keyboard search finds the profile and Help only links to available pages', async ({ page }) => {
   await page.goto('/settings/general')
   await expect(page.locator('#set-title')).toHaveText('Umum')
   await page.keyboard.press('/')
   const search = page.getByRole('searchbox')
   await expect(search).toBeFocused()
   const updates = page.getByRole('link', { name: 'Pembaruan', exact: true })
-  await expect(updates).toHaveAttribute('href', '/pembaruan')
-  await expect(updates).toHaveAttribute('rel', 'noopener noreferrer')
+  await expect(page.getByRole('link', { name: 'Panduan NURZA' })).toHaveAttribute('href', '/docs')
+  if (existsSync(new URL('../src/pages/Updates.tsx', import.meta.url))) {
+    await expect(updates).toHaveAttribute('href', '/pembaruan')
+    await expect(updates).toHaveAttribute('rel', 'noopener noreferrer')
+  } else {
+    await expect(updates).toHaveCount(0)
+  }
   await search.fill('ganti nama pengguna')
   await search.press('ArrowDown')
   const profile = page.getByRole('button', { name: 'Tamu', exact: true })
