@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, ChevronRight, Link2, List, Search } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ArrowUpRight, ChevronRight, Link2, List, Search } from 'lucide-react'
 import type { Session } from '../chat/useSession'
 import { isMac } from '../lib/actions'
 import { Reader, CopyButton, TryExample } from '../guide/Reader'
@@ -93,10 +93,15 @@ function Part({ section, model, page }: { section: Section; model: Session; page
       )}
       {id === 'ubah-berkas' && (
         <figure className="guide-desktop">
-          <img width={1220} height={810} loading="lazy" src={desktopReview} alt={labels.lang === 'id'
-            ? 'Dialog izin memperlihatkan fungsi sum yang mengganti pengurangan menjadi penjumlahan.'
-            : 'The approval dialog shows a change from subtraction to addition in the sum function.'} />
-          <figcaption>{labels.lang === 'id' ? 'Contoh tinjauan perubahan di proyek uji.' : 'Example edit review in a test project.'}</figcaption>
+          <a href={desktopReview} target="_blank" rel="noopener noreferrer">
+            <img width={1220} height={810} loading="lazy" src={desktopReview} alt={labels.lang === 'id'
+              ? 'Dialog izin memperlihatkan fungsi sum yang mengganti pengurangan menjadi penjumlahan.'
+              : 'The approval dialog shows a change from subtraction to addition in the sum function.'} />
+            <span>
+              {labels.lang === 'id' ? 'Lihat contoh ukuran penuh di tab baru' : 'View the full-size example in a new tab'}
+              <ArrowUpRight size={16} aria-hidden="true" />
+            </span>
+          </a>
         </figure>
       )}
       {items && (

@@ -212,7 +212,26 @@ test('Beta status is visible before installation and in chat, with no native dow
 
 test('Desktop Beta explains the native folder permission, undo and CLI history in both languages', async ({ page }) => {
   await page.goto('/pasang')
-  await page.getByRole('link', { name: 'panduan Desktop Beta', exact: true }).click()
+  const guide = page.locator('.install-beta')
+  for (const width of [320, 390, 1280]) {
+    await page.setViewportSize({width, height:780})
+    const link = guide.getByRole('link', { name: 'Panduan Desktop Beta', exact: true })
+    await expect(link).toBeVisible()
+    const layout = await link.evaluate((a) => {
+      const bounds = a.getBoundingClientRect()
+      const parent = a.parentElement!.getBoundingClientRect()
+      return {
+        height: bounds.height,
+        centerOffset: Math.abs(bounds.x + bounds.width / 2 - (parent.x + parent.width / 2)),
+        trailing: parent.bottom - bounds.bottom,
+      }
+    })
+    expect(layout.height).toBeGreaterThanOrEqual(44)
+    expect(layout.centerOffset).toBeLessThan(1)
+    expect(layout.trailing).toBeLessThan(1)
+  }
+  await page.setViewportSize({width:390, height:844})
+  await guide.getByRole('link').click()
   await expect(page).toHaveURL(/\/docs\/desktop$/)
   await expect(page.getByRole('heading', {level:1})).toHaveText('NURZA Desktop Beta')
   await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href', 'https://nurza.ai.id/docs/desktop')
@@ -226,9 +245,18 @@ test('Desktop Beta explains the native folder permission, undo and CLI history i
   const screenshot=page.locator('.guide-desktop img')
   await screenshot.scrollIntoViewIfNeeded()
   await expect.poll(()=>screenshot.evaluate((img: HTMLImageElement)=>img.naturalWidth)).toBe(1220)
+  const fullSize = content.getByRole('link', {name:/ukuran penuh di tab baru/})
+  await expect(fullSize).toHaveAttribute('href', (await screenshot.getAttribute('src'))!)
+  await expect(fullSize).toHaveAttribute('rel', /noreferrer/)
+  const [example] = await Promise.all([page.waitForEvent('popup'), fullSize.click()])
+  await expect.poll(() => example.locator('img').first().evaluate((img:HTMLImageElement)=>img.naturalWidth)).toBe(1220)
+  expect(await example.evaluate(() => window.opener === null)).toBe(true)
+  await example.close()
+  await expect(page).toHaveURL(/\/docs\/desktop$/)
   await expect(page.locator('a[download],a[href$=".dmg"],a[href$=".exe"]')).toHaveCount(0)
   await page.getByRole('button', { name: /English/ }).click()
   await expect(content).toContainText('no public native installer')
+  await expect(content.getByRole('link',{name:/full-size example in a new tab/})).toBeVisible()
   await expect(content).toContainText('Commands and MCP tools still require separate approval')
   await page.setViewportSize({width:320,height:740})
   expect(await page.locator('.reader').evaluate(e=>e.scrollWidth<=e.clientWidth+1)).toBe(true)

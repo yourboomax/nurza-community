@@ -388,7 +388,8 @@
 .guide-command > div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 12px; font-size: .86rem }
 .guide-command code { display: block; font: .875rem/1.6 ui-monospace,monospace; color: var(--ink); overflow-wrap: anywhere; white-space: pre-wrap; user-select: all }
 
-.guide-desktop { margin: 20px 0; }
+.guide-desktop { margin: 20px 0 10px; }
+.guide-desktop a { display: block; color: var(--lilac); }
 .guide-desktop img {
   display: block;
   width: 100%;
@@ -396,4 +397,12 @@
   border: 1px solid var(--line);
   border-radius: 12px;
 }
-.guide-desktop figcaption { margin-top: 8px; font-size: .88rem; color: var(--subtle); }
+.guide-desktop a span {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  min-height: 44px;
+  font-size: .88rem;
+}
+.guide-desktop a:hover span { text-decoration: underline; text-underline-offset: 4px; }
+.guide-desktop a svg { flex-shrink: 0; }

@@ -7,11 +7,11 @@ export const published: Update[] = [
     date: "2026-12-31T05:51:16Z", product: "web",
     id: {
       title: "Panduan NURZA Desktop Beta untuk mengedit proyek",
-      detail: "Buka Pasang aplikasi lalu pilih panduan Desktop Beta. Pelajari cara membuka satu folder, meninjau perubahan beberapa berkas dan mengurungkannya. Kode sumber tersedia untuk pengujian di Mac dengan Apple Silicon. Desktop masih dalam pengembangan dan belum memiliki penginstal publik."
+      detail: "Di Pasang aplikasi, pilih Panduan Desktop Beta. Buka contoh dialog izin dalam ukuran penuh untuk melihat cara meninjau edit beberapa berkas. Panduan juga menjelaskan cara membuka folder dan mengurungkan perubahan. Kode sumber tersedia untuk pengujian di Mac dengan Apple Silicon. Desktop masih dalam pengembangan dan belum memiliki penginstal publik."
     },
     en: {
       title: "Edit a project with the NURZA Desktop Beta guide",
-      detail: "Open Install app and follow the Desktop Beta guide. Learn how to choose a folder, review changes to several files and undo them. Source code is available to test on Apple Silicon Macs. Desktop is still in development with no public installer yet."
+      detail: "Select Desktop Beta guide on the Install app page. Open the full-size approval example to see how to review edits across files. The guide also covers choosing a folder and undoing changes. Source code is available to test on Apple Silicon Macs. Desktop is still in development with no public installer yet."
     }
   },
   {

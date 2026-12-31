@@ -186,16 +186,19 @@ export default function Install({
     >
       <main id="isi" tabIndex={-1} className="install">
         <header>
-          <img src="/app-192.png" width="76" height="76" alt="" />
+          <img src="/app-192.png" fetchPriority="high" width="76" height="76" alt="" />
           <h1 tabIndex={-1}>{title}</h1>
           <p>{description}</p>
           <div className="install-beta">
             <strong className="beta-badge">Beta</strong>
             {t(
-              'NURZA Desktop masih dalam tahap pengembangan. Untuk mengedit kode di folder proyek, lihat',
-              'NURZA Desktop is still in development. To edit code in a project folder, see the',
-            )}{' '}
-            <a href="/docs/desktop">{t('panduan Desktop Beta', 'Desktop Beta guide')}</a>.
+              'NURZA Desktop masih dalam tahap pengembangan. Versi uji untuk Mac dengan Apple Silicon bisa mengedit kode langsung di folder proyek.',
+              'NURZA Desktop is still in development. The test build for Apple Silicon Macs can edit code directly in a project folder.',
+            )}
+            <a href="/docs/desktop">
+              {t('Panduan Desktop Beta', 'Desktop Beta guide')}
+              <ArrowRight className="reader-jump" size={16} aria-hidden="true" />
+            </a>
           </div>
           {(state === 'ready' || state === 'asking') && (
             <button
