@@ -65,7 +65,7 @@ In PowerShell set `$env:CI = 'true'` before `npm run test:ui`. On Linux the brow
 
 | Target | Setup and verification |
 | --- | --- |
-| [Rust desktop](../desktop/README.md) | Install Rust and the Tauri prerequisites. Use the debug `--demo` flag to connect to the local sandbox. A normal launch opens the official site. Run the Rust checks and native smoke test separately. |
+| [Rust desktop](../desktop/README.md) | Install the root and desktop dependencies, Rust and the Tauri prerequisites. A normal launch opens the local coding workspace. The debug `--demo` flag connects the separate chat window to the sandbox. Run the Rust, UI and native smoke tests. |
 | [Terminal CLI](../cli/README.md) | Run the Rust tests. Try a local prompt with `nurza ask --preview`. In the web sandbox use `TERM-2345` for terminal approval. |
 | [VS Code](../extensions/vscode/README.md) | Install the extension dependencies and run the unit, API and panel checks. The host test uses a disposable profile. A running extension requires an approved registered account and a compatible official service. |
 

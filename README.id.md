@@ -31,11 +31,11 @@
 | Aplikasi | Kegunaan | Mulai |
 | --- | --- | --- |
 | [Web](src/) | Melanjutkan pertanyaan, menelusuri rujukan, membaca dokumen dan mengelola preferensi. | [Buka web](https://nurza.ai.id/chat) · [Panduan pengembangan](docs/development.md) |
-| [Desktop Beta](desktop/) | Membuka NURZA di jendela tersendiri dengan menu bawaan dan pintasan papan ketik. | [Bangun dengan Rust dan Tauri](desktop/README.md) |
+| [Desktop Beta](desktop/) | Pilih folder proyek, tinjau edit beberapa berkas, jalankan tes dan urungkan perubahan dari aplikasi native. | [Bangun di Mac](docs/desktop.md) · [Panduan Ruang kode](https://nurza.ai.id/docs/desktop) |
 | [Terminal](cli/) | Minta agen mengubah berkas dan menjalankan tes di proyekmu, atau ajukan pertanyaan lewat terminal. | [Pasang CLI](cli/README.md#install) |
 | [VS Code](extensions/vscode/) | Beri tugas ke agen di panel samping, tinjau perubahannya dan batalkan dengan Undo. Bisa juga untuk satu potongan kode. | [Bangun ekstensi](extensions/vscode/README.md) |
 
-Web sudah dapat digunakan. CLI dan ekstensi VS Code tersedia sebagai [rilis pratinjau](https://github.com/yourboomax/nurza-community/releases). Desktop Beta tersedia dalam bentuk kode sumber untuk diuji di Mac dengan Apple Silicon. Penginstal native belum tersedia untuk umum. **Permintaan AI di VS Code dan CLI wajib memakai akun NURZA terdaftar.**
+Web sudah dapat digunakan. CLI dan ekstensi VS Code tersedia sebagai [rilis pratinjau](https://github.com/yourboomax/nurza-community/releases). Desktop Beta tersedia dalam bentuk kode sumber untuk diuji di Mac dengan Apple Silicon. Penginstal native belum tersedia untuk umum. **Permintaan AI di Ruang kode, VS Code dan CLI wajib memakai akun NURZA terdaftar.**
 
 ## Dari terminal
 

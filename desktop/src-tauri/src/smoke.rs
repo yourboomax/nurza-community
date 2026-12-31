@@ -31,3 +31,7 @@ pub fn check(window: &WebviewWindow, site: Site, title: &str) {
         window.app_handle().exit(0);
     }
 }
+
+pub fn workspace() -> bool {
+    std::env::args_os().any(|arg| arg == "--smoke-workspace")
+}

@@ -283,7 +283,7 @@ export default function Updates({
                       <p>
                         {note.detail
                           .split(
-                            /(\/(?:usage|folder|effort|exit|preview(?: stop)?)\b|\bnurza (?:update|lang|usage|chat|login)\b|Shift\+Tab|Ctrl\+C|index\.html|\b(?:Enter|Esc|Tab)\b|\/(?!\S))/g,
+                            /(\/(?:resume|review|context|compact|diff|init|rename|export|usage|folder|effort|exit|preview(?: stop)?)\b|\bnurza (?:update|lang|usage|chat|login)\b|Shift\+Tab|Ctrl\+C|index\.html|\b(?:Enter|Esc|Tab)\b|\/(?!\S))/g,
                           )
                           .map((part, i) =>
                             i % 2 ? <code key={i}>{part}</code> : part,
@@ -309,6 +309,10 @@ export default function Updates({
         <footer>
           <a href="/pasang">
             {language.labels.install}
+            <ChevronRight size={16} aria-hidden="true" />
+          </a>
+          <a href="/docs/desktop">
+            {t("Panduan Desktop Beta", "Desktop Beta guide")}
             <ChevronRight size={16} aria-hidden="true" />
           </a>
           <a href="/docs/terminal">

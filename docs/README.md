@@ -6,7 +6,7 @@ NURZA is an AI assistant from Universitas Nurdin Hamzah in Jambi, Indonesia. Cha
 
 ## Install the app
 
-Choose **Install app** on the home page or above your profile in the chat sidebar. [Install on this device](https://nurza.ai.id/pasang) or [see the steps for your browser](install.md). The browser installs the web app, which opens in its own window on supported devices. The native desktop client remains a source preview.
+Choose **Install app** on the home page or above your profile in the chat sidebar. [Install on this device](https://nurza.ai.id/pasang) or [see the steps for your browser](install.md). The browser installs the web app, which opens in its own window on supported devices. The [native Desktop Beta](../desktop/README.md) lets you open one project folder, approve multi-file edits and run tests from a source build.
 
 ## Explore features and guides
 

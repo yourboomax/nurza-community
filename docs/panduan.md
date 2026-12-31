@@ -4,7 +4,7 @@
 
 ## Pasang aplikasi
 
-Pilih **Pasang aplikasi** di beranda atau di atas profil pada sidebar chat. [Pasang di perangkat ini](https://nurza.ai.id/pasang) atau [lihat langkah sesuai browser](pasang.md). Aplikasi web terbuka di jendela tersendiri pada perangkat yang mendukung. Aplikasi desktop native masih berupa pratinjau kode sumber.
+Pilih **Pasang aplikasi** di beranda atau di atas profil pada sidebar chat. [Pasang di perangkat ini](https://nurza.ai.id/pasang) atau [lihat langkah sesuai browser](pasang.md). Aplikasi web terbuka di jendela tersendiri pada perangkat yang mendukung. [Desktop Beta](desktop.md) dapat membuka satu folder proyek, mengedit beberapa berkas dan menjalankan tes dari aplikasi yang dibangun dari kode sumber.
 
 ## Menjelajahi fitur dan panduan
 

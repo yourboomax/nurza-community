@@ -33,11 +33,11 @@
 | Client | What you can do | Where to start |
 | --- | --- | --- |
 | [Web](src/) | Ask follow-ups, compare references, read documents and manage preferences. | [Use the web app](https://nurza.ai.id/chat) · [Develop locally](docs/development.md) |
-| [Desktop Beta](desktop/) | Open NURZA in its own window with native menus, keyboard shortcuts and a connection screen. | [Build with Rust and Tauri](desktop/README.md) |
+| [Desktop Beta](desktop/) | Pick a project, review multi-file edits, run tests and undo tracked changes in a native window. | [Try a source build](desktop/README.md) · [Workspace guide](https://nurza.ai.id/docs/desktop) |
 | [Terminal](cli/) | Let an agent edit files and run tests in your project, or ask a question from your shell. | [Install the CLI](cli/README.md#install) |
 | [VS Code](extensions/vscode/) | Give the agent a task in a side panel, review its changes and undo them. Or edit one selection. | [Build the extension](extensions/vscode/README.md) |
 
-The web app is available today. The CLI and VS Code extension are [preview releases](https://github.com/yourboomax/nurza-community/releases). Desktop Beta is available as source code for testing on Apple Silicon. There is no public native installer yet. **AI requests from VS Code and the CLI require a registered account.**
+The web app is available today. The CLI and VS Code extension are [preview releases](https://github.com/yourboomax/nurza-community/releases). Desktop Beta is available as source code for testing on Apple Silicon. There is no public native installer yet. **AI requests from the desktop workspace, VS Code and the CLI require a registered account.**
 
 ### From your terminal
 

@@ -20,7 +20,7 @@ type Files = HashMap<String, (&'static str, Vec<u8>)>;
 type Site = Arc<RwLock<Arc<Files>>>;
 
 pub(super) struct Preview {
-    url: String,
+    pub(super) url: String,
     site: Site,
     close: mpsc::Sender<()>,
     worker: Option<JoinHandle<()>>,

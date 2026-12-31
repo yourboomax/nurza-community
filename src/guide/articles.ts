@@ -16,6 +16,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { cli } from './cli'
+import { desktopGuide } from './desktop'
 import type { Language } from './language'
 import type { Example } from './Reader'
 
@@ -514,6 +515,7 @@ function content(language: Language) {
         },
       ],
     },
+    desktopGuide(language, practice),
     {
       path: '/docs/terminal',
       group: practice,
@@ -537,12 +539,12 @@ function content(language: Language) {
         },
         {
           id: 'menu-cli', heading: t('Menu perintah dan pemakaian', 'Command menu and usage'),
-          body: t('Di NURZA CLI 0.6.1, ketik / lalu tekan Enter untuk membuka pemakaian akun. Panel ini tetap bisa dibuka saat agen bekerja. Gunakan panah untuk menggulir, lalu Esc untuk menutup panel. Di menu perintah, tombol panah memilih perintah dan Tab melengkapi namanya.', 'In NURZA CLI 0.6.1, type / and press Enter to open account usage, even while the agent is working. Scroll with the arrow keys and press Esc to close the panel. In the command menu, the arrow keys select a command and Tab completes its name.'),
+          body: t('Sejak NURZA CLI 0.6.1, ketik / lalu tekan Enter untuk membuka pemakaian akun. Panel ini tetap bisa dibuka saat agen bekerja. Gunakan panah untuk menggulir, lalu Esc untuk menutup panel. Di menu perintah, tombol panah memilih perintah dan Tab melengkapi namanya.', 'Since NURZA CLI 0.6.1, type / and press Enter to open account usage, even while the agent is working. Scroll with the arrow keys and press Esc to close the panel. In the command menu, the arrow keys select a command and Tab completes its name.'),
           commands: [[t('Di dalam NURZA', 'Inside NURZA'),'/usage'],[t('Di terminal biasa', 'In your shell'),'nurza usage']],
         },
         {
           id: 'preview', heading: t('Melihat situs lokal dengan /preview', 'Preview a local site with /preview'),
-          body: t('Di NURZA CLI 0.6.1, buka agen di folder proyek yang berisi index.html. Ketik /preview dan buka alamat 127.0.0.1 beserta nomor port yang muncul. Anda bisa langsung memberi tugas berikutnya. Untuk melihat hasil edit, jalankan /preview lagi dan muat ulang browser.', 'In NURZA CLI 0.6.1, open the agent in a folder with an index.html. Type /preview and open the 127.0.0.1 address with the displayed port. You can give the agent another task right away. To see changes, run /preview again and refresh your browser.'),
+          body: t('Sejak NURZA CLI 0.6.1, buka agen di folder proyek yang berisi index.html. Ketik /preview dan buka alamat 127.0.0.1 beserta nomor port yang muncul. Anda bisa langsung memberi tugas berikutnya. Untuk melihat hasil edit, jalankan /preview lagi dan muat ulang browser.', 'Since NURZA CLI 0.6.1, open the agent in a folder with an index.html. Type /preview and open the 127.0.0.1 address with the displayed port. You can give the agent another task right away. To see changes, run /preview again and refresh your browser.'),
           commands: [[t('Buka atau perbarui', 'Open or refresh'),'/preview'],[t('Hentikan', 'Stop'),'/preview stop']],
           steps: [t('Pratinjau menyajikan HTML dan aset statis hingga 64 MiB. Gunakan berkas tepercaya yang aman ditampilkan di browser. Aplikasi lain di komputer ini dapat mengaksesnya.', 'The preview serves up to 64 MiB of static HTML and web assets. Use trusted files intended for the browser. Other apps on this computer can access it.'),t('Jika agen mengusulkan server Python sederhana, periksa permintaan izin pratinjau. NURZA memilih port lain jika port tujuan sudah terpakai. Pindah proyek atau keluar dari CLI juga menghentikan pratinjau.', 'If the agent suggests a simple Python file server, review the preview permission request. NURZA picks a different port if the requested one is busy. Changing projects or exiting the CLI also stops the preview.')],
         },
@@ -556,6 +558,50 @@ function content(language: Language) {
           id: 'izin-agen', heading:t('Izin dan pembatalan', 'Permissions and undo'),
           items:[['/status · /permissions',t('Lihat versi, folder, mode, dan batas perintah. Akses hanya untuk sesi yang dipilih, bukan seluruh komputer.', 'Check the version, folder, mode and command restrictions. Project access is not unrestricted computer access.')],['/rencana · /plan',t('Baca dan susun rencana tanpa mengubah berkas, menjalankan perintah, atau memanggil MCP.', 'Read and plan without edits, commands or MCP calls.')],['/tanya · /ask',t('Periksa perbedaan dan setujui tiap perubahan atau perintah. Pilih dengan panah, lalu Enter. Esc menolak.', 'Review the diff and approve each change or command. Use the arrows and Enter. Esc refuses.')],['/edit · /auto',t('Keduanya langsung mengedit. /edit menanyakan perintah. /auto dapat menjalankan perintah di salinan uji macOS. Perintah berakses penuh dan setiap perintah di Windows atau Linux selalu meminta izin.', 'Both apply edits immediately. /edit asks before commands. /auto can run commands in a macOS test copy. Full-access commands and every command on Windows or Linux still ask.')],['/undo · nurza undo',t('Pulihkan sesi terakhir dari folder yang sama. Berkas yang berubah lagi dilewati. Berkas besar, berkas yang diabaikan Git dan efek di luar kode tidak selalu bisa dikembalikan.', 'Restore the latest session from the same folder. Later edits are skipped. Large or ignored files and side effects outside the source tree may not be recoverable.')]],
           body:t('Nama berkas, bagian kode dan keluaran alat yang diperlukan dapat dikirim ke NURZA dan penyedia model. Penyaring rahasia tidak sempurna. Jangan sertakan kredensial atau data pribadi.', 'File names, selected code and tool output may be sent to NURZA and the model provider. Secret filtering is not perfect. Do not include credentials or personal data.'),
+        },
+        {
+          id: 'edit-tugas',
+          heading: t('Izinkan semua edit untuk satu tugas', 'Allow all edits for one task'),
+          body: t(
+            'Di CLI Beta 0.7.0, buka folder proyek dan gunakan /tanya. Saat agen mengusulkan perubahan teks, periksa nama berkas dan baris yang berubah. Pilih dengan panah dan Enter atau tekan nomor pilihan.',
+            'In CLI Beta 0.7.0, open your project and use /ask. When the agent proposes a text edit, check the file name and changed lines. Use the arrows and Enter or press the option number.',
+          ),
+          items: [
+            ['1', t('Izinkan perubahan yang sedang ditampilkan saja.', 'Approve only the change on screen.')],
+            ['2', t('Izinkan semua edit tugas ini. Agen dapat membuat, mengubah dan menghapus beberapa berkas teks dalam proyek. Izin berakhir saat tugas selesai, gagal atau dihentikan. Tugas dalam antrean akan meminta izin lagi.', 'Allow all edits for this task. The agent can create, change and delete multiple text files in the project. Permission expires on completion, error or stop. Queued tasks ask again.')],
+            ['3 · Esc', t('Tolak perubahan. Saat /usage masih terbuka, Esc menutup panel itu dahulu.', 'Decline the edit. With /usage open, Esc closes that panel first.')],
+            ['--plain', t('Ketik k untuk satu tugas atau s untuk seluruh sesi pada pertanyaan edit. Perintah, penerapan hasil dari salinan uji dan MCP meminta izin tersendiri.', 'At an edit prompt, type k for one task or s for the session. Commands, importing results from a test copy and MCP ask separately.')],
+          ],
+        },
+        {
+          id: 'riwayat-cli',
+          heading: t('Lanjutkan tugas dengan /resume', 'Continue a task with /resume'),
+          body: t(
+            'Riwayat agen terminal dipisahkan menurut folder dan sambungan perangkat. Saat beralih lewat /resume, Edit dan Otomatis kembali ke Tanya dulu. Mode baca saja tetap membatasi agen. Izin perintah dan edit satu tugas tidak disimpan.',
+            'Terminal agent history is separated by folder and device sign-in. Using /resume resets Edit and Auto to Ask. Plan stays read-only. Command approvals and one-task edit permissions are never saved.',
+          ),
+          steps: [
+            t('Dari shell, jalankan nurza --continue untuk percakapan terbaru atau nurza --resume untuk memilih. Gunakan nurza sessions setelah masuk untuk melihat ID, lalu jalankan nurza --resume diikuti ID yang Anda pilih.', 'In the shell, run nurza --continue for the latest conversation or nurza --resume to choose. After signing in, use nurza sessions to list IDs and pass the chosen ID to nurza --resume.'),
+            t('Di dalam agen, ketik /resume, cari judul, lalu tekan Enter. Tekan Ctrl+D dua kali pada percakapan yang dipilih untuk menghapusnya. Periksa ulang berkas sebelum melanjutkan karena isinya bisa berubah.', 'In the agent, enter /resume, search by title and press Enter. Press Ctrl+D twice on a selected conversation to delete it. Files may have changed since your last visit.'),
+          ],
+          items: [
+            ['/rename · /clear', t('Tambahkan nama setelah /rename. /clear atau /new memulai percakapan baru dan menyimpan yang lama di /resume jika riwayat aktif.', 'Add a name after /rename. With history enabled, /clear or /new starts fresh and keeps the previous conversation in /resume.')],
+            ['/context · /compact', t('Lihat kapasitas konteks atau ringkas percakapan. /compact memakai satu langkah agen. Versi lengkap tetap ada di /resume jika riwayat aktif.', 'Check context usage or summarize a conversation. /compact uses one agent step. With history enabled, the full version remains in /resume.')],
+            ['/diff · /review', t('Lihat berkas yang berubah atau minta ulasan perubahan Git yang belum di-commit. /review mengirim perbedaan kode ke layanan dan memakai langkah agen. Agen dapat membaca berkas tanpa mengedit atau menjalankan perintah.', 'List changed files or request a review of uncommitted Git changes. /review sends the diff to the service and uses agent steps. The agent can read files without editing or running commands.')],
+            ['/init · /export', t('Minta agen membuat atau memperbarui AGENTS.md, atau ekspor percakapan ke nurza-ID.md di proyek. Periksa isi hasil ekspor sebelum membagikannya.', 'Ask the agent to create or update AGENTS.md, or export the conversation to nurza-ID.md in the project. Review the export before sharing it.')],
+          ],
+        },
+        {
+          id: 'privasi-cli',
+          heading: t('Kelola riwayat lokal', 'Manage local history'),
+          body: t(
+            'CLI menyimpan hingga 30 percakapan per folder selama paling lama 30 hari di ~/.nurza/sessions. Pesan, bagian kode dan keluaran perintah dapat tersimpan. Tetapkan NURZA_NO_HISTORY=1 sebelum menjalankan CLI untuk menonaktifkan penyimpanan. Chat biasa, Desktop dan panel VS Code tidak memakai riwayat ini.',
+            'The CLI stores up to 30 conversations per folder for up to 30 days in ~/.nurza/sessions. Messages, code excerpts and command output can be saved. Set NURZA_NO_HISTORY=1 before starting the CLI to disable saving. Regular chat, Desktop and the VS Code panel do not use this history.',
+          ),
+          items: [
+            ['nurza sessions clear', t('Hapus riwayat semua folder setelah konfirmasi. Opsi --yes melewati konfirmasi.', 'Clear history across all folders after confirmation. The --yes option skips confirmation.')],
+            ['nurza logout', t('Keluar dari perangkat dan hapus semua riwayat lokal CLI. Login baru dimulai dengan daftar kosong. Mencabut akses di web atau membiarkannya kedaluwarsa tidak langsung menghapus berkas yang tersimpan di komputer.', 'Sign out and delete all local CLI history. A new sign-in starts with an empty list. Revoking access on the web or letting it expire does not immediately erase the files on your computer.')],
+          ],
         },
         {
           id:'usaha', heading:t('Mengatur penalaran dengan /effort','Set reasoning effort with /effort'),
@@ -579,7 +625,7 @@ function content(language: Language) {
         },
         {
           id:'pintasan-terminal',heading:t('Pintasan dan pemecahan masalah','Shortcuts and troubleshooting'),
-          items:[['/ · /bantuan · /help',t('Tampilkan menu. Enter mengirim, Ctrl+J membuat baris baru, Shift+Tab mengganti mode, Esc menghentikan tugas, /exit keluar.', 'Open the menu. Enter sends, Ctrl+J inserts a newline, Shift+Tab switches mode, Esc stops work and /exit quits.')],['nurza lang id · en · auto',t('Jalankan nurza lang id atau nurza lang en di shell untuk menyimpan bahasa. nurza lang auto mengikuti wilayah perangkat tanpa GPS. Jika layar bermasalah, coba nurza --plain.', 'In your shell, run nurza lang id or nurza lang en to save a language. nurza lang auto uses local settings without GPS. Try nurza --plain for a simpler display.')],[t('Perintah tidak ditemukan','Command not found'),t('Buka terminal baru. Periksa lokasi dengan which -a nurza di macOS/Linux atau Get-Command nurza -All di PowerShell. Jika login berakhir, jalankan nurza login lagi.', 'Start a new terminal. Check which -a nurza on macOS/Linux or Get-Command nurza -All in PowerShell. Run nurza login again if your connection expired.')]],
+          items:[['/ · /bantuan · /help',t('Tampilkan menu. Enter mengirim, Ctrl+J membuat baris baru, Shift+Tab mengganti mode. Esc menutup menu, menolak izin yang terlihat, atau menghentikan tugas saat tidak ada panel terbuka. /exit untuk keluar.', 'Open the menu. Enter sends, Ctrl+J inserts a newline, Shift+Tab switches mode. Esc closes a menu, refuses a visible prompt or stops work when no panel is open. /exit quits.')],['nurza lang id · en · auto',t('Jalankan nurza lang id atau nurza lang en di shell untuk menyimpan bahasa. nurza lang auto mengikuti wilayah perangkat tanpa GPS. Jika layar bermasalah, coba nurza --plain.', 'In your shell, run nurza lang id or nurza lang en to save a language. nurza lang auto uses local settings without GPS. Try nurza --plain for a simpler display.')],[t('Perintah tidak ditemukan','Command not found'),t('Buka terminal baru. Periksa lokasi dengan which -a nurza di macOS/Linux atau Get-Command nurza -All di PowerShell. Jika login berakhir, jalankan nurza login lagi.', 'Start a new terminal. Check which -a nurza on macOS/Linux or Get-Command nurza -All in PowerShell. Run nurza login again if your connection expired.')]],
           related:['/docs/akun','/docs/privasi'],
         },
       ],

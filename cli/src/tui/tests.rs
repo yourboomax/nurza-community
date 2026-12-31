@@ -971,25 +971,48 @@ fn a_conversation_survives_closing_the_terminal() {
         });
         nurza_cli::lang::set_here(nurza_cli::lang::Lang::Id);
         let mut a = App::new("~/toko".into(), true, Mode::Ask, String::new()).opening(opening);
-        // Deliver what the agent says until it has been quiet for a moment.
-        let settle = |a: &mut App| {
-            while let Ok(event) = events.recv_timeout(Duration::from_millis(300)) {
-                for action in a.event(event) {
+        // A slow sandbox probe or filesystem is not evidence of completion.
+        // Wait for the acknowledgement of each operation the UI requests.
+        let exchange = |a: &mut App, initial: Vec<Action>, starting: bool| {
+            let deadline = std::time::Instant::now() + Duration::from_secs(15);
+            let mut pending = std::collections::VecDeque::new();
+            if starting {
+                pending.push_back("ready");
+            }
+            let mut actions = initial;
+            loop {
+                for action in actions {
                     if let Action::Send(message) = action {
-                        control.send(message);
+                        let expected = match &message {
+                            Message::Mode(_) => "mode",
+                            Message::Resume(_) => "resumed",
+                            Message::Conversations => "conversations",
+                            Message::Task(_) => "done",
+                            Message::Context => "note",
+                            other => panic!("Unexpected fixture message {other:?}"),
+                        };
+                        assert!(control.send(message));
+                        pending.push_back(expected);
                     }
                 }
+                let Some(expected) = pending.front().copied() else {
+                    break;
+                };
+                let event: Value = events
+                    .recv_timeout(deadline.saturating_duration_since(std::time::Instant::now()))
+                    .unwrap_or_else(|e| panic!("Expected {expected} from fixture: {e}"));
+                if event["type"] == expected {
+                    pending.pop_front();
+                }
+                actions = a.event(event);
             }
         };
-        settle(&mut a);
+        exchange(&mut a, vec![], true);
         for typed in keys {
             write(&mut a, typed);
-            for action in press(&mut a, KeyCode::Enter) {
-                if let Action::Send(message) = action {
-                    control.send(message);
-                }
-            }
-            settle(&mut a);
+            let actions = press(&mut a, KeyCode::Enter);
+            assert!(!actions.is_empty(), "No operation for {typed:?}");
+            exchange(&mut a, actions, false);
         }
         let shown = screen(&mut a, 100, 40);
         control.send(Message::Close);

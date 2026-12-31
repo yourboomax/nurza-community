@@ -72,6 +72,7 @@ pub struct Shell {
     temporary: PathBuf,
     profile: Option<String>,
     ready: bool,
+    desktop_path: Option<std::ffi::OsString>,
 }
 static COUNT: AtomicUsize = AtomicUsize::new(0);
 pub struct Output {
@@ -194,7 +195,31 @@ impl Shell {
             temporary,
             profile,
             ready: false,
+            desktop_path: None,
         })
+    }
+    /// Add paths commonly absent when launching a bundle from Finder.
+    /// This does not affect terminal shells or mutate the process environment.
+    #[cfg(target_os = "macos")]
+    pub fn use_finder_tools(&mut self) {
+        // Finder apps inherit a minimal PATH. Keep existing paths ahead of
+        // the standard Homebrew directories without sourcing a shell profile.
+        {
+            let path =
+                std::env::var_os("PATH").unwrap_or_else(|| "/usr/bin:/bin:/usr/sbin:/sbin".into());
+            let mut dirs: Vec<_> = std::env::split_paths(&path)
+                .filter(|dir| !dir.as_os_str().is_empty())
+                .collect();
+            for dir in ["/opt/homebrew/bin", "/usr/local/bin"] {
+                let dir = PathBuf::from(dir);
+                if dir.is_dir() && !dirs.contains(&dir) {
+                    dirs.push(dir);
+                }
+            }
+            if let Ok(path) = std::env::join_paths(dirs) {
+                self.desktop_path = Some(path);
+            }
+        }
     }
     /// The disposable copy. Clones share disk blocks on APFS, so this is cheap.
     pub fn copy(&mut self) -> Result<PathBuf, String> {
@@ -269,6 +294,9 @@ impl Shell {
             if PRIVATE_ENV.is_match(&name.to_string_lossy()) {
                 cmd.env_remove(name);
             }
+        }
+        if let Some(path) = &self.desktop_path {
+            cmd.env("PATH", path);
         }
         cmd.current_dir(simple(folder))
             .env("NO_COLOR", "1")

@@ -192,9 +192,10 @@ export default function Install({
           <div className="install-beta">
             <strong className="beta-badge">Beta</strong>
             {t(
-              'NURZA Desktop masih dalam tahap pengembangan. Saat ini Anda bisa memasang aplikasi web lewat browser.',
-              'NURZA Desktop is still in development. You can install the web app through your browser today.',
-            )}
+              'NURZA Desktop masih dalam tahap pengembangan. Untuk mengedit kode di folder proyek, lihat',
+              'NURZA Desktop is still in development. To edit code in a project folder, see the',
+            )}{' '}
+            <a href="/docs/desktop">{t('panduan Desktop Beta', 'Desktop Beta guide')}</a>.
           </div>
           {(state === 'ready' || state === 'asking') && (
             <button
@@ -267,8 +268,8 @@ export default function Install({
             </summary>
             <p>
               {t(
-                'Aplikasi web tidak mendapat akses ke folder proyek Anda. NURZA Desktop Beta tersedia sebagai kode sumber untuk diuji. Belum ada penginstal desktop resmi.',
-                'The web app does not get access to your project folders. NURZA Desktop Beta is available as source code for testing. No official desktop installer is available yet.',
+                'Aplikasi web tidak mendapat akses ke folder proyek Anda. NURZA Desktop Beta tersedia sebagai kode sumber untuk diuji di Mac dengan Apple Silicon. Belum ada penginstal desktop resmi.',
+                'The web app does not get access to your project folders. NURZA Desktop Beta is available as source code to test on Apple Silicon Macs. No official desktop installer is available yet.',
               )}
             </p>
             <a

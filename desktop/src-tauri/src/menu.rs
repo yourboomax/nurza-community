@@ -29,7 +29,7 @@ fn next_zoom(level: u8, command: &str) -> u8 {
 
 pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let about = AboutMetadata {
-        name: Some("NURZA".into()),
+        name: Some("NURZA Desktop Beta".into()),
         version: Some(app.package_info().version.to_string()),
         copyright: Some("Universitas Nurdin Hamzah · Inisiatif UNH IT Center".into()),
         website: Some("https://nurza.ai.id/".into()),
@@ -52,6 +52,11 @@ pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
             .accelerator(key)
             .build(app)
     };
+    let code = SubmenuBuilder::new(app, "Proyek")
+        .item(&shortcut("workspace", "Ruang kode", "CmdOrCtrl+Shift+P")?)
+        .item(&shortcut("pick", "Buka folder…", "CmdOrCtrl+O")?)
+        .item(&shortcut("chat", "Buka obrolan", "CmdOrCtrl+Shift+C")?)
+        .build()?;
     let chat = SubmenuBuilder::new(app, "Obrolan")
         .item(&shortcut("new-chat", "Obrolan baru", "CmdOrCtrl+Shift+O")?)
         .item(&shortcut("find-chat", "Cari chat", "CmdOrCtrl+K")?)
@@ -84,7 +89,7 @@ pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         .fullscreen_with_text("Layar penuh")
         .build()?;
     MenuBuilder::new(app)
-        .items(&[&product, &chat, &edit, &view])
+        .items(&[&product, &code, &chat, &edit, &view])
         .build()
 }
 
@@ -93,6 +98,38 @@ pub fn event(app: &AppHandle, event: MenuEvent) {
     if let Some(destination) = menu_destination(id) {
         let _ = open::that_detached(destination);
         return;
+    }
+    if matches!(id, "workspace" | "pick") {
+        if crate::show_workspace(app).is_ok() && id == "pick" {
+            crate::workspace::focus(app, true);
+        }
+        return;
+    }
+    if id == "chat" {
+        let _ = crate::show_chat(app);
+        return;
+    }
+    if matches!(id, "new-chat" | "find-chat") && app.get_webview_window("main").is_none() {
+        let _ = crate::show_chat(app);
+        return;
+    }
+    if let Some(code) = app
+        .get_webview_window("workspace")
+        .filter(|w| w.is_focused().unwrap_or(false))
+    {
+        if matches!(id, "larger" | "smaller" | "actual") {
+            if let Ok(mut level) = app.state::<Zoom>().0.lock() {
+                let new = next_zoom(*level, id);
+                if code.set_zoom(f64::from(new) / 10.).is_ok() {
+                    *level = new;
+                }
+            }
+            return;
+        }
+        if id == "refresh" {
+            let _ = code.eval("window.dispatchEvent(new Event('nurza-refresh'))");
+            return;
+        }
     }
     let Some(window) = app.get_webview_window("main") else {
         return;

@@ -46,6 +46,7 @@ async function verify(flag, expected) {
   console.log("Lulus", expected);
 }
 
+await verify("--smoke-workspace", "NURZA_WORKSPACE_READY");
 await verify("--smoke-offline", "NURZA_OFFLINE_READY");
 const fixture = spawn(process.execPath, ["sandbox/start.mjs"], {
   cwd: root,

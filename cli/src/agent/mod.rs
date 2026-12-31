@@ -780,6 +780,11 @@ impl<'a> Agent<'a> {
         }
         Ok((done, skipped))
     }
+    /// The address belongs to a live, local preview, never to a model reply.
+    pub fn preview_url(&self) -> Option<&str> {
+        self.preview.as_ref().map(|preview| preview.url.as_str())
+    }
+
     pub fn preview(&mut self, stop: bool) -> Result<String, String> {
         if stop {
             return Ok(if self.preview.take().is_some() {

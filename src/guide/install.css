@@ -217,3 +217,8 @@
   text-wrap: balance;
 }
 .install-beta .beta-badge { margin-right: 6px }
+.install-beta a {
+  color: var(--lilac);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

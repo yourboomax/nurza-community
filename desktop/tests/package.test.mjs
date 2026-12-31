@@ -18,11 +18,20 @@ test("Identitas dan versi desktop selaras dengan paket Rust", () => {
   }
 });
 
-test("Hanya layar awal statis yang disertakan. Tidak ada plugin atau akses IPC web", () => {
+test("Hanya ruang kode lokal memiliki dua izin IPC. Web tetap terisolasi", () => {
   assert.deepEqual(config.app.windows, []);
-  assert.equal(config.build.frontendDist, "../shell");
+  assert.equal(config.build.frontendDist, "../dist");
   assert.equal(config.app.withGlobalTauri, false);
-  assert.deepEqual(config.app.security.capabilities, []);
+  assert.deepEqual(config.app.security.capabilities, [{
+    identifier: "local-workspace",
+    local: true,
+    windows: ["workspace"],
+    permissions: ["allow-subscribe","allow-workspace"]
+  }]);
+  assert.match(config.app.security.csp, /connect-src ipc: http:\/\/ipc.localhost;/);
+  assert.doesNotMatch(config.app.security.csp, /unsafe-eval|unsafe-inline|https:|\*/);
+  assert.match(config.app.security.csp, /frame-src 'none'/);
+  assert.match(read("src-tauri/src/workspace/mod.rs"), /window.label\(\) != "workspace"/);
   assert.match(config.app.security.csp, /^default-src 'none'/);
   assert.ok(!readdirSync("src-tauri").includes("capabilities"));
   assert.ok(
