@@ -141,6 +141,7 @@ pub fn run(
     let result = turn(&mut terminal, &mut app, &control, &events, &usage, folder);
     control.send(Message::Close);
     leave();
+    nurza_cli::agent::stop_previews_on_exit();
     let limit = Instant::now() + Duration::from_secs(3);
     while !worker.is_finished() && Instant::now() < limit {
         thread::sleep(Duration::from_millis(20));

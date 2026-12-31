@@ -1,6 +1,6 @@
 [package]
 name = "nurza-cli"
-version = "0.7.0"
+version = "0.8.0-beta.1"
 edition = "2024"
 rust-version = "1.92"
 description = "NURZA from your terminal · UNH IT Center initiative"
@@ -32,7 +32,7 @@ rustix = { version = "1", features = ["process", "termios"] }
 [target.'cfg(windows)'.dependencies]
 keyring = { version = "3.6.3", features = ["windows-native"] }
 enable-ansi-support = "0.2"
-windows-sys = { version = "0.61", features = ["Win32_Globalization"] }
+windows-sys = { version = "0.61", features = ["Win32_Globalization", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading"] }
 
 # The published Linux build is static and brings its own TLS library.
 [target.'cfg(target_env = "musl")'.dependencies]

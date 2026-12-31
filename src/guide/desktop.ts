@@ -111,8 +111,8 @@ export function desktopGuide(language: Language, group: string): Guide {
           [
             '/preview',
             t(
-              'Untuk proyek statis dengan index.html, mulai pratinjau lokal. Perbarui setelah mengedit. Ketik /preview stop untuk menghentikannya.',
-              'For a static project with index.html, start a local preview. Refresh it after edits. Use /preview stop to shut it down.',
+              'Di versi yang mendukung Laravel dan React, periksa perintah lalu beri izin untuk menjalankan server lokal. Untuk HTML statis, perbarui setelah mengedit. Periksa /preview logs atau ketik /preview stop untuk berhenti.',
+              'On builds with Laravel and React support, review and approve the local server commands. Refresh static sites after edits. Check /preview logs or run /preview stop to shut it down.',
             ),
           ],
           [

@@ -45,6 +45,8 @@ test('Terminal: panduan dua bahasa, salin perintah dan akses penggunaan',async({
   await expect(page.getByRole('heading',{level:1})).toHaveText('Terminal and VS Code')
   await expect(page.getByRole('heading',{name:'Command menu and usage'})).toBeVisible()
   await expect(page.getByRole('heading',{name:'Preview a local site with /preview'})).toBeVisible()
+  await expect(page.getByText('For Laravel with Vite', {exact:false})).toBeVisible()
+  await expect(page.getByText('/preview logs', {exact:true})).toBeVisible()
   await expect(page.getByRole('link',{name:'Open Usage'})).toHaveAttribute('href','/settings/usage')
   await expect(page.getByRole('link',{name:'Download the VS Code extension'})).toHaveAttribute('href',/nurza-vscode.vsix$/)
   await page.setViewportSize({width:320,height:750})

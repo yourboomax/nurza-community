@@ -98,11 +98,33 @@ Agent conversations are saved per project folder, so you can close the terminal 
 
 The history is stored in `~/.nurza/sessions` on this computer, in a folder that only your user can open on macOS and Linux. It holds your messages, the answers, and the parts of files and command output the agent used, with likely secrets masked. The filter is not perfect. NURZA keeps the 30 latest conversations per folder for up to 30 days. Set `NURZA_NO_HISTORY=1` to save nothing. The history belongs to the sign-in on this computer. A new sign-in, also with the same account, starts with an empty list. `nurza logout` deletes the history. After a sign-in expires or is revoked on the web, its history is deleted within the 30 days. Questions in `nurza chat` and the VS Code panel are not saved here.
 
-## Preview a static site
+## Preview a local app
 
-In an interactive project with an `index.html`, run `/preview`. Open the displayed loopback URL. The agent remains available for another task. Run `/preview` again after edits to refresh the snapshot, then reload your browser. Run `/preview stop` to close it. Switching projects or exiting the session also stops the preview.
+Open `nurza` in the app directory and enter `/preview` or **run locally**. Review the commands, approve once, then open the displayed `http://127.0.0.1` address with its port. Keep using the agent while the server runs. The new framework support is in the 0.8 beta. Earlier versions preview static files only.
 
-When the agent proposes a standalone `python3 -m http.server 8000`, NURZA asks before starting its built-in preview, even in automatic mode. It binds only to `127.0.0.1` and chooses another port if needed. It serves a snapshot of the project's visible HTML, CSS, JavaScript, images, fonts and videos up to 64 MiB total. Other local software can access the preview. Only preview trusted files intended for the browser. Dynamic backends and framework development servers need their own setup.
+| Project | What NURZA starts |
+| --- | --- |
+| Laravel | PHP via Artisan. A project using `laravel-vite-plugin` also gets a Vite server for assets. Open the Laravel address. |
+| React, Vue or Svelte with Vite | The local Vite development server, even when the folder contains `index.html` |
+| Next.js, Astro, Angular or Create React App | The project's local Next, Astro, Angular CLI or `react-scripts` executable |
+| Django | `manage.py runserver` with Python from the project’s `.venv` or `venv` when available |
+| PHP | PHP's development server with `public/` as the document root. It requires `public/index.php`. |
+| Static HTML | An in-memory copy of visible HTML and web assets up to 64 MiB. Run `/preview` again after edits, then reload the page. |
+
+Choose the app directory with `/folder` if your repository holds several projects. Install the runtime and project dependencies first. For Laravel, prepare the local environment, application key and any database your project needs. A Laravel project with prebuilt assets can use `public/build/manifest.json` when Vite is absent. NURZA leaves an existing `public/hot` alone. Check for another Vite process before retrying.
+
+| Command | Effect |
+| --- | --- |
+| `/preview status` | Show the current URL or whether the server stopped |
+| `/preview logs` | Show recent output locally. Review it for secrets before sharing. |
+| `/preview stop` | Stop the servers started for this preview. Switching folders or exiting also closes them. |
+| `/preview static` | Explicitly serve the static snapshot only. Stop any running framework preview first. |
+
+A preview uses a free loopback port. Other local programs can reach it. During startup, press Esc to cancel in the full-screen terminal. If the server fails to listen within 20 seconds, NURZA stops it. A listening port confirms startup. Check the page and logs for application errors.
+
+To preview an existing build, the agent can propose `vite preview`, `astro preview` or `next start`. The corresponding `npm run preview` or `npm start` scripts are recognized by their framework entry. Build the project first. The interactive `/preview` command uses development mode.
+
+Only approve projects you trust. Development servers run as your user in the real folder and may read `.env`, contact a database, or write caches. Even automatic mode requires a separate approval. Plan mode cannot start a preview. Recognized agent requests such as `npm run dev`, `php artisan serve` and `python3 -m http.server` use the same supervised preview. NURZA displays the commands it will actually use. It skips custom package scripts, dependency installation, migrations and queue workers.
 
 ## Optional local MCP tools
 

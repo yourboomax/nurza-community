@@ -166,15 +166,76 @@ async function check(type, width, height, colorScheme) {
     await expect(dialog).toHaveCount(0)
     await draft.fill('/preview')
     await draft.press('Enter')
-    await expect(dialog).toContainText('Pratinjau situs statis')
+    await expect(dialog).toContainText('Pratinjau lokal')
+    await expect(dialog).toContainText('Laravel, React')
+    await shot('preview-start')
+    await a11y('preview-start')
     await button('Mulai pratinjau').click()
     assert.deepEqual(await last('startPreview'), { type: 'startPreview', mode: 'ask' })
-    await report({ ...state, folder: { ...project, site: 'http://127.0.0.1:12345/' } }, idle)
+    await report({
+      type: 'review',
+      id: 71,
+      detail: {
+        kind: 'agent',
+        question: 'Jalankan pratinjau di proyek asli pada 127.0.0.1?',
+        items: [
+          {
+            kind: 'command',
+            command: 'php artisan serve --host 127.0.0.1 --port 12345 --no-reload --tries=1\nnode node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5173 --strictPort',
+            reason: 'Kode proyek dapat membaca .env dan mengakses basis data dengan izin akunmu.',
+            elevated: true,
+          },
+        ],
+      },
+    })
+    await expect(dialog).toContainText('php artisan serve')
+    await expect(dialog).toContainText('vite/bin/vite.js')
+    await shot('preview-approval')
+    await a11y('preview-approval')
+    await button('Izinkan akses penuh sekali').click()
+    assert.deepEqual(await last('answer'), { type: 'answer', id: 71, allow: true })
+    const live = {
+      ...state,
+      folder: { ...project, site: 'http://127.0.0.1:12345/', framework: 'Laravel · Vite' },
+    }
+    await report(live, idle)
+    await expect(dialog).toContainText('http://127.0.0.1:12345/')
+    await expect(dialog).toContainText('Laravel · Vite')
+    await expect(button('Perbarui')).toHaveCount(0)
+    await shot('preview-ready')
+    await a11y('preview-ready')
+    await button('Lihat log').click()
+    assert.deepEqual(await last('previewLogs'), { type: 'previewLogs' })
+    await report({ type: 'previewLogs', text: 'Log pratinjau lokal\nServer siap' }, live, idle)
+    await expect(dialog).toContainText('Server siap')
+    await escape()
+    await draft.fill('/preview status')
+    await draft.press('Enter')
+    await button('Buka di browser').click()
+    assert.deepEqual(await last('openPreview'), { type: 'openPreview' })
+    await report(live, idle)
+    await draft.fill('/preview status')
+    await draft.press('Enter')
     await expect(dialog).toContainText('http://127.0.0.1:12345/')
     await button('Hentikan pratinjau').click()
     assert.deepEqual(await last('stopPreview'), { type: 'stopPreview' })
     await report(state, idle)
     await expect(dialog).toHaveCount(0)
+    await report({ ...state, folder: { ...project, site: 'http://127.0.0.1:12346/' } })
+    await draft.fill('/preview status')
+    await draft.press('Enter')
+    await expect(button('Perbarui')).toBeVisible()
+    await expect(button('Lihat log')).toHaveCount(0)
+    await escape()
+    await report(state)
+    await draft.fill('/preview logs')
+    await draft.press('Enter')
+    assert.deepEqual(await last('previewLogs'), { type: 'previewLogs' })
+    await report({ type: 'previewLogs', text: 'Laravel demo log' }, idle)
+    await expect(dialog).toContainText('Laravel demo log')
+    await shot('preview-log')
+    await a11y('preview-log')
+    await escape()
     await draft.fill('/folder /private/example')
     await draft.press('Enter')
     await expect(page.getByRole('alert')).toContainText('tanpa jalur')

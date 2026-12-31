@@ -42,12 +42,12 @@ When you submit a task, NURZA and its model provider may process the folder name
 | Check usage while the agent works | `/usage` or **Pemakaian akun** |
 | Inspect permissions or MCP | `/permissions`, `/status`, `/mcp` |
 | Change reasoning effort | `/effort low`, `/effort medium`, `/effort high` |
-| Preview a static site with an index.html | `/preview` and confirm. Refresh after editing. Stop with `/preview stop` |
+| Preview a local app or static site | `/preview` and confirm. Use `/preview logs` for diagnostics and `/preview stop` to stop the server. |
 | Stop a task | Square button, or Esc with no menu or dialog open |
 | Open web chat or return to the workspace | ⌘⇧C or ⌘⇧P |
 | Refresh files or zoom | ⌘R, ⌘=, ⌘−, ⌘0 |
 
-Esc dismisses account usage first, including while loading. A review arriving at the same time waits behind it. When a review is visible, Esc declines it. A stopped task leaves changes already written on disk. The static preview serves a local snapshot on loopback. Other local programs may reach it. Use trusted web assets only.
+Esc dismisses account usage first, including while loading. A review arriving at the same time waits behind it. When a review is visible, Esc declines it. A stopped task leaves changes already written on disk. The [local preview](../cli/README.md#preview-a-local-app) detects Laravel, React with Vite, Next.js and other supported frameworks. Check the separate command review before allowing real project code to run with your account access. Other local programs may reach the preview. Refresh static snapshots after edits.
 
 ## Build on a Mac
 

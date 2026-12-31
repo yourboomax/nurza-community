@@ -49,7 +49,7 @@ import '@fontsource-variable/inter/index.css'
 import './workspace.css'
 
 type Modal =
-  | { kind: 'usage'; text: string }
+  | { kind: 'usage' | 'previewLogs'; text: string }
   | { kind: 'preview'; name: string; text: string }
   | { kind: 'settings' | 'site' | 'account' | 'close' | 'new' | 'replace' }
   | { kind: 'pair'; code: string }
@@ -73,7 +73,9 @@ const commands = [
   ['/effort', 'Tingkat penalaran'],
   ['/status', 'Status dan pengaturan'],
   ['/mcp', 'Alat lokal'],
-  ['/preview', 'Pratinjau situs statis'],
+  ['/preview', 'Jalankan aplikasi lokal'],
+  ['/preview logs', 'Lihat log server lokal'],
+  ['/preview stop', 'Hentikan pratinjau'],
   ['/undo', 'Urungkan perubahan sesi terakhir'],
   ['/new', 'Mulai tugas baru'],
 ] as const
@@ -102,6 +104,8 @@ const brief: Partial<Record<Action['type'], string>> = {
   usage: 'Memeriksa pemakaian',
   refresh: 'Membaca daftar berkas',
   preview: 'Membaca berkas',
+  startPreview: 'Menyiapkan pratinjau lokal',
+  stopPreview: 'Menghentikan pratinjau',
 }
 const isSideAction = (action: Action) =>
   ['answer', 'allowTaskEdits', 'stop', 'guide', 'openLogin', 'chat', 'usage'].includes(action.type)
@@ -169,6 +173,7 @@ function App() {
   const streaming = useRef(false)
   const working = !!busy || !online
   const folder = project?.name
+  const framework = project?.site && project.framework
   const warn = (message: string) => setError(message)
   function append(row: Row) {
     setRows((previous) => [...previous.slice(-349), row])
@@ -253,6 +258,9 @@ function App() {
       case 'pair':
         if (!stopSent.current) setModal({ kind: 'pair', code: e.code })
         break
+      case 'previewLogs':
+        setModal({ kind: 'previewLogs', text: e.text })
+        break
       case 'usage':
         setModal((now) => (now?.kind === 'usage' ? { kind: 'usage', text: e.text } : now))
         break
@@ -270,6 +278,8 @@ function App() {
         setStopping(false)
         setReview(null)
         setModal((now) => (now?.kind === 'pair' ? null : now))
+        if (e.ok && current === 'startPreview')
+          setModal((now) => (now?.kind === 'usage' ? now : { kind: 'site' }))
         if (e.ok && current === 'task' && changes.current) {
           setTab('changed')
           setNeedle('')
@@ -344,9 +354,14 @@ function App() {
       setModal({ kind: 'new' })
       return
     }
-    if (text === '/preview') {
+    if (text === '/preview' || text === '/preview status') {
       setDraft('')
       setModal({ kind: 'site' })
+      return
+    }
+    if (text === '/preview logs') {
+      setDraft('')
+      dispatch({ type: 'previewLogs' })
       return
     }
     if (text === '/preview stop') {
@@ -969,9 +984,16 @@ function App() {
           )}
         </Dialog>
       )}
+      {modal?.kind === 'previewLogs' && (
+        <Dialog title="Log pratinjau lokal" close={closeModal}>
+          <pre className="preview" tabIndex={0}>
+            {modal.text}
+          </pre>
+        </Dialog>
+      )}
       {modal?.kind === 'site' && project && (
         <Dialog
-          title="Pratinjau situs statis"
+          title={framework ? `Pratinjau ${framework}` : 'Pratinjau lokal'}
           close={closeModal}
           action={
             <>
@@ -984,13 +1006,19 @@ function App() {
                   Hentikan pratinjau
                 </button>
               )}
-              <button
-                className={project.site ? 'quiet' : 'primary'}
-                disabled={working || mode === 'plan'}
-                onClick={() => dispatch({ type: 'startPreview', mode })}
-              >
-                {project.site ? 'Perbarui' : 'Mulai pratinjau'}
-              </button>
+              {framework ? (
+                <button className="quiet" disabled={working} onClick={() => dispatch({ type: 'previewLogs' })}>
+                  Lihat log
+                </button>
+              ) : (
+                <button
+                  className={project.site ? 'quiet' : 'primary'}
+                  disabled={working || mode === 'plan'}
+                  onClick={() => dispatch({ type: 'startPreview', mode })}
+                >
+                  {project.site ? 'Perbarui' : 'Mulai pratinjau'}
+                </button>
+              )}
               {project.site && (
                 <button
                   className="primary"
@@ -1009,15 +1037,23 @@ function App() {
               {project.site}
             </div>
           )}
-          <p>
-            NURZA menampilkan salinan <code>index.html</code> beserta aset web dari folder ini di alamat
-            lokal. Proses lain di komputer ini juga bisa membukanya.
-          </p>
-          <p>
-            Perbarui pratinjau setelah mengedit kode. Menutup dialog ini membiarkan situs tetap aktif
-            sampai kamu menghentikannya atau menutup proyek.
-          </p>
-          {mode === 'plan' && <p className="warning">Ganti mode Baca saja untuk memulai pratinjau.</p>}
+          {framework ? (
+            <p>
+              Server berjalan. Kamu bisa melanjutkan tugas sambil membuka aplikasi di browser.
+              Pratinjau berhenti saat kamu menutup proyek atau keluar dari NURZA.
+            </p>
+          ) : project.site ? (
+            <p>Pilih Perbarui setelah mengedit berkas HTML, lalu muat ulang halaman di browser.</p>
+          ) : (
+            <p>
+              NURZA mengenali Laravel, React, Next.js, dan proyek HTML statis. Periksa perintah
+              sebelum memberi izin. Kode proyek bisa membaca <code>.env</code> dan mengakses basis data.
+            </p>
+          )}
+          {!project.site && <p>Aplikasi lain di komputer ini juga bisa membuka alamat lokal.</p>}
+          {!framework && mode === 'plan' && (
+            <p className="warning">Ganti mode Baca saja untuk memulai pratinjau.</p>
+          )}
         </Dialog>
       )}
       {modal && modal.kind === 'settings' && (

@@ -656,14 +656,18 @@ fn preview_commands_stay_local_to_a_project() {
     write(&mut a, "/preview");
     assert_eq!(
         press(&mut a, KeyCode::Enter),
-        [Action::Send(Message::Preview { stop: false })]
+        [Action::Send(Message::Preview(
+            nurza_cli::agent::PreviewAction::Start
+        ))]
     );
-    a.event(json!({"type":"note","text":"http://127.0.0.1:8000/"}));
+    a.event(json!({"type":"preview_done","ok":true,"text":"http://127.0.0.1:8000/"}));
     assert!(screen(&mut a, 88, 22).contains("127.0.0.1:8000"));
     write(&mut a, "/preview stop");
     assert_eq!(
         press(&mut a, KeyCode::Enter),
-        [Action::Send(Message::Preview { stop: true })]
+        [Action::Send(Message::Preview(
+            nurza_cli::agent::PreviewAction::Stop
+        ))]
     );
     let mut chat = app(false);
     all(&mut chat, &[ready()]);
@@ -1069,4 +1073,88 @@ fn resume_returns_to_ask_mode_unless_the_command_line_chose_another() {
     all(&mut a, &[ready(), list]);
     assert_eq!(press(&mut a, KeyCode::Enter), [resume()]);
     assert!(screen(&mut a, 80, 24).contains("rencana saja"));
+}
+
+#[test]
+fn natural_preview_requests_and_slash_commands_can_stop_each_other() {
+    use nurza_cli::agent::PreviewAction;
+    let mut a = app(true);
+    all(&mut a, &[ready()]);
+    for (start, stop) in [
+        ("jalankan lokal saya mau lihat", "/preview stop"),
+        ("/preview", "hentikan pratinjau"),
+        ("Run locally!", "stop local preview"),
+    ] {
+        write(&mut a, start);
+        assert_eq!(
+            press(&mut a, KeyCode::Enter),
+            [Action::Send(Message::Preview(PreviewAction::Start))]
+        );
+        write(&mut a, stop);
+        assert_eq!(press(&mut a, KeyCode::Enter), [Action::Send(Message::Stop)]);
+        assert!(
+            a.event(json!({"type":"preview_done","ok":false,"text":"Dihentikan."}))
+                .is_empty()
+        );
+    }
+    let mut chat = app(false);
+    all(&mut chat, &[ready()]);
+    write(&mut chat, "run locally");
+    assert_eq!(
+        press(&mut chat, KeyCode::Enter),
+        [Action::Send(Message::Task("run locally".into()))]
+    );
+}
+
+#[test]
+fn preview_reports_can_be_requested_back_to_back_without_finishing_the_next_task() {
+    use nurza_cli::agent::PreviewAction;
+    let mut a = app(true);
+    all(&mut a, &[ready()]);
+    for (command, action) in [
+        ("/preview status", PreviewAction::Status),
+        ("/preview logs", PreviewAction::Logs),
+    ] {
+        write(&mut a, command);
+        assert_eq!(
+            press(&mut a, KeyCode::Enter),
+            [Action::Send(Message::Preview(action))]
+        );
+    }
+    write(&mut a, "Edit judul");
+    assert_eq!(
+        press(&mut a, KeyCode::Enter),
+        [Action::Send(Message::Task("Edit judul".into()))]
+    );
+    a.event(json!({"type":"note","text":"Log pratinjau lokal"}));
+    assert_eq!(press(&mut a, KeyCode::Esc), [Action::Send(Message::Stop)]);
+}
+
+#[test]
+fn preview_start_is_interruptible_and_keeps_the_next_task() {
+    use nurza_cli::agent::PreviewAction;
+    let mut a = app(true);
+    all(&mut a, &[ready()]);
+    write(&mut a, "/preview");
+    assert_eq!(
+        press(&mut a, KeyCode::Enter),
+        [Action::Send(Message::Preview(PreviewAction::Start))]
+    );
+    write(&mut a, "/preview stop");
+    assert_eq!(press(&mut a, KeyCode::Enter), [Action::Send(Message::Stop)]);
+    a.event(json!({"type":"preview_done","ok":false,"text":"Dihentikan."}));
+    write(&mut a, "/preview static");
+    assert_eq!(
+        press(&mut a, KeyCode::Enter),
+        [Action::Send(Message::Preview(PreviewAction::Static))]
+    );
+    a.event(json!({"type":"preview_done","ok":true,"text":"ok"}));
+    write(&mut a, "/preview");
+    press(&mut a, KeyCode::Enter);
+    write(&mut a, "Edit judul");
+    assert!(press(&mut a, KeyCode::Enter).is_empty());
+    assert_eq!(
+        a.event(json!({"type":"preview_done","ok":true,"text":"http://127.0.0.1:3210/"})),
+        [Action::Send(Message::Task("Edit judul".into()))]
+    );
 }

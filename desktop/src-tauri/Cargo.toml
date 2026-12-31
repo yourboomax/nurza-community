@@ -23,3 +23,8 @@ tempfile = "3"
 [profile.release]
 strip = true
 panic = "abort"
+
+# Keep proc-macro metadata available to rustc on macOS. The application
+# itself still uses the stripped release profile above.
+[profile.release.build-override]
+strip = "none"

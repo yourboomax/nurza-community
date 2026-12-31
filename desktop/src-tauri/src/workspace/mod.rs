@@ -12,7 +12,10 @@ use account::{Device, Engine};
 use control::{Control, Link};
 use nurza_cli::{
     LOGIN,
-    agent::{Agent, Brain, Effort, Mode, STOPPED, mcp::Catalog, project::Project, shell::Shell},
+    agent::{
+        Agent, Brain, Effort, Mode, PreviewAction, STOPPED, mcp::Catalog, project::Project,
+        shell::Shell,
+    },
 };
 use screen::Display;
 use serde::Deserialize;
@@ -34,6 +37,7 @@ pub(super) enum Action {
         mode: String,
     },
     StopPreview,
+    PreviewLogs,
     OpenPreview,
     Connect,
     OpenLogin,
@@ -68,6 +72,7 @@ pub struct Hub(Mutex<Option<Link>>);
 impl Hub {
     pub fn close(&self) {
         self.0.lock().unwrap().take();
+        nurza_cli::agent::stop_previews_on_exit();
     }
 }
 fn check(window: &WebviewWindow) -> Result<()> {
@@ -189,6 +194,7 @@ impl<'a> Session<'a> {
                 "sandbox":a.shell.sandboxed(),
                 "undo":a.project.last_changes(),
                 "site":a.preview_url(),
+                "framework":a.preview_framework(),
                 "changed":a.project.changed(),
             })
         });
@@ -335,10 +341,19 @@ impl<'a> Session<'a> {
                     return Err("Pratinjau tidak tersedia di mode baca saja.".into());
                 }
                 let agent = self.agent.as_mut().ok_or("Pilih folder dahulu.")?;
-                // The Start button is an explicit local user action. A model
-                // request goes through Agent::task and its own approval instead.
+                // The button authorizes a static snapshot only. Running
+                // project code always requires a separate native review.
                 agent.mode = Mode::Ask;
-                agent.preview(false)?;
+                let mut display = Display::new(self.control, Mode::Ask);
+                agent.preview_action(PreviewAction::Start, &mut display)?;
+            }
+            Action::PreviewLogs => {
+                let agent = self.agent.as_mut().ok_or("Pilih folder dahulu.")?;
+                let text = agent.preview_action(
+                    PreviewAction::Logs,
+                    &mut Display::new(self.control, Mode::Ask),
+                )?;
+                self.control.emit(json!({"type":"previewLogs","text":text}));
             }
             Action::StopPreview => {
                 self.agent
