@@ -210,15 +210,24 @@
 }
 
 .install-beta {
-  max-width: 56ch;
-  color: var(--text);
+  max-width: 58ch;
+  color: var(--subtle);
   margin-top: 14px;
   font-size: .875rem;
   text-wrap: balance;
 }
 .install-beta .beta-badge { margin-right: 6px }
 .install-beta a {
+  width: fit-content;
+  max-width: 100%;
+  min-height: 44px;
+  margin: 2px auto 0;
+  gap: 6px;
+  justify-content: center;
+  font-weight: 550;
   color: var(--lilac);
+}
+.install-beta a:hover {
   text-decoration: underline;
-  text-underline-offset: 3px;
+  text-underline-offset: 4px;
 }
