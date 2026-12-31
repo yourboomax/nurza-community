@@ -414,6 +414,7 @@ impl App {
                 return;
             }
             self.input.insert(text);
+            self.menu = 0;
         }
     }
     pub fn key(&mut self, key: KeyEvent) -> Vec<Action> {
@@ -517,33 +518,33 @@ impl App {
         }
         vec![Action::Send(Message::Answer(id, *choice))]
     }
+    fn available(&self, name: &str) -> bool {
+        self.project
+            || matches!(
+                name,
+                "/baru"
+                    | "/salin"
+                    | "/bantuan"
+                    | "/exit"
+                    | "/new"
+                    | "/copy"
+                    | "/help"
+                    | "/usage"
+                    | "/effort"
+                    | "/status"
+                    | "/folder"
+                    | "/permissions"
+                    | "/mcp"
+            )
+    }
     fn matches(&self) -> Vec<(&'static str, &'static str)> {
         let typed = self.input.value();
         if !typed.starts_with('/') || typed.contains([' ', '\n']) {
             return vec![];
         }
-        let useful = |name: &str| {
-            self.project
-                || matches!(
-                    name,
-                    "/baru"
-                        | "/salin"
-                        | "/bantuan"
-                        | "/exit"
-                        | "/new"
-                        | "/copy"
-                        | "/help"
-                        | "/usage"
-                        | "/effort"
-                        | "/status"
-                        | "/folder"
-                        | "/permissions"
-                        | "/mcp"
-                )
-        };
         t!(COMMANDS, EN_COMMANDS)
             .into_iter()
-            .filter(|(name, _)| name.starts_with(&typed) && useful(name))
+            .filter(|(name, _)| name.starts_with(&typed) && self.available(name))
             .collect()
     }
     fn write(&mut self, code: KeyCode, control: bool, alt: bool) -> Vec<Action> {
@@ -561,12 +562,8 @@ impl App {
             KeyCode::Enter if alt => self.input.insert("\n"),
             KeyCode::Char('j') if control => self.input.insert("\n"),
             KeyCode::Enter => {
-                if self.input.value() == "/" {
-                    return vec![];
-                }
                 if let Some((name, _)) = menu.get(self.menu.min(menu.len().saturating_sub(1))) {
-                    self.input.clear();
-                    return self.command(name);
+                    return self.activate(name);
                 }
                 return self.submit();
             }
@@ -575,6 +572,7 @@ impl App {
                 self.input.set(name);
             }
             KeyCode::BackTab => return self.turn(),
+            KeyCode::Esc if !menu.is_empty() => self.input.clear(),
             KeyCode::Esc if self.busy.is_some() => return self.interrupt(),
             KeyCode::Esc => self.input.clear(),
             KeyCode::Up if !menu.is_empty() => {
@@ -609,11 +607,24 @@ impl App {
             KeyCode::Delete => self.input.delete(),
             KeyCode::Char(c) if !control && !alt => {
                 self.input.insert(&c.to_string());
-                self.menu = 0;
             }
             _ => {}
         }
+        if !matches!(code, KeyCode::Up | KeyCode::Down) {
+            self.menu = 0;
+        }
         vec![]
+    }
+    fn activate(&mut self, name: &str) -> Vec<Action> {
+        // Keep the choice while connecting so Enter can retry it once ready.
+        if matches!(name, "/usage" | "/mcp") && matches!(self.stage, Stage::Start) {
+            self.tell(t!("Tunggu hingga siap.", "Wait until ready."));
+            return vec![];
+        }
+        self.input.clear();
+        self.menu = 0;
+        self.flash = None;
+        self.command(name)
     }
     fn submit(&mut self) -> Vec<Action> {
         let value = self.input.value();
@@ -645,16 +656,12 @@ impl App {
             return vec![];
         }
         if value.trim_start().starts_with('/') {
-            if let Some((name, _)) = COMMANDS.into_iter().chain(EN_COMMANDS).find(|(n, _)| {
-                *n == value
-                    && (self.project
-                        || matches!(
-                            *n,
-                            "/help" | "/bantuan" | "/new" | "/baru" | "/copy" | "/salin" | "/exit"
-                        ))
-            }) {
-                self.input.clear();
-                return self.command(name);
+            if let Some((name, _)) = COMMANDS
+                .into_iter()
+                .chain(EN_COMMANDS)
+                .find(|(n, _)| *n == value.trim_end_matches(' ') && self.available(n))
+            {
+                return self.activate(name);
             }
             self.tell(t!(
                 "Perintah tidak dikenal. Ketik / untuk melihat daftar",
@@ -1139,6 +1146,14 @@ impl App {
         let mut right = String::new();
         if let Some((text, _)) = &self.flash {
             spans.push(Span::styled(text.clone(), Style::new().fg(WARN)));
+        } else if self.question.is_none() && !self.matches().is_empty() {
+            spans.push(Span::styled(
+                t!(
+                    "↑↓ pilih · Enter jalankan · Tab lengkapi · Esc tutup",
+                    "↑↓ select · Enter run · Tab complete · Esc close"
+                ),
+                dim(),
+            ));
         } else if self.scroll > 0 {
             spans.push(Span::styled(
                 t!(

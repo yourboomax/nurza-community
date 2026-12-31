@@ -268,8 +268,13 @@ fn english_menu_permissions_and_pasted_commands() {
     write(&mut a, "/");
     let menu = screen(&mut a, 80, 28);
     assert!(menu.contains("/plan") && menu.contains("/help") && !menu.contains("/rencana"));
-    assert!(press(&mut a, KeyCode::Enter).is_empty());
-    write(&mut a, "plan");
+    assert!(menu.contains("Enter run"));
+    assert_eq!(
+        press(&mut a, KeyCode::Enter),
+        [Action::Send(Message::Usage)]
+    );
+    all(&mut a, &[json!({"type":"usage","text":"Remaining 299"})]);
+    write(&mut a, "/plan");
     assert_eq!(
         press(&mut a, KeyCode::Enter),
         [Action::Send(Message::Mode(Mode::Plan))]
@@ -334,6 +339,7 @@ fn terminal_fixture() {
                         panel.emit(json!({"type":"text","text":"PTY_OK"}));
                         panel.emit(json!({"type":"done","ok":true,"changed":[],"mode":"ask"}));
                     }
+                    Message::Usage => panel.emit(json!({"type":"usage","text":"PTY_USAGE_OK"})),
                     Message::Close => return,
                     _ => {}
                 }
@@ -412,6 +418,12 @@ fn terminal_opens_resizes_accepts_enter_and_exits() {
     writer.write_all(b"test\r").unwrap();
     writer.flush().unwrap();
     wait("PTY_OK", &mut writer);
+    writer.write_all(b"/").unwrap();
+    writer.flush().unwrap();
+    wait("/usage", &mut writer);
+    writer.write_all(b"\r").unwrap();
+    writer.flush().unwrap();
+    wait("PTY_USAGE_OK", &mut writer);
     writer.write_all(b"/exit\r").unwrap();
     writer.flush().unwrap();
     wait("RESTORED", &mut writer);
@@ -474,4 +486,91 @@ fn selecting_a_folder_rejects_home_private_paths_and_files() {
     for name in ["~/", ".ssh", "a.txt", "missing", ""] {
         assert!(super::project_folder(name, &root).is_err());
     }
+}
+
+#[test]
+fn enter_activates_the_highlighted_command_with_only_a_slash() {
+    for project in [false, true] {
+        let mut a = app(project);
+        all(&mut a, &[ready()]);
+        write(&mut a, "/");
+        assert!(screen(&mut a, 80, 24).contains("› /usage"));
+        assert_eq!(
+            press(&mut a, KeyCode::Enter),
+            [Action::Send(Message::Usage)]
+        );
+        assert!(a.input.is_empty());
+        assert!(press(&mut a, KeyCode::Enter).is_empty());
+        assert!(screen(&mut a, 80, 24).contains("Memuat pemakaian"));
+        all(
+            &mut a,
+            &[json!({"type":"usage","text":"Hari ini: 125 token"})],
+        );
+        assert!(screen(&mut a, 80, 24).contains("125 token"));
+        write(&mut a, "/");
+        for _ in 0..3 {
+            press(&mut a, KeyCode::Down);
+        }
+        assert!(screen(&mut a, 60, 12).contains("› /folder"));
+        assert!(press(&mut a, KeyCode::Enter).is_empty());
+        assert_eq!(a.input.value(), "/folder ");
+        write(&mut a, "demo");
+        assert_eq!(
+            press(&mut a, KeyCode::Enter),
+            [Action::Folder("demo".into())]
+        );
+    }
+}
+
+#[test]
+fn slash_menu_tab_escape_and_paste_keep_the_selection_predictable() {
+    let mut a = app(true);
+    all(&mut a, &[ready()]);
+    write(&mut a, "/");
+    press(&mut a, KeyCode::Up);
+    assert!(screen(&mut a, 60, 18).contains("› /exit"));
+    assert!(press(&mut a, KeyCode::Esc).is_empty());
+    a.paste("/");
+    assert!(screen(&mut a, 60, 18).contains("› /usage"));
+    assert!(press(&mut a, KeyCode::Tab).is_empty());
+    assert_eq!(a.input.value(), "/usage");
+    assert_eq!(
+        press(&mut a, KeyCode::Enter),
+        [Action::Send(Message::Usage)]
+    );
+    all(
+        &mut a,
+        &[json!({"type":"usage","text":"Laporan gagal", "failed":true})],
+    );
+    assert!(screen(&mut a, 80, 18).contains("Laporan gagal"));
+    write(&mut a, "/");
+    press(&mut a, KeyCode::Down);
+    assert!(press(&mut a, KeyCode::Enter).is_empty());
+    assert_eq!(a.input.value(), "/effort ");
+    write(&mut a, "high");
+    assert_eq!(
+        press(&mut a, KeyCode::Enter),
+        [Action::Send(Message::Effort(
+            nurza_cli::agent::Effort::High
+        ))]
+    );
+}
+
+#[test]
+fn usage_with_a_trailing_space_and_while_connecting_is_not_silent() {
+    let mut a = app(false);
+    write(&mut a, "/usage");
+    assert!(press(&mut a, KeyCode::Enter).is_empty());
+    assert!(screen(&mut a, 80, 20).contains("Tunggu hingga siap"));
+    all(&mut a, &[ready()]);
+    assert_eq!(
+        press(&mut a, KeyCode::Enter),
+        [Action::Send(Message::Usage)]
+    );
+    all(&mut a, &[json!({"type":"usage","text":"Sisa 299"})]);
+    a.paste("/usage ");
+    assert_eq!(
+        press(&mut a, KeyCode::Enter),
+        [Action::Send(Message::Usage)]
+    );
 }
