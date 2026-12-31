@@ -3,6 +3,7 @@
 pub mod bridge;
 pub mod guard;
 pub mod mcp;
+mod preview;
 pub mod project;
 pub mod shell;
 pub mod ui;
@@ -155,6 +156,8 @@ pub struct Agent<'a> {
     commands: HashSet<String>,
     stop: &'a AtomicBool,
     pub pause: Duration,
+    preview: Option<preview::Preview>,
+    pub interactive_preview: bool,
 }
 impl<'a> Agent<'a> {
     pub fn new(project: Project, shell: Shell, mode: Mode, stop: &'a AtomicBool) -> Self {
@@ -167,6 +170,8 @@ impl<'a> Agent<'a> {
             history: Vec::new(),
             commands: HashSet::new(),
             pause: Duration::from_secs(3),
+            preview: None,
+            interactive_preview: true,
         }
     }
     pub fn forget(&mut self) {
@@ -495,6 +500,36 @@ impl<'a> Agent<'a> {
         }
         Ok((done, skipped))
     }
+    pub fn preview(&mut self, stop: bool) -> Result<String, String> {
+        if stop {
+            return Ok(if self.preview.take().is_some() {
+                t!("Pratinjau dihentikan.", "Preview stopped.")
+            } else {
+                t!("Tidak ada pratinjau aktif.", "No preview is running.")
+            }
+            .into());
+        }
+        self.start_preview(0)
+    }
+    fn start_preview(&mut self, port: u16) -> Result<String, String> {
+        if self.mode == Mode::Plan {
+            return Err(t!("Mode rencana hanya membaca.", "Plan mode only reads.").into());
+        }
+        if !self.interactive_preview {
+            return Err(t!(
+                "Buka nurza di folder proyek dan jalankan /preview.",
+                "Open nurza in the project folder and run /preview."
+            )
+            .into());
+        }
+        let url = preview::Preview::start(&mut self.preview, &self.project, port)?;
+        Ok(t!(
+            format!(
+                "Pratinjau siap di {url}\nKetik /preview untuk memuat ulang atau /preview stop untuk berhenti."
+            ),
+            format!("Preview ready at {url}\nRun /preview to refresh or /preview stop to stop.")
+        ))
+    }
     fn command(
         &mut self,
         command: &str,
@@ -510,6 +545,34 @@ impl<'a> Agent<'a> {
                 "The command is empty, too long or has hidden characters."
             )
             .into());
+        }
+        // Do not turn a proposed file server into a long-running shell command.
+        // Announce the built-in alternative and obtain a separate approval even
+        // when the agent may run ordinary commands automatically.
+        if let Some(port) = preview::python(command) {
+            let port = port?;
+            if !self.interactive_preview {
+                return Err(t!(
+                    "Untuk pratinjau, buka nurza dan ketik /preview.",
+                    "For a preview, open nurza and type /preview."
+                )
+                .into());
+            }
+            screen.note(t!("Pratinjau bawaan NURZA untuk index.html dan aset web. Python tidak akan dijalankan.", "Built-in NURZA preview of index.html and web assets. Python will not run."));
+            if self.confirm(
+                screen,
+                t!(
+                    "Tampilkan situs statis di 127.0.0.1 selama sesi ini?",
+                    "Serve the static site on 127.0.0.1 for this session?"
+                ),
+                None,
+            ) != Choice::Yes
+            {
+                return Err(t!("Pratinjau ditolak.", "Preview declined.").into());
+            }
+            let note = self.start_preview(port)?;
+            screen.note(&note);
+            return Ok(note);
         }
         // Without a sandbox, every command has the user's full access.
         let open = elevated || !self.shell.sandboxed();

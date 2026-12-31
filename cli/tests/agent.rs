@@ -815,3 +815,171 @@ fn editor_answers_apply_only_to_the_open_question() {
     );
     assert_eq!(p.read("src/total.js"), original);
 }
+
+fn preview_request(addr: &str, path: &str, host: &str, method: &str) -> String {
+    use std::io::{Read, Write};
+    let mut stream = std::net::TcpStream::connect(addr).unwrap();
+    stream
+        .set_read_timeout(Some(Duration::from_secs(4)))
+        .unwrap();
+    write!(
+        stream,
+        "{method} {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n"
+    )
+    .unwrap();
+    let mut response = String::new();
+    stream.read_to_string(&mut response).unwrap();
+    response
+}
+fn preview_addr(message: &str) -> &str {
+    message
+        .split_ascii_whitespace()
+        .find_map(|word| word.strip_prefix("http://"))
+        .unwrap()
+        .trim_end_matches('/')
+}
+#[test]
+fn agent_static_preview_handles_a_busy_port_and_accepts_followups() {
+    use std::net::{TcpListener, TcpStream};
+    // A socket close can take a moment to reach the loopback interface when
+    // unrelated tests are spawning processes in parallel.
+    fn assert_stopped(addr: &str) {
+        let until = Instant::now() + Duration::from_secs(2);
+        while TcpStream::connect(addr).is_ok() {
+            assert!(
+                Instant::now() < until,
+                "preview is still accepting connections"
+            );
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+    let p = place();
+    fs::write(p.root.join("index.html"), "<h1>First draft</h1>").unwrap();
+    fs::write(p.root.join("site style.css"), "body{color:red}").unwrap();
+    let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let taken = listener.local_addr().unwrap();
+    let request = format!("python3 -m http.server {}", taken.port());
+    let brain = Script::new(vec![
+        calls(&[(
+            "run_command",
+            json!({"command":request, "elevated":true,"timeout_seconds":1}),
+        )]),
+        done(),
+        done(),
+    ]);
+    let stop = AtomicBool::new(false);
+    let mut a = agent(&p, Mode::Ask, &stop);
+    let mut user = User {
+        answers: [Choice::Yes].into(),
+        ..Default::default()
+    };
+    a.task("Tampilkan website", &brain, &mut user).unwrap();
+    assert_eq!(user.asked.len(), 1);
+    assert!(user.asked[0].contains("127.0.0.1"));
+    assert!(user.commands.is_empty());
+    let result = &brain.results()[0];
+    let addr = preview_addr(result);
+    assert!(addr.starts_with("127.0.0.1:"));
+    assert_ne!(addr, taken.to_string());
+    assert!(result.contains("/preview stop"));
+    let get = |path| preview_request(addr, path, addr, "GET");
+    assert!(get("/").ends_with("<h1>First draft</h1>"));
+    assert!(get("/site%20style.css?v=1").ends_with("body{color:red}"));
+    assert!(preview_request(addr, "/", addr, "HEAD").ends_with("\r\n\r\n"));
+    a.task("Lanjutkan", &brain, &mut user).unwrap();
+    assert!(get("/index.html").ends_with("<h1>First draft</h1>"));
+    fs::write(p.root.join("index.html"), "Updated").unwrap();
+    assert!(get("/").ends_with("<h1>First draft</h1>"));
+    assert_eq!(preview_addr(&a.preview(false).unwrap()), addr);
+    assert!(get("/").ends_with("Updated"));
+    a.preview(true).unwrap();
+    assert_stopped(addr);
+    assert_eq!(listener.local_addr().unwrap(), taken);
+    let url = a.preview(false).unwrap();
+    let last = preview_addr(&url);
+    assert!(preview_request(last, "/", last, "GET").ends_with("Updated"));
+    drop(a);
+    assert_stopped(last);
+}
+
+#[test]
+fn static_preview_only_returns_approved_web_assets() {
+    let p = place();
+    let stop = AtomicBool::new(false);
+    let mut a = agent(&p, Mode::Ask, &stop);
+    assert!(a.preview(false).unwrap_err().contains("index.html"));
+    fs::write(p.root.join("index.html"), "Hello").unwrap();
+    fs::write(p.root.join(".hidden.js"), "private").unwrap();
+    fs::write(p.root.join("credentials.json"), "private").unwrap();
+    fs::write(p.root.join("source.rs"), "private").unwrap();
+    fs::write(p.home.join("outside.html"), "private").unwrap();
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(p.home.join("outside.html"), p.root.join("link.html")).unwrap();
+    let url = a.preview(false).unwrap();
+    let addr = preview_addr(&url);
+    for path in [
+        "/.env",
+        "/.hidden.js",
+        "/credentials.json",
+        "/source.rs",
+        "/link.html",
+        "/src/",
+        "/%2e%2e/outside.html",
+        "/index.html/../../outside.html",
+        "//index.html",
+    ] {
+        let text = preview_request(addr, path, addr, "GET");
+        assert!(text.starts_with("HTTP/1.1 404"), "{path}");
+        assert!(!text.contains("private"));
+    }
+    assert!(preview_request(addr, "/", "other.invalid", "GET").starts_with("HTTP/1.1 403"));
+    assert!(preview_request(addr, "/", addr, "POST").starts_with("HTTP/1.1 403"));
+    let waiting = std::net::TcpStream::connect(addr).unwrap();
+    assert!(preview_request(addr, "/", addr, "GET").ends_with("Hello"));
+    a.preview(true).unwrap();
+    drop(waiting);
+}
+
+#[test]
+fn automatic_mode_still_requires_explicit_preview_permission() {
+    let p = place();
+    let stop = AtomicBool::new(false);
+    fs::write(p.root.join("index.html"), "Hello").unwrap();
+    for mode in [Mode::Plan, Mode::Ask, Mode::Auto] {
+        let mut a = agent(&p, mode, &stop);
+        let brain = Script::new(vec![
+            calls(&[(
+                "run_command",
+                json!({"command":"python3 -m http.server 0 --bind 127.0.0.1","timeout_seconds":1}),
+            )]),
+            done(),
+        ]);
+        let mut user = User::default();
+        a.task("Preview", &brain, &mut user).unwrap();
+        assert_eq!(user.asked.len(), usize::from(mode != Mode::Plan));
+        assert!(user.commands.is_empty());
+        assert!(!brain.results()[0].contains("http://"));
+        if mode == Mode::Plan {
+            assert!(a.preview(false).is_err())
+        }
+    }
+    let mut a = agent(&p, Mode::Ask, &stop);
+    let brain = Script::new(vec![
+        calls(&[
+            (
+                "run_command",
+                json!({"command":"python -m http.server 8000 --directory ..","timeout_seconds":1}),
+            ),
+            (
+                "run_command",
+                json!({"command":"python3 -m http.server --bind 0.0.0.0","timeout_seconds":1}),
+            ),
+        ]),
+        done(),
+    ]);
+    let mut user = User::default();
+    a.task("Preview", &brain, &mut user).unwrap();
+    assert!(user.asked.is_empty());
+    assert!(user.commands.is_empty());
+    assert!(brain.results().iter().all(|line| line.contains("/preview")));
+}

@@ -12,23 +12,24 @@ use ratatui::{
     layout::{Constraint, Layout, Position, Rect},
     style::{Modifier, Style},
     text::{Line, Span, Text},
-    widgets::{Block, BorderType, Borders, Paragraph},
+    widgets::{Block, BorderType, Borders, Clear, Paragraph},
 };
 use serde_json::Value;
 use std::time::{Duration, Instant};
 
 pub const LOGO: [&str; 3] = ["██▄  ██", "██▀█▄██", "██  ▀██"];
 const SPIN: [&str; 6] = ["·", "✢", "✳", "✶", "✳", "✢"];
-/// Keys pressed before a question could be read must not answer it.
+/// An accidental key must never approve a new request. Esc only declines.
 const READ: Duration = Duration::from_millis(350);
 const MODES: [Mode; 4] = [Mode::Ask, Mode::Edit, Mode::Auto, Mode::Plan];
-const COMMANDS: [(&str, &str); 15] = [
+const COMMANDS: [(&str, &str); 16] = [
     ("/usage", "Pemakaian akun, jatah langkah dan reset"),
     ("/effort", "Tingkat penalaran: low, medium, high"),
     ("/status", "Versi, sesi, folder dan mode"),
     ("/folder", "Pilih folder proyek di perangkat ini"),
     ("/permissions", "Periksa akses dan persetujuan"),
     ("/mcp", "Status koneksi MCP"),
+    ("/preview", "Lihat index.html di browser · /preview stop"),
     ("/auto", "Kerja sendiri, perintah di salinan uji"),
     ("/edit", "Edit otomatis, perintah ditanya"),
     ("/tanya", "Tanya sebelum mengubah atau menjalankan"),
@@ -40,13 +41,14 @@ const COMMANDS: [(&str, &str); 15] = [
     ("/exit", "Keluar"),
 ];
 
-const EN_COMMANDS: [(&str, &str); 15] = [
+const EN_COMMANDS: [(&str, &str); 16] = [
     ("/usage", "Account usage, step limits and resets"),
     ("/effort", "Reasoning effort: low, medium, high"),
     ("/status", "Version, session, folder and mode"),
     ("/folder", "Select a local project folder"),
     ("/permissions", "Check access and approvals"),
     ("/mcp", "MCP connection status"),
+    ("/preview", "Preview index.html locally · /preview stop"),
     ("/auto", "Edit automatically and run sandboxed commands"),
     ("/edit", "Edit automatically, ask before commands"),
     ("/ask", "Ask before edits and commands"),
@@ -103,12 +105,21 @@ enum Stage {
 #[derive(Debug, PartialEq)]
 pub enum Action {
     Send(Message),
+    Usage,
     Browser(String),
     /// Leave the full screen until Enter, so the text can be selected.
     Copy(String),
     Folder(String),
     Quit,
 }
+#[derive(Default)]
+struct UsagePopup {
+    report: String,
+    failed: bool,
+    offset: usize,
+    page: usize,
+}
+
 pub struct App {
     folder: String,
     effort: Effort,
@@ -123,6 +134,9 @@ pub struct App {
     pub input: Input,
     question: Option<Question>,
     busy: Option<Instant>,
+    stopping: bool,
+    usage: Option<UsagePopup>,
+    usage_pending: bool,
     doing: &'static str,
     queued: Option<String>,
     /// Lines above the bottom. Zero follows new text.
@@ -166,6 +180,9 @@ impl App {
             input: Input::default(),
             question: None,
             busy: None,
+            stopping: false,
+            usage: None,
+            usage_pending: false,
             doing: t!("Berpikir", "Thinking"),
             queued: (!task.trim().is_empty()).then_some(task),
             scroll: 0,
@@ -205,6 +222,7 @@ impl App {
                 self.stage = Stage::Ready;
                 self.sandbox = event["sandbox"] == true;
                 self.busy = None;
+                self.stopping = false;
                 // The agent starts by asking. Apply the mode chosen here.
                 let mut actions = vec![];
                 if self.project {
@@ -321,19 +339,19 @@ impl App {
                 self.scroll = 0;
             }
             "usage" => {
-                self.busy = None;
-                let message = text(&event["text"]);
-                self.add(if event["failed"] == true {
-                    Item::Problem(message)
-                } else {
-                    Item::Answer(message)
-                });
-                return self.next();
+                self.usage_pending = false;
+                // A late reply must never reopen the panel, finish a task or drain its queue.
+                if let Some(panel) = &mut self.usage {
+                    panel.report = text(&event["text"]);
+                    panel.failed = event["failed"] == true;
+                    panel.offset = 0;
+                }
             }
             "mode" => {}
             "done" => {
                 self.leaving = None;
                 self.busy = None;
+                self.stopping = false;
                 self.question = None;
                 self.mode = match event["mode"].as_str() {
                     Some("plan") => Mode::Plan,
@@ -380,7 +398,9 @@ impl App {
                 self.scroll = 0;
             }
             "failed" => {
+                self.usage = None;
                 self.busy = None;
+                self.stopping = false;
                 self.question = None;
                 self.stage = Stage::Ended;
                 let message = text(&event["message"]);
@@ -408,17 +428,38 @@ impl App {
     }
 
     pub fn paste(&mut self, text: &str) {
-        if self.question.is_none() && matches!(self.stage, Stage::Ready | Stage::Start) {
+        if self.usage.is_none()
+            && self.question.is_none()
+            && matches!(self.stage, Stage::Ready | Stage::Start)
+        {
             if text.len() > 100_000 || self.input.value().len() + text.len() > 100_000 {
                 self.tell(t!("Tempelan terlalu panjang.", "Paste too long."));
                 return;
             }
             self.input.insert(text);
+            self.menu = 0;
         }
     }
     pub fn key(&mut self, key: KeyEvent) -> Vec<Action> {
         let control = key.modifiers.contains(KeyModifiers::CONTROL);
         let alt = key.modifiers.contains(KeyModifiers::ALT);
+        if key.code == KeyCode::Esc && key.kind != ratatui::crossterm::event::KeyEventKind::Press {
+            return vec![];
+        }
+        if let Some(panel) = &mut self.usage {
+            match key.code {
+                KeyCode::Up => panel.offset = panel.offset.saturating_sub(1),
+                KeyCode::Down => panel.offset = panel.offset.saturating_add(1),
+                KeyCode::PageUp => panel.offset = panel.offset.saturating_sub(panel.page),
+                KeyCode::PageDown => panel.offset = panel.offset.saturating_add(panel.page),
+                KeyCode::Home => panel.offset = 0,
+                KeyCode::End => panel.offset = usize::MAX,
+                KeyCode::Esc | KeyCode::Char('q') => self.usage = None,
+                KeyCode::Char('c') if control => self.usage = None,
+                _ => {}
+            }
+            return vec![];
+        }
         if control && key.code == KeyCode::Char('c') {
             return self.interrupt();
         }
@@ -438,6 +479,24 @@ impl App {
         }
         vec![]
     }
+    fn stop(&mut self) -> Vec<Action> {
+        if self.busy.is_none() || self.stopping {
+            return vec![];
+        }
+        self.stopping = true;
+        self.question = None;
+        if let Some(queued) = self.queued.take()
+            && self.input.is_empty()
+        {
+            self.input.set(&queued);
+            self.tell(t!(
+                "Pesan berikutnya kembali ke draf.",
+                "Next message returned to your draft."
+            ));
+        }
+        self.doing = t!("Menghentikan", "Stopping");
+        vec![Action::Send(Message::Stop)]
+    }
     fn interrupt(&mut self) -> Vec<Action> {
         if self.busy.is_some() {
             if self
@@ -447,10 +506,7 @@ impl App {
                 return vec![Action::Quit];
             }
             self.leaving = Some(Instant::now());
-            self.question = None;
-            self.queued = None;
-            self.doing = t!("Menghentikan", "Stopping");
-            return vec![Action::Send(Message::Stop)];
+            return self.stop();
         }
         if let Some(question) = self.question.take() {
             return question
@@ -498,7 +554,7 @@ impl App {
             }
             _ => return vec![],
         };
-        if question.since.elapsed() < READ {
+        if code != KeyCode::Esc && question.since.elapsed() < READ {
             return vec![];
         }
         let question = self.question.take().unwrap();
@@ -510,40 +566,45 @@ impl App {
                 vec![]
             };
         };
+        let command = matches!(self.items.last(), Some(Item::Command { .. }));
         let sign = if *choice == Choice::No { "✗" } else { "✓" };
         self.add(Item::Note(format!("{sign} {name}")));
         if matches!(self.stage, Stage::Ready) {
-            self.doing = t!("Bekerja", "Working");
+            self.doing = if command && *choice != Choice::No {
+                t!("Menjalankan perintah", "Running a command")
+            } else {
+                t!("Bekerja", "Working")
+            };
         }
         vec![Action::Send(Message::Answer(id, *choice))]
+    }
+    fn available(&self, name: &str) -> bool {
+        self.project
+            || matches!(
+                name,
+                "/baru"
+                    | "/salin"
+                    | "/bantuan"
+                    | "/exit"
+                    | "/new"
+                    | "/copy"
+                    | "/help"
+                    | "/usage"
+                    | "/effort"
+                    | "/status"
+                    | "/folder"
+                    | "/permissions"
+                    | "/mcp"
+            )
     }
     fn matches(&self) -> Vec<(&'static str, &'static str)> {
         let typed = self.input.value();
         if !typed.starts_with('/') || typed.contains([' ', '\n']) {
             return vec![];
         }
-        let useful = |name: &str| {
-            self.project
-                || matches!(
-                    name,
-                    "/baru"
-                        | "/salin"
-                        | "/bantuan"
-                        | "/exit"
-                        | "/new"
-                        | "/copy"
-                        | "/help"
-                        | "/usage"
-                        | "/effort"
-                        | "/status"
-                        | "/folder"
-                        | "/permissions"
-                        | "/mcp"
-                )
-        };
         t!(COMMANDS, EN_COMMANDS)
             .into_iter()
-            .filter(|(name, _)| name.starts_with(&typed) && useful(name))
+            .filter(|(name, _)| name.starts_with(&typed) && self.available(name))
             .collect()
     }
     fn write(&mut self, code: KeyCode, control: bool, alt: bool) -> Vec<Action> {
@@ -552,8 +613,7 @@ impl App {
         match (&self.stage, code) {
             (Stage::SignIn, KeyCode::Enter) => return vec![Action::Send(Message::Login)],
             (Stage::Code(code), KeyCode::Enter) => return vec![Action::Browser(code.clone())],
-            (Stage::SignIn | Stage::Code(_), KeyCode::Esc) => return vec![Action::Quit],
-            (Stage::Ended, KeyCode::Enter | KeyCode::Esc) => return vec![Action::Quit],
+            (Stage::Ended, KeyCode::Enter) => return vec![Action::Quit],
             (Stage::SignIn | Stage::Code(_) | Stage::Ended, _) => return vec![],
             _ => {}
         }
@@ -561,12 +621,8 @@ impl App {
             KeyCode::Enter if alt => self.input.insert("\n"),
             KeyCode::Char('j') if control => self.input.insert("\n"),
             KeyCode::Enter => {
-                if self.input.value() == "/" {
-                    return vec![];
-                }
                 if let Some((name, _)) = menu.get(self.menu.min(menu.len().saturating_sub(1))) {
-                    self.input.clear();
-                    return self.command(name);
+                    return self.activate(name);
                 }
                 return self.submit();
             }
@@ -575,8 +631,8 @@ impl App {
                 self.input.set(name);
             }
             KeyCode::BackTab => return self.turn(),
-            KeyCode::Esc if self.busy.is_some() => return self.interrupt(),
-            KeyCode::Esc => self.input.clear(),
+            KeyCode::Esc if !menu.is_empty() => self.input.clear(),
+            KeyCode::Esc => return self.stop(),
             KeyCode::Up if !menu.is_empty() => {
                 self.menu = self
                     .menu
@@ -609,16 +665,34 @@ impl App {
             KeyCode::Delete => self.input.delete(),
             KeyCode::Char(c) if !control && !alt => {
                 self.input.insert(&c.to_string());
-                self.menu = 0;
             }
             _ => {}
         }
+        if !matches!(code, KeyCode::Up | KeyCode::Down) {
+            self.menu = 0;
+        }
         vec![]
+    }
+    fn activate(&mut self, name: &str) -> Vec<Action> {
+        // Keep the choice while connecting so Enter can retry it once ready.
+        if matches!(name, "/usage" | "/mcp" | "/preview" | "/preview stop")
+            && matches!(self.stage, Stage::Start)
+        {
+            self.tell(t!("Tunggu hingga siap.", "Wait until ready."));
+            return vec![];
+        }
+        self.input.clear();
+        self.menu = 0;
+        self.flash = None;
+        self.command(name)
     }
     fn submit(&mut self) -> Vec<Action> {
         let value = self.input.value();
         if value.trim().is_empty() {
             return vec![];
+        }
+        if self.project && value.trim_end_matches(' ') == "/preview stop" {
+            return self.activate("/preview stop");
         }
         if let Some((name, arg)) = value.trim().split_once(' ')
             && matches!(name, "/folder" | "/effort")
@@ -645,16 +719,12 @@ impl App {
             return vec![];
         }
         if value.trim_start().starts_with('/') {
-            if let Some((name, _)) = COMMANDS.into_iter().chain(EN_COMMANDS).find(|(n, _)| {
-                *n == value
-                    && (self.project
-                        || matches!(
-                            *n,
-                            "/help" | "/bantuan" | "/new" | "/baru" | "/copy" | "/salin" | "/exit"
-                        ))
-            }) {
-                self.input.clear();
-                return self.command(name);
+            if let Some((name, _)) = COMMANDS
+                .into_iter()
+                .chain(EN_COMMANDS)
+                .find(|(n, _)| *n == value.trim_end_matches(' ') && self.available(n))
+            {
+                return self.activate(name);
             }
             self.tell(t!(
                 "Perintah tidak dikenal. Ketik / untuk melihat daftar",
@@ -738,6 +808,12 @@ impl App {
                 self.add(Item::Note(format!("NURZA {} · {}\nFolder: {folder}\nMode: {access}\nEffort: {} · Sandbox: {sandbox}",env!("CARGO_PKG_VERSION"),if matches!(self.stage,Stage::Ready){t!("terhubung","connected")}else{t!("menunggu","waiting")},self.effort.name())));
                 self.scroll = 0;
             }
+            "/preview" | "/preview stop" if self.project && self.busy.is_none() => {
+                self.scroll = 0;
+                return vec![Action::Send(Message::Preview {
+                    stop: name == "/preview stop",
+                })];
+            }
             "/mcp" if !self.project => self.add(Item::Note(
                 t!(
                     "MCP hanya di agen. Gunakan /folder jalur-proyek.",
@@ -748,11 +824,12 @@ impl App {
             "/mcp" if self.busy.is_none() && matches!(self.stage, Stage::Ready) => {
                 return vec![Action::Send(Message::Mcp)];
             }
-            "/usage" if self.busy.is_none() && matches!(self.stage, Stage::Ready) => {
-                self.scroll = 0;
-                self.busy = Some(Instant::now());
-                self.doing = t!("Memuat pemakaian", "Loading usage");
-                return vec![Action::Send(Message::Usage)];
+            "/usage" if matches!(self.stage, Stage::Ready) => {
+                self.usage = Some(UsagePopup::default());
+                if !self.usage_pending {
+                    self.usage_pending = true;
+                    return vec![Action::Usage];
+                }
             }
             "/effort" => {
                 self.add(Item::Note(format!(
@@ -848,6 +925,11 @@ impl App {
         .areas(area);
 
         self.draw_talk(frame, top);
+        if let Some(panel) = &mut self.usage {
+            // The underlying input and shortcut hints are inactive while open.
+            panel.draw(frame, area, self.usage_pending);
+            return;
+        }
         frame.render_widget(Paragraph::new(lower), middle);
         if tall > 0 {
             let border = Style::new().fg(if self.busy.is_some() {
@@ -1049,7 +1131,10 @@ impl App {
                     Style::new().fg(ACCENT),
                 ));
                 lines.push(Line::styled(
-                    t!("    Esc untuk keluar", "    Esc to leave"),
+                    t!(
+                        "    Ctrl+C dua kali untuk keluar",
+                        "    Ctrl+C twice to leave"
+                    ),
                     dim(),
                 ));
             }
@@ -1073,7 +1158,7 @@ impl App {
                     raw.clone(),
                 ));
                 lines.extend(plain(
-                    t!("Berlaku 5 menit. Jangan bagikan. Enter membuka browser lagi, Esc keluar.", "Valid for 5 minutes. Do not share it. Enter opens the browser again, Esc leaves."),
+                    t!("Berlaku 5 menit. Jangan bagikan. Enter membuka browser lagi, Ctrl+C dua kali untuk keluar.", "Valid for 5 minutes. Do not share it. Enter opens the browser again, Ctrl+C twice to leave."),
                     dim(),
                     room,
                     raw.clone(),
@@ -1090,12 +1175,19 @@ impl App {
             Stage::Ready => {
                 if let Some(since) = self.busy {
                     let sign = SPIN[(since.elapsed().as_millis() / 160) as usize % SPIN.len()];
+                    let hint = if !self.matches().is_empty() {
+                        t!("Esc tutup menu", "Esc close menu")
+                    } else if self.stopping {
+                        ""
+                    } else {
+                        t!("Esc hentikan tugas", "Esc stop task")
+                    };
                     lines.push(Line::from(vec![
                         Span::styled(format!("{sign} {}…", self.doing), Style::new().fg(ACCENT)),
                         Span::styled(
                             t!(
-                                format!("  {} dtk · Esc berhenti", since.elapsed().as_secs()),
-                                format!("  {} s · Esc to stop", since.elapsed().as_secs())
+                                format!("  {} dtk  {hint}", since.elapsed().as_secs()),
+                                format!("  {} s  {hint}", since.elapsed().as_secs())
                             ),
                             dim(),
                         ),
@@ -1139,6 +1231,14 @@ impl App {
         let mut right = String::new();
         if let Some((text, _)) = &self.flash {
             spans.push(Span::styled(text.clone(), Style::new().fg(WARN)));
+        } else if self.question.is_none() && !self.matches().is_empty() {
+            spans.push(Span::styled(
+                t!(
+                    "↑↓ pilih · Enter jalankan · Tab lengkapi · Esc tutup",
+                    "↑↓ select · Enter run · Tab complete · Esc close"
+                ),
+                dim(),
+            ));
         } else if self.scroll > 0 {
             spans.push(Span::styled(
                 t!(
@@ -1178,6 +1278,53 @@ impl App {
             spans.push(Span::styled(right, dim()));
         }
         frame.render_widget(Paragraph::new(Line::from(spans)), area);
+    }
+}
+
+impl UsagePopup {
+    fn draw(&mut self, frame: &mut Frame, area: Rect, pending: bool) {
+        let width = area.width.min(92);
+        let report = if pending {
+            t!("Memuat pemakaian…", "Loading usage…")
+        } else {
+            &self.report
+        };
+        let style = if self.failed {
+            Style::new().fg(BAD)
+        } else {
+            Style::new()
+        };
+        let mut lines = plain(
+            report,
+            style,
+            width.saturating_sub(3).into(),
+            Span::raw(" "),
+            Span::raw(" "),
+        );
+        let height = area.height.min((lines.len() + 3).clamp(5, 30) as u16);
+        let bounds = Rect::new(
+            area.x + (area.width - width) / 2,
+            area.y + (area.height - height) / 2,
+            width,
+            height,
+        );
+        let block = Block::bordered()
+            .border_type(BorderType::Rounded)
+            .border_style(Style::new().fg(ACCENT))
+            .title(Span::styled(t!(" Pemakaian ", " Usage "), bold()));
+        let inner = block.inner(bounds);
+        self.page = inner.height.saturating_sub(1) as usize;
+        let max = lines.len().saturating_sub(self.page);
+        self.offset = self.offset.min(max);
+        let mut visible: Vec<_> = lines.drain(self.offset..).take(self.page).collect();
+        visible.resize(self.page, Line::default());
+        let mut hint = t!(" Esc tutup", " Esc close").to_owned();
+        if max > 0 {
+            hint += &format!("  ↑↓  {}/{}", self.offset + 1, max + 1);
+        }
+        visible.push(Line::styled(hint, bold().fg(ACCENT)));
+        frame.render_widget(Clear, bounds);
+        frame.render_widget(Paragraph::new(visible).block(block), bounds);
     }
 }
 
@@ -1357,8 +1504,8 @@ fn draw_item(item: &Item, room: usize, all: bool) -> Vec<Line<'static>> {
                 (
                     "Esc",
                     t!(
-                        "Hentikan tugas, atau tolak izin",
-                        "Stop the task, or refuse a request"
+                        "Tutup menu, tolak izin, atau hentikan tugas",
+                        "Close menu, refuse a request, or stop task"
                     ),
                 ),
                 (
