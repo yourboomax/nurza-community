@@ -1,5 +1,6 @@
 //! What the agent may see and touch. These checks run on the user's computer
 //! and do not depend on the model following instructions.
+use crate::t;
 use regex::{Captures, Regex};
 use std::{
     path::{Component, Path, PathBuf},
@@ -28,7 +29,7 @@ pub fn private(path: &Path) -> bool {
 /// Resolve a model-supplied path inside the project, following links.
 pub fn resolve(root: &Path, raw: &str) -> Result<(PathBuf, String), String> {
     if raw.is_empty() || raw.chars().any(super::super::forbidden) {
-        return Err("Jalur berkas tidak valid.".into());
+        return Err(t!("Jalur berkas tidak valid.", "The file path is not valid.").into());
     }
     let asked = Path::new(raw);
     let joined = if asked.is_absolute() {
@@ -40,24 +41,44 @@ pub fn resolve(root: &Path, raw: &str) -> Result<(PathBuf, String), String> {
         .components()
         .any(|c| matches!(c, Component::ParentDir))
     {
-        return Err("Gunakan jalur di dalam proyek tanpa '..'.".into());
+        return Err(t!(
+            "Gunakan jalur di dalam proyek tanpa '..'.",
+            "Use a path inside the project without '..'."
+        )
+        .into());
     }
     // A new file has no real path yet. Resolve its closest existing parent.
     let mut base = joined.as_path();
     let mut rest = Vec::new();
     while base.symlink_metadata().is_err() {
-        rest.push(base.file_name().ok_or("Jalur berkas tidak valid.")?);
-        base = base.parent().ok_or("Jalur berkas tidak valid.")?;
+        rest.push(base.file_name().ok_or(t!(
+            "Jalur berkas tidak valid.",
+            "The file path is not valid."
+        ))?);
+        base = base.parent().ok_or(t!(
+            "Jalur berkas tidak valid.",
+            "The file path is not valid."
+        ))?;
     }
-    let mut real = base
-        .canonicalize()
-        .map_err(|_| "Tautan berkas tidak dapat dibuka.")?;
+    let mut real = base.canonicalize().map_err(|_| {
+        t!(
+            "Tautan berkas tidak dapat dibuka.",
+            "The file link cannot be opened."
+        )
+    })?;
     real.extend(rest.iter().rev());
-    let relative = real
-        .strip_prefix(root)
-        .map_err(|_| "Di luar folder proyek. Akses ditolak.")?;
+    let relative = real.strip_prefix(root).map_err(|_| {
+        t!(
+            "Di luar folder proyek. Akses ditolak.",
+            "Outside the project folder. Access denied."
+        )
+    })?;
     if private(relative) || joined.strip_prefix(root).is_ok_and(private) {
-        return Err("Berkas privat. NURZA tidak membaca atau mengubahnya.".into());
+        return Err(t!(
+            "Berkas privat. NURZA tidak membaca atau mengubahnya.",
+            "Private file. NURZA does not read or change it."
+        )
+        .into());
     }
     let name = relative.to_string_lossy().replace('\\', "/");
     Ok((real, name))
@@ -125,5 +146,8 @@ pub fn shorten(text: &str, max: usize) -> String {
     }
     let head: String = text.chars().take(max / 3).collect();
     let tail: String = text.chars().skip(count - (max - max / 3)).collect();
-    format!("{head}\n… {} karakter dilewati …\n{tail}", count - max)
+    t!(
+        format!("{head}\n… {} karakter dilewati …\n{tail}", count - max),
+        format!("{head}\n… {} characters skipped …\n{tail}", count - max)
+    )
 }

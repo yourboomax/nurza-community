@@ -1,0 +1,419 @@
+use super::app::{Action, App};
+use nurza_cli::agent::{Choice, Mode, bridge::Message};
+use ratatui::{
+    Terminal,
+    backend::TestBackend,
+    crossterm::event::{KeyCode, KeyEvent, KeyModifiers},
+};
+use serde_json::{Value, json};
+use std::{thread::sleep, time::Duration};
+
+fn app(project: bool) -> App {
+    nurza_cli::lang::set_here(nurza_cli::lang::Lang::Id);
+    App::new("~/kerja/toko".into(), project, Mode::Ask, String::new())
+}
+fn screen(app: &mut App, width: u16, height: u16) -> String {
+    let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
+    terminal.draw(|frame| app.draw(frame)).unwrap();
+    let buffer = terminal.backend().buffer().clone();
+    let rows = buffer.content().chunks(width as usize);
+    rows.map(|r| {
+        r.iter()
+            .map(|c| c.symbol())
+            .collect::<String>()
+            .trim_end()
+            .to_owned()
+            + "\n"
+    })
+    .collect()
+}
+fn press(app: &mut App, code: KeyCode) -> Vec<Action> {
+    app.key(KeyEvent::new(code, KeyModifiers::NONE))
+}
+fn control(app: &mut App, c: char) -> Vec<Action> {
+    app.key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::CONTROL))
+}
+fn write(app: &mut App, text: &str) {
+    for c in text.chars() {
+        press(app, KeyCode::Char(c));
+    }
+}
+fn all(app: &mut App, events: &[Value]) -> Vec<Action> {
+    events.iter().flat_map(|e| app.event(e.clone())).collect()
+}
+fn ready() -> Value {
+    json!({"type":"ready","version":1,"mode":"ask","sandbox":true})
+}
+fn read() {
+    sleep(Duration::from_millis(360));
+}
+
+#[test]
+fn a_task_from_start_to_finish() {
+    let mut a = app(true);
+    assert_eq!(
+        all(&mut a, &[ready()]),
+        [Action::Send(Message::Mode(Mode::Ask))]
+    );
+    let first = screen(&mut a, 92, 26);
+    assert!(
+        first.contains("NURZA") && first.contains("~/kerja/toko") && first.contains("tanya dulu")
+    );
+    write(&mut a, "Perbaiki tes yang gagal");
+    assert_eq!(
+        press(&mut a, KeyCode::Enter),
+        [Action::Send(Message::Task(
+            "Perbaiki tes yang gagal".into()
+        ))]
+    );
+    all(
+        &mut a,
+        &[
+            json!({"type":"plan","steps":[{"text":"Baca kode","status":"active"},{"text":"Jalankan tes","status":"pending"}]}),
+            json!({"type":"note","text":"Membaca src/cart.js"}),
+            json!({"type":"text","text":"Total belum menghitung `qty`. "}),
+            json!({"type":"text","text":"Saya **perbaiki** itu."}),
+            json!({"type":"text_end"}),
+            json!({"type":"plan","steps":[{"text":"Baca kode","status":"done"},{"text":"Jalankan tes","status":"active"}]}),
+            json!({"type":"change","name":"src/cart.js","action":"edit","more":0,"lines":[["@","baris 3"],[" ","  let sum = 0;"],["-","  sum += item.price;"],["+","  sum += item.price * item.qty;"]]}),
+            json!({"type":"ask","id":4,"question":"Terapkan perubahan ini?","always":"semua edit di sesi ini"}),
+        ],
+    );
+    let asked = screen(&mut a, 92, 34);
+    assert!(asked.contains("› 1. Izinkan") && asked.contains("3. Tolak"));
+    assert!(asked.contains("- ") && asked.contains("+   sum += item.price * item.qty;"));
+    assert_eq!(asked.matches("Rencana").count(), 1);
+    // A key typed before the question could be read is not an answer.
+    assert_eq!(press(&mut a, KeyCode::Enter), []);
+    read();
+    press(&mut a, KeyCode::Down);
+    assert_eq!(
+        press(&mut a, KeyCode::Enter),
+        [Action::Send(Message::Answer(4, Choice::Always))]
+    );
+    all(
+        &mut a,
+        &[
+            json!({"type":"command","command":"npm test","reason":"Memastikan perbaikan","elevated":false}),
+            json!({"type":"output","text":"a\nb\nc\nd\ne\nf\npass 4","summary":"Kode keluar 0 · 0.4 dtk","good":true}),
+            json!({"type":"text","text":"Selesai. Empat tes lulus.\n\n- `src/cart.js`: harga dikali jumlah"}),
+            json!({"type":"done","ok":true,"message":null,"changed":["src/cart.js"],"mode":"edit"}),
+        ],
+    );
+    let end = screen(&mut a, 92, 46);
+    assert!(
+        end.contains("edit otomatis")
+            && end.contains("1 berkas berubah")
+            && end.contains("Kode keluar 0")
+    );
+    assert!(end.contains("• src/cart.js") && !end.contains('`'));
+    screen(&mut a, 48, 30);
+}
+#[test]
+fn full_access_starts_on_refuse() {
+    let mut a = app(true);
+    all(
+        &mut a,
+        &[
+            ready(),
+            json!({"type":"command","command":"npm install lodash","reason":"Memasang paket","elevated":true}),
+            json!({"type":"ask","id":9,"question":"Jalankan di proyek asli dengan akses penuh akunmu?","always":null}),
+        ],
+    );
+    assert!(screen(&mut a, 80, 24).contains("› 2. Tolak"));
+    read();
+    assert_eq!(
+        press(&mut a, KeyCode::Enter),
+        [Action::Send(Message::Answer(9, Choice::No))]
+    );
+    // The question is gone. The same key cannot answer again.
+    assert_eq!(press(&mut a, KeyCode::Enter), []);
+}
+#[test]
+fn stop_queue_and_leave() {
+    let mut a = app(true);
+    write(&mut a, "satu");
+    // Sent before the agent is ready: kept, not lost.
+    assert_eq!(press(&mut a, KeyCode::Enter), []);
+    let sent = all(&mut a, &[ready()]);
+    assert_eq!(sent[1], Action::Send(Message::Task("satu".into())));
+    write(&mut a, "dua");
+    assert_eq!(press(&mut a, KeyCode::Enter), []);
+    assert!(screen(&mut a, 80, 24).contains("Berikutnya: dua"));
+    assert_eq!(press(&mut a, KeyCode::BackTab), []);
+    let done = json!({"type":"done","ok":true,"message":null,"changed":[],"mode":"ask"});
+    assert_eq!(
+        all(&mut a, std::slice::from_ref(&done)),
+        [Action::Send(Message::Task("dua".into()))]
+    );
+    assert_eq!(press(&mut a, KeyCode::Esc), [Action::Send(Message::Stop)]);
+    all(
+        &mut a,
+        &[json!({"type":"done","ok":false,"message":"Dihentikan.","changed":[],"mode":"ask"})],
+    );
+    assert!(screen(&mut a, 80, 24).contains("Dihentikan."));
+    write(&mut a, "draf");
+    assert_eq!(control(&mut a, 'c'), []);
+    assert!(a.input.is_empty());
+    assert_eq!(control(&mut a, 'c'), []);
+    assert_eq!(control(&mut a, 'c'), [Action::Quit]);
+}
+#[test]
+fn sign_in_shows_the_code_and_opens_the_browser() {
+    let mut a = app(true);
+    all(&mut a, &[json!({"type":"signin","version":1})]);
+    assert!(screen(&mut a, 80, 22).contains("Enter untuk membuka browser"));
+    assert_eq!(
+        press(&mut a, KeyCode::Enter),
+        [Action::Send(Message::Login)]
+    );
+    let opened = all(&mut a, &[json!({"type":"code","code":"TERM-2345"})]);
+    assert_eq!(opened, [Action::Browser("TERM-2345".into())]);
+    let shown = screen(&mut a, 80, 22);
+    assert!(
+        shown.contains("TERM-2345")
+            && shown.contains("nurza.ai.id/cli/TERM-2345")
+            && !shown.contains('#')
+    );
+    all(
+        &mut a,
+        &[json!({"type":"ask","id":1,"question":"Percayai folder ini?","always":null})],
+    );
+    assert!(!screen(&mut a, 80, 22).contains("TERM-2345"));
+    all(
+        &mut a,
+        &[json!({"type":"failed","code":"failed","message":"Dibatalkan."})],
+    );
+    assert_eq!(press(&mut a, KeyCode::Enter), [Action::Quit]);
+}
+#[test]
+fn commands_menu_and_editing() {
+    let mut a = app(true);
+    all(&mut a, &[ready()]);
+    write(&mut a, "/");
+    assert!(screen(&mut a, 80, 30).contains("/undo"));
+    write(&mut a, "au");
+    assert_eq!(
+        press(&mut a, KeyCode::Enter),
+        [Action::Send(Message::Mode(Mode::Auto))]
+    );
+    write(&mut a, "/salah");
+    assert_eq!(press(&mut a, KeyCode::Enter), []);
+    control(&mut a, 'c');
+    a.paste("baris satu\r\nbaris \u{202e}dua");
+    press(&mut a, KeyCode::Up);
+    press(&mut a, KeyCode::Home);
+    press(&mut a, KeyCode::Char('>'));
+    assert_eq!(a.input.value(), ">baris satu\nbaris dua");
+    control(&mut a, 'u');
+    press(&mut a, KeyCode::Delete);
+    assert_eq!(a.input.value(), "aris satu\nbaris dua");
+    write(&mut a, "/undo");
+    control(&mut a, 'c');
+    write(&mut a, "/undo");
+    press(&mut a, KeyCode::Enter);
+    read();
+    // Undo also starts on the safe answer.
+    assert_eq!(press(&mut a, KeyCode::Enter), []);
+    let mut chat = app(false);
+    all(
+        &mut chat,
+        &[json!({"type":"ready","version":1,"mode":"chat"})],
+    );
+    write(&mut chat, "/");
+    let shown = screen(&mut chat, 80, 24);
+    assert!(!shown.contains("/auto") && shown.contains("/exit"));
+}
+#[test]
+fn any_size_and_any_text_can_be_drawn() {
+    let mut a = app(true);
+    all(&mut a, &[ready()]);
+    a.paste(&"kata 界🍎 ".repeat(60));
+    all(
+        &mut a,
+        &[
+            json!({"type":"text","text":format!("# Judul\n{}\n```rust\n\tfn main() {{}}\n```\n* a **b `c", "panjangtanpaspasi".repeat(20))}),
+            json!({"type":"change","name":"界.txt","action":"create","more":3,"lines":(0..90).map(|i| json!(["+", format!("{i} 界🍎")])).collect::<Vec<_>>()}),
+            json!({"type":"ask","id":1,"question":"x ".repeat(80),"always":"y"}),
+        ],
+    );
+    for (w, h) in [(1, 1), (2, 3), (7, 5), (20, 8), (40, 60), (200, 12)] {
+        screen(&mut a, w, h);
+        press(&mut a, KeyCode::PageUp);
+        screen(&mut a, w, h);
+    }
+    // All lines of a change that waits for approval are there.
+    let mut seen = String::new();
+    for _ in 0..60 {
+        press(&mut a, KeyCode::PageDown);
+    }
+    for _ in 0..40 {
+        seen += &screen(&mut a, 60, 30);
+        press(&mut a, KeyCode::PageUp);
+    }
+    for i in 0..90 {
+        assert!(seen.contains(&format!("+ {i} ")), "{i}");
+    }
+}
+
+#[test]
+fn english_menu_permissions_and_pasted_commands() {
+    let mut a = app(true);
+    nurza_cli::lang::set_here(nurza_cli::lang::Lang::En);
+    all(&mut a, &[ready()]);
+    let start = screen(&mut a, 100, 24);
+    assert!(start.contains("Coding agent") && start.contains("Write a task"));
+    write(&mut a, "/");
+    let menu = screen(&mut a, 80, 28);
+    assert!(menu.contains("/plan") && menu.contains("/help") && !menu.contains("/rencana"));
+    assert!(press(&mut a, KeyCode::Enter).is_empty());
+    write(&mut a, "plan");
+    assert_eq!(
+        press(&mut a, KeyCode::Enter),
+        [Action::Send(Message::Mode(Mode::Plan))]
+    );
+    all(
+        &mut a,
+        &[
+            json!({"type":"command","command":"npm test","reason":"Tests","elevated":true}),
+            json!({"type":"ask","id":8,"question":"Run?","always":null}),
+        ],
+    );
+    a.paste("1\ryes\r");
+    assert!(screen(&mut a, 90, 24).contains("› 2. Refuse"));
+    read();
+    assert_eq!(
+        press(&mut a, KeyCode::Enter),
+        [Action::Send(Message::Answer(8, Choice::No))]
+    );
+    a.paste("let harga = 42;\nlet price = harga;");
+    assert_eq!(a.input.value(), "let harga = 42;\nlet price = harga;");
+}
+
+#[test]
+fn cancel_trust_and_busy_exit_are_not_stuck() {
+    let mut a = app(true);
+    all(
+        &mut a,
+        &[json!({"type":"ask","id":1,"question":"Percayai folder ini?","always":null})],
+    );
+    assert_eq!(
+        control(&mut a, 'c'),
+        [Action::Send(Message::Answer(1, Choice::No))]
+    );
+    all(&mut a, &[ready()]);
+    write(&mut a, "tes");
+    press(&mut a, KeyCode::Enter);
+    assert_eq!(control(&mut a, 'c'), [Action::Send(Message::Stop)]);
+    assert_eq!(control(&mut a, 'c'), [Action::Quit]);
+}
+
+// Proses anak ini menjalankan layar sebenarnya tanpa kunci akun dan tanpa jaringan.
+#[test]
+fn terminal_fixture() {
+    if std::env::var_os("NURZA_TEST_PTY").is_none() {
+        return;
+    }
+    static STOP: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    let (control, inbox) = nurza_cli::agent::bridge::pair(&STOP);
+    super::run(
+        control,
+        Mode::Ask,
+        String::new(),
+        std::path::Path::new("demo"),
+        true,
+        move |events| {
+            let mut panel = nurza_cli::agent::bridge::Panel::new(events, inbox);
+            panel.emit(ready());
+            loop {
+                match panel.wait() {
+                    Message::Task(text) => {
+                        assert_eq!(text, "test");
+                        panel.emit(json!({"type":"text","text":"PTY_OK"}));
+                        panel.emit(json!({"type":"done","ok":true,"changed":[],"mode":"ask"}));
+                    }
+                    Message::Close => return,
+                    _ => {}
+                }
+            }
+        },
+    )
+    .unwrap();
+    println!("RESTORED");
+}
+
+#[test]
+fn terminal_opens_resizes_accepts_enter_and_exits() {
+    use portable_pty::{CommandBuilder, PtySize, native_pty_system};
+    use std::{
+        io::{Read, Write},
+        sync::mpsc,
+        thread,
+        time::Instant,
+    };
+    let size = |cols| PtySize {
+        rows: 28,
+        cols,
+        pixel_height: 0,
+        pixel_width: 0,
+    };
+    let pair = native_pty_system().openpty(size(98)).unwrap();
+    let mut cmd = CommandBuilder::new(std::env::current_exe().unwrap());
+    cmd.args([
+        "--exact",
+        "tui::tests::terminal_fixture",
+        "--nocapture",
+        "--test-threads=1",
+    ]);
+    cmd.env("NURZA_TEST_PTY", "1");
+    cmd.env("NURZA_LANG", "en");
+    cmd.env("TERM", "xterm-256color");
+    let mut child = pair.slave.spawn_command(cmd).unwrap();
+    drop(pair.slave);
+    let mut reader = pair.master.try_clone_reader().unwrap();
+    let mut writer = pair.master.take_writer().unwrap();
+    let (tx, rx) = mpsc::channel();
+    thread::spawn(move || {
+        let mut buf = [0; 4096];
+        while let Ok(n) = reader.read(&mut buf) {
+            if n == 0 || tx.send(buf[..n].to_vec()).is_err() {
+                break;
+            }
+        }
+    });
+    let deadline = Instant::now() + Duration::from_secs(18);
+    let mut data = Vec::new();
+    let mut wait = |word: &str, input: &mut dyn Write| {
+        while !data.windows(word.len()).any(|w| w == word.as_bytes()) {
+            if let Ok(bytes) = rx.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
+                // ConPTY meminta posisi kursor dari emulator saat memulai sesi.
+                let start = data.len().saturating_sub(3);
+                data.extend(bytes);
+                if data[start..].windows(4).any(|w| w == b"\x1b[6n") {
+                    input.write_all(b"\x1b[1;1R").unwrap();
+                    input.flush().unwrap();
+                }
+            } else {
+                let _ = child.kill();
+                panic!(
+                    "Tidak menemukan {word}: {}",
+                    String::from_utf8_lossy(&data)
+                        .chars()
+                        .take(600)
+                        .collect::<String>()
+                );
+            }
+        }
+    };
+    wait("NURZA", &mut writer);
+    pair.master.resize(size(78)).unwrap();
+    writer.write_all(b"test\r").unwrap();
+    writer.flush().unwrap();
+    wait("PTY_OK", &mut writer);
+    writer.write_all(b"/exit\r").unwrap();
+    writer.flush().unwrap();
+    wait("RESTORED", &mut writer);
+    assert!(child.wait().unwrap().success());
+    #[cfg(unix)]
+    assert!(data.windows(8).any(|w| w == b"\x1b[?1049l"));
+}

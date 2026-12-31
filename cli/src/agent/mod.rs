@@ -6,6 +6,7 @@ pub mod project;
 pub mod shell;
 pub mod ui;
 
+use crate::t;
 use crate::{BUSY, FAILED, NETWORK, Outcome, PROTOCOL, clean, forbidden, status_message};
 use guard::{plain, redact, shorten};
 use project::{Pending, Project};
@@ -150,7 +151,10 @@ impl<'a> Agent<'a> {
             || request.encode_utf16().count() > 20_000
             || request.chars().any(|c| forbidden(c) && c != '\r')
         {
-            return Err("Tulis tugas 1–20.000 karakter tanpa karakter tersembunyi.");
+            return Err(t!(
+                "Tulis tugas 1–20.000 karakter tanpa karakter tersembunyi.",
+                "Write a task of 1–20,000 characters without hidden characters."
+            ));
         }
         let start = self.history.len();
         self.history
@@ -158,8 +162,15 @@ impl<'a> Agent<'a> {
         let mut count = 0;
         loop {
             if count == STEPS {
-                if screen.ask("Sudah 80 langkah. Lanjutkan?", None) == Choice::No {
-                    return Err("Berhenti setelah 80 langkah. Tulis 'lanjut' untuk meneruskan.");
+                if screen.ask(
+                    t!("Sudah 80 langkah. Lanjutkan?", "80 steps so far. Continue?"),
+                    None,
+                ) == Choice::No
+                {
+                    return Err(t!(
+                        "Berhenti setelah 80 langkah. Tulis 'lanjut' untuk meneruskan.",
+                        "Stopped after 80 steps. Write 'continue' to go on."
+                    ));
                 }
                 count = 0;
             }
@@ -197,7 +208,7 @@ impl<'a> Agent<'a> {
                 } else {
                     self.perform(call, screen).unwrap_or_else(|e| {
                         screen.note(&format!("{} · {e}", call.name));
-                        format!("GAGAL: {e}")
+                        t!(format!("GAGAL: {e}"), format!("FAILED: {e}"))
                     })
                 };
                 self.history
@@ -216,7 +227,11 @@ impl<'a> Agent<'a> {
             screen.text_end();
             match result {
                 Err(error) if attempt < 3 && [BUSY, FAILED, NETWORK].contains(&error) => {
-                    screen.note(&format!("{error} Mencoba lagi."));
+                    screen.note(&format!(
+                        "{} {}",
+                        crate::lang::tr(error),
+                        t!("Mencoba lagi.", "Retrying.")
+                    ));
                     let until = Instant::now() + wait;
                     while Instant::now() < until {
                         if self.stop.load(Ordering::SeqCst) {
@@ -271,31 +286,53 @@ impl<'a> Agent<'a> {
     }
 
     fn perform(&mut self, call: &Call, screen: &mut dyn Screen) -> Result<String, String> {
-        let input: Value = serde_json::from_str(&call.input).map_err(|_| "Argumen tidak valid.")?;
+        let input: Value = serde_json::from_str(&call.input)
+            .map_err(|_| t!("Argumen tidak valid.", "Invalid arguments."))?;
         let text = |name: &str| input[name].as_str();
-        let need = |name: &str| text(name).ok_or(format!("Argumen {name} diperlukan."));
+        let need = |name: &str| {
+            text(name).ok_or(t!(
+                format!("Argumen {name} diperlukan."),
+                format!("Argument {name} is required.")
+            ))
+        };
         let number = |name: &str, other: u64| input[name].as_u64().unwrap_or(other);
         let changes = matches!(
             call.name.as_str(),
             "edit_file" | "write_file" | "delete_file" | "run_command"
         );
         if changes && self.mode == Mode::Plan {
-            return Err("Mode rencana hanya membaca.".into());
+            return Err(t!("Mode rencana hanya membaca.", "Plan mode only reads.").into());
         }
         match call.name.as_str() {
             "list_files" => {
-                screen.note(&format!(
-                    "Melihat {}",
-                    text("path").filter(|p| !p.is_empty()).unwrap_or("proyek")
+                screen.note(&t!(
+                    format!(
+                        "Melihat {}",
+                        text("path")
+                            .filter(|p| !p.is_empty())
+                            .unwrap_or(t!("proyek", "the project"))
+                    ),
+                    format!(
+                        "Listing {}",
+                        text("path")
+                            .filter(|p| !p.is_empty())
+                            .unwrap_or(t!("proyek", "the project"))
+                    )
                 ));
                 self.project.list(text("path"))
             }
             "search" => {
-                screen.note(&format!("Mencari {}", need("pattern")?));
+                screen.note(&t!(
+                    format!("Mencari {}", need("pattern")?),
+                    format!("Searching {}", need("pattern")?)
+                ));
                 self.project.search(need("pattern")?, text("path"))
             }
             "read_file" => {
-                screen.note(&format!("Membaca {}", need("path")?));
+                screen.note(&t!(
+                    format!("Membaca {}", need("path")?),
+                    format!("Reading {}", need("path")?)
+                ));
                 self.project.read(
                     need("path")?,
                     number("offset", 1) as usize,
@@ -333,7 +370,10 @@ impl<'a> Agent<'a> {
             "update_plan" => {
                 let steps: Vec<_> = input["steps"]
                     .as_array()
-                    .ok_or("Argumen steps diperlukan.")?
+                    .ok_or(t!(
+                        "Argumen steps diperlukan.",
+                        "Argument steps is required."
+                    ))?
                     .iter()
                     .take(20)
                     .filter_map(|s| {
@@ -341,9 +381,9 @@ impl<'a> Agent<'a> {
                     })
                     .collect();
                 screen.plan(&steps);
-                Ok("Rencana ditampilkan.".into())
+                Ok(t!("Rencana ditampilkan.", "Plan shown.").into())
             }
-            _ => Err("Alat tidak dikenal.".into()),
+            _ => Err(t!("Alat tidak dikenal.", "Unknown tool.").into()),
         }
     }
     /// Ctrl+C while a question is open always means no.
@@ -360,17 +400,23 @@ impl<'a> Agent<'a> {
         if self.mode == Mode::Ask {
             match self.confirm(
                 screen,
-                "Terapkan perubahan ini?",
-                Some("semua edit di sesi ini"),
+                t!("Terapkan perubahan ini?", "Apply this change?"),
+                Some(t!("semua edit di sesi ini", "all edits in this session")),
             ) {
                 Choice::Yes => {}
                 Choice::Always => self.mode = Mode::Edit,
-                Choice::No => return Err("Pengguna menolak perubahan ini.".into()),
+                Choice::No => {
+                    return Err(t!(
+                        "Pengguna menolak perubahan ini.",
+                        "The user refused this change."
+                    )
+                    .into());
+                }
             }
         }
         let name = change.name.clone();
         self.project.apply(change)?;
-        Ok(format!("Tersimpan: {name}"))
+        Ok(t!(format!("Tersimpan: {name}"), format!("Saved: {name}")))
     }
     /// Show what a command changed, then bring it into the project.
     fn keep(
@@ -385,10 +431,17 @@ impl<'a> Agent<'a> {
         for item in &found {
             screen.result(&item.name, item.before.as_deref(), item.after.as_deref());
         }
-        let always = Some("semua edit di sesi ini");
+        let always = Some(t!("semua edit di sesi ini", "all edits in this session"));
         let mut accepted = !self.stop.load(Ordering::SeqCst);
         if accepted && self.mode == Mode::Ask {
-            match self.confirm(screen, "Terapkan hasil perintah ini ke proyek?", always) {
+            match self.confirm(
+                screen,
+                t!(
+                    "Terapkan hasil perintah ini ke proyek?",
+                    "Apply the results of this command to the project?"
+                ),
+                always,
+            ) {
                 Choice::Yes => {}
                 Choice::Always => self.mode = Mode::Edit,
                 Choice::No => accepted = false,
@@ -415,27 +468,41 @@ impl<'a> Agent<'a> {
     ) -> Result<String, String> {
         // What the user approves must be exactly what the shell receives.
         if command.trim().is_empty() || command.len() > 8_000 || command.chars().any(forbidden) {
-            return Err(
-                "Perintah kosong, terlalu panjang atau memuat karakter tersembunyi.".into(),
-            );
+            return Err(t!(
+                "Perintah kosong, terlalu panjang atau memuat karakter tersembunyi.",
+                "The command is empty, too long or has hidden characters."
+            )
+            .into());
         }
         // Without a sandbox, every command has the user's full access.
         let open = elevated || !self.shell.sandboxed();
         screen.command(command, &clean(reason), open);
         let free = !open && (self.mode == Mode::Auto || self.commands.contains(command));
         if !free {
-            let always = (!open).then_some("perintah persis ini di sesi ini");
+            let always = (!open).then_some(t!(
+                "perintah persis ini di sesi ini",
+                "this exact command in this session"
+            ));
             let question = if open {
-                "Jalankan di proyek asli dengan akses penuh akunmu?"
+                t!(
+                    "Jalankan di proyek asli dengan akses penuh akunmu?",
+                    "Run in the real project with full access to your account?"
+                )
             } else {
-                "Jalankan di salinan uji?"
+                t!("Jalankan di salinan uji?", "Run in a test copy?")
             };
             match self.confirm(screen, question, always) {
                 Choice::Yes => {}
                 Choice::Always => {
                     self.commands.insert(command.into());
                 }
-                Choice::No => return Err("Pengguna menolak perintah ini.".into()),
+                Choice::No => {
+                    return Err(t!(
+                        "Pengguna menolak perintah ini.",
+                        "The user refused this command."
+                    )
+                    .into());
+                }
             }
         }
         self.project.before_command();
@@ -455,18 +522,30 @@ impl<'a> Agent<'a> {
         };
         let status = match (result.ended, result.code) {
             (Some(why), _) => why.to_owned(),
-            (None, Some(code)) => format!("Kode keluar {code}"),
-            (None, None) => "Berakhir oleh sinyal".into(),
+            (None, Some(code)) => t!(format!("Kode keluar {code}"), format!("Exit code {code}")),
+            (None, None) => t!("Berakhir oleh sinyal", "Ended by a signal").into(),
         };
-        let mut summary = format!("{status} · {:.1} dtk", result.seconds);
+        let mut summary = t!(
+            format!("{status} · {:.1} dtk", result.seconds),
+            format!("{status} · {:.1} s", result.seconds)
+        );
         if !touched.is_empty() {
-            summary.push_str(&format!(" · mengubah {} berkas", touched.len()));
+            summary.push_str(&t!(
+                format!(" · mengubah {} berkas", touched.len()),
+                format!(" · files changed: {}", touched.len())
+            ));
         }
         if !skipped.is_empty() {
-            summary.push_str(&format!(" · {} berkas tidak diterapkan", skipped.len()));
+            summary.push_str(&t!(
+                format!(" · {} berkas tidak diterapkan", skipped.len()),
+                format!(" · files skipped: {}", skipped.len())
+            ));
         }
         if open && !self.project.covered {
-            summary.push_str(" · proyek besar, sebagian perubahan perintah tidak bisa di-undo");
+            summary.push_str(t!(
+                " · proyek besar, sebagian perubahan perintah tidak bisa di-undo",
+                " · large project, some changes of commands cannot be undone"
+            ));
         }
         screen.output(&result.text, &summary, result.code == Some(0));
         let names = |title: &str, list: &[String]| match list {
@@ -475,8 +554,11 @@ impl<'a> Agent<'a> {
         };
         Ok(format!(
             "{status}\n{}{}{}",
-            names("Berkas berubah", &touched),
-            names("Tidak diterapkan ke proyek", &skipped),
+            names(t!("Berkas berubah", "Changed files"), &touched),
+            names(
+                t!("Tidak diterapkan ke proyek", "Not applied to the project"),
+                &skipped
+            ),
             plain(&result.text)
         ))
     }

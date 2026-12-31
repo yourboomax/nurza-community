@@ -4,6 +4,8 @@
 
 ### Client previews
 
+- CLI 0.5.0 adds a full-screen agent and chat, a plain fallback and Indonesian or English based on your region. Use `nurza lang` to check.
+
 - CLI 0.4.2 keeps Enter and Ctrl+C working in a terminal that another program left in raw mode.
 - Install the CLI with one command on macOS, Linux and Windows. `nurza` opens the agent and signs in through the browser when needed.
 - VS Code 0.4.0 adds a panel for the agent. It uses the installed CLI through `nurza agent --bridge`, new in CLI 0.3.0.

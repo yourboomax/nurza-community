@@ -1,0 +1,198 @@
+//! The full-screen view, opened by `nurza`. It talks to the agent through the
+//! same messages as the VS Code panel, so every check stays in one place.
+mod app;
+mod input;
+mod text;
+use app::{Action, App};
+use nurza_cli::{
+    CONFIRM, Outcome,
+    agent::{
+        Mode,
+        bridge::{Control, Message},
+    },
+};
+use nurza_cli::{SCREEN as FAILED, t};
+use ratatui::crossterm::{
+    event::{self, DisableBracketedPaste, EnableBracketedPaste, Event, KeyEventKind},
+    execute,
+    terminal::SetTitle,
+};
+use serde_json::Value;
+use std::{
+    io::{self, BufRead, Write},
+    path::Path,
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        mpsc::{Receiver, Sender, channel},
+    },
+    thread,
+    time::{Duration, Instant},
+};
+
+static ACTIVE: AtomicBool = AtomicBool::new(false);
+
+pub fn active() -> bool {
+    ACTIVE.load(Ordering::SeqCst)
+}
+pub fn supported() -> bool {
+    std::env::var_os("TERM").is_none_or(|t| t != "dumb")
+}
+/// Give the terminal back. Safe to call twice.
+pub fn leave() {
+    if ACTIVE.swap(false, Ordering::SeqCst) {
+        let _ = execute!(io::stdout(), DisableBracketedPaste, SetTitle(""));
+        ratatui::restore();
+    }
+}
+fn enter() -> Outcome<ratatui::DefaultTerminal> {
+    let terminal = ratatui::try_init().map_err(|_| {
+        // Jika inisialisasi terhenti setelah raw mode aktif, pulihkan terminal saat itu juga.
+        let _ = ratatui::try_restore();
+        FAILED
+    })?;
+    ACTIVE.store(true, Ordering::SeqCst);
+    let _ = execute!(io::stdout(), EnableBracketedPaste);
+    Ok(terminal)
+}
+/// Turns the lines of the agent into events.
+pub struct Events {
+    send: Sender<Value>,
+    line: Vec<u8>,
+}
+impl Write for Events {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        for part in bytes.split_inclusive(|b| *b == b'\n') {
+            self.line.extend_from_slice(part);
+            if part.ends_with(b"\n") {
+                let event = serde_json::from_slice(&self.line).unwrap_or_default();
+                self.line.clear();
+                self.send
+                    .send(event)
+                    .map_err(|_| io::ErrorKind::BrokenPipe)?;
+            }
+        }
+        Ok(bytes.len())
+    }
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+pub fn run(
+    control: Control,
+    mode: Mode,
+    task: String,
+    folder: &Path,
+    project: bool,
+    work: impl FnOnce(Events) + Send + 'static,
+) -> Outcome<()> {
+    let name = nurza_cli::clean(&shown(folder)).replace(['\n', '\t'], " ");
+    let mut app = App::new(name.clone(), project, mode, task);
+    let (send, events) = channel();
+    let mut terminal = enter()?;
+    let worker = thread::spawn(move || {
+        work(Events {
+            send,
+            line: Vec::new(),
+        })
+    });
+    let title = name;
+    let _ = execute!(io::stdout(), SetTitle(format!("NURZA · {title}")));
+    let result = turn(&mut terminal, &mut app, &control, &events);
+    control.send(Message::Close);
+    leave();
+    let limit = Instant::now() + Duration::from_secs(3);
+    while !worker.is_finished() && Instant::now() < limit {
+        thread::sleep(Duration::from_millis(20));
+    }
+    if !app.changed.is_empty() {
+        println!(
+            "{}",
+            t!(
+                format!(
+                    "{} berkas berubah:\n  {}\nTinjau dengan git diff. Kembalikan dengan 'nurza undo'.",
+                    app.changed.len(),
+                    app.changed.join("\n  ")
+                ),
+                format!(
+                    "{} changed file(s):\n  {}\nReview with git diff. Restore with 'nurza undo'.",
+                    app.changed.len(),
+                    app.changed.join("\n  ")
+                )
+            )
+        );
+    }
+    // Repeat the reason outside, where it stays readable.
+    if let (Ok(()), Some(reason)) = (&result, &app.ended) {
+        crate::screen::tell(&format!("NURZA · {reason}"));
+    }
+    result
+}
+/// ~/proyek instead of the full path.
+fn shown(folder: &Path) -> String {
+    match std::env::home_dir().and_then(|h| folder.strip_prefix(h).ok().map(|p| p.to_owned())) {
+        Some(rest) if rest.as_os_str().is_empty() => "~".into(),
+        Some(rest) => format!("~{}{}", std::path::MAIN_SEPARATOR, rest.display()),
+        None => folder.display().to_string(),
+    }
+}
+fn turn(
+    terminal: &mut ratatui::DefaultTerminal,
+    app: &mut App,
+    control: &Control,
+    events: &Receiver<Value>,
+) -> Outcome<()> {
+    loop {
+        terminal.draw(|frame| app.draw(frame)).map_err(|_| FAILED)?;
+        let mut actions = Vec::new();
+        // Wake up for the clock, new events from the agent, or a key.
+        let pause = if app.moving() { 60 } else { 150 };
+        if event::poll(Duration::from_millis(pause)).map_err(|_| FAILED)? {
+            // Take everything that is ready before drawing once.
+            while event::poll(Duration::ZERO).map_err(|_| FAILED)? {
+                match event::read().map_err(|_| FAILED)? {
+                    Event::Key(key) if key.kind != KeyEventKind::Release => {
+                        actions.extend(app.key(key))
+                    }
+                    Event::Paste(text) => app.paste(&text),
+                    _ => {}
+                }
+            }
+        }
+        for event in events.try_iter() {
+            actions.extend(app.event(event));
+        }
+        for action in actions {
+            match action {
+                Action::Send(message) => {
+                    control.send(message);
+                }
+                Action::Browser(code) => {
+                    if crate::has_browser() {
+                        let _ = open::that_detached(format!("{CONFIRM}/{code}"));
+                    }
+                }
+                Action::Copy(text) => {
+                    leave();
+                    println!(
+                        "{}",
+                        t!(
+                            format!(
+                                "{text}\nSorot teks untuk menyalin. Tekan Enter untuk kembali ke NURZA."
+                            ),
+                            format!(
+                                "{text}\nSelect text to copy it. Press Enter to return to NURZA."
+                            )
+                        )
+                    );
+                    let _ = io::stdin().lock().read_line(&mut String::new());
+                    *terminal = enter()?;
+                    let _ = terminal.clear();
+                }
+                Action::Quit => return Ok(()),
+            }
+        }
+    }
+}
+#[cfg(test)]
+mod tests;

@@ -5,20 +5,22 @@ use crate::{
     screen::{attended, tell},
     signed_in,
 };
+use nurza_cli::t;
 use nurza_cli::{
     CONFIRM, LOGIN, Outcome,
     agent::{
         Agent, Brain, Choice, Mode, Reply, STOPPED, Screen,
-        bridge::{Message, Panel, VERSION, listen, serve},
+        bridge::{Message, Panel, VERSION, listen, pair, serve},
         project::Project,
         shell::Shell,
         ui::Terminal,
     },
+    prompt,
 };
 use serde_json::{Value, json};
 use std::{
     fs,
-    io::{self, IsTerminal},
+    io::{self, IsTerminal, Write},
     path::PathBuf,
     sync::{
         Arc,
@@ -36,42 +38,47 @@ struct Remote {
     api: Arc<Api>,
     token: String,
 }
-enum Event {
-    Text(String),
-    End(Outcome<Reply>),
-}
-impl Brain for Remote {
-    /// The request runs on its own thread so Ctrl+C can end the wait at once.
-    fn step(&self, body: Value, update: &mut dyn FnMut(&str)) -> Outcome<Reply> {
-        let (send, receive) = channel();
-        let (api, token) = (self.api.clone(), self.token.clone());
-        thread::spawn(move || {
-            let result = api.step(&token, body, |text| {
-                send.send(Event::Text(text.into())).map_err(|_| STOPPED)
-            });
-            let _ = send.send(Event::End(result));
-        });
-        loop {
-            if STOP.load(Ordering::SeqCst) {
-                return Err(STOPPED);
-            }
-            match receive.recv_timeout(Duration::from_millis(50)) {
-                Ok(Event::Text(text)) => update(&text),
-                Ok(Event::End(result)) => return result,
-                Err(RecvTimeoutError::Timeout) => {}
-                Err(RecvTimeoutError::Disconnected) => return Err(nurza_cli::NETWORK),
-            }
+/// Run a request on its own thread, so Stop ends the wait at once.
+fn watched<T: Send + 'static>(
+    work: impl FnOnce(&mut dyn FnMut(&str) -> Outcome<()>) -> Outcome<T> + Send + 'static,
+    update: &mut dyn FnMut(&str),
+) -> Outcome<T> {
+    enum Event<T> {
+        Text(String),
+        End(Outcome<T>),
+    }
+    let (send, receive) = channel();
+    thread::spawn(move || {
+        let result = work(&mut |text| send.send(Event::Text(text.into())).map_err(|_| STOPPED));
+        let _ = send.send(Event::End(result));
+    });
+    loop {
+        if STOP.load(Ordering::SeqCst) {
+            return Err(STOPPED);
+        }
+        match receive.recv_timeout(Duration::from_millis(50)) {
+            Ok(Event::Text(text)) => update(&text),
+            Ok(Event::End(result)) => return result,
+            Err(RecvTimeoutError::Timeout) => {}
+            Err(RecvTimeoutError::Disconnected) => return Err(nurza_cli::NETWORK),
         }
     }
 }
+impl Brain for Remote {
+    fn step(&self, body: Value, update: &mut dyn FnMut(&str)) -> Outcome<Reply> {
+        let (api, token) = (self.api.clone(), self.token.clone());
+        watched(move |show| api.step(&token, body, show), update)
+    }
+}
 fn home() -> Outcome<PathBuf> {
-    std::env::home_dir()
-        .filter(|p| p.is_dir())
-        .ok_or("Folder pengguna tidak ditemukan.")
+    std::env::home_dir().filter(|p| p.is_dir()).ok_or(t!(
+        "Folder pengguna tidak ditemukan.",
+        "The user folder was not found."
+    ))
 }
 fn show(error: String) -> &'static str {
     tell(&error);
-    "Agen tidak dijalankan."
+    t!("Agen tidak dijalankan.", "The agent was not started.")
 }
 /// The user's own folder is not a project.
 pub fn at_home() -> bool {
@@ -80,7 +87,12 @@ pub fn at_home() -> bool {
     folder.is_some() && folder == home().ok().and_then(real)
 }
 fn open() -> Outcome<Project> {
-    let folder = std::env::current_dir().map_err(|_| "Folder kerja tidak tersedia.")?;
+    let folder = std::env::current_dir().map_err(|_| {
+        t!(
+            "Folder kerja tidak tersedia.",
+            "The working folder is not available."
+        )
+    })?;
     Project::open(&folder, &home()?).map_err(show)
 }
 
@@ -91,48 +103,72 @@ Ctrl+C menghentikan langkah yang berjalan.";
 fn signals(notice: &'static str) -> Outcome<()> {
     ctrlc::set_handler(move || {
         if !WORKING.load(Ordering::SeqCst) || STOP.swap(true, Ordering::SeqCst) {
+            crate::tui::leave();
             std::process::exit(130);
         }
-        tell(notice);
+        if !crate::tui::active() {
+            tell(notice);
+        }
     })
-    .map_err(|_| "Ctrl+C tidak dapat disiapkan.")
+    .map_err(|_| t!("Ctrl+C tidak dapat disiapkan.", "Ctrl+C cannot be set up."))
 }
 /// The agent for an editor panel. Nothing but JSON lines goes to stdout.
 fn bridge() -> Outcome<()> {
-    let mut panel = Panel::new(io::stdout(), listen(io::stdin(), &STOP));
-    let result = attached(&mut panel);
+    signals(t!("Menghentikan.", "Stopping."))?;
+    report(
+        &mut Panel::new(io::stdout(), listen(io::stdin(), &STOP)),
+        attached,
+    )
+}
+/// Tell the other side why the work ended.
+fn report<W: Write>(
+    panel: &mut Panel<W>,
+    work: impl FnOnce(&mut Panel<W>) -> Outcome<()>,
+) -> Outcome<()> {
+    let result = work(panel);
     if let Err(message) = result {
         let code = if message == LOGIN { "login" } else { "failed" };
-        panel.emit(json!({"type":"failed","version":VERSION,"code":code,"message":message}));
+        panel.emit(json!({"type":"failed","version":VERSION,"code":code,"message":nurza_cli::lang::tr(message)}));
     }
     result
 }
-fn attached(panel: &mut Panel<io::Stdout>) -> Outcome<()> {
-    signals("Menghentikan.")?;
-    let refuse = |panel: &mut Panel<io::Stdout>, error: String| {
+/// The saved sign-in, or a new one. None if the user closed the panel.
+fn panel_token<W: Write>(api: &Api, panel: &mut Panel<W>) -> Outcome<Option<String>> {
+    if let Some((token, _)) = current(api)? {
+        return Ok(Some(token));
+    }
+    panel.emit(json!({"type":"signin","version":VERSION}));
+    loop {
+        match panel.wait() {
+            Message::Login => break,
+            Message::Close => return Ok(None),
+            _ => {}
+        }
+    }
+    // The other side ends this process to cancel a pending code.
+    let (token, _) = connect(api, |code| {
+        panel.emit(json!({"type":"code","code":code,"url":CONFIRM}))
+    })?;
+    Ok(Some(token))
+}
+fn attached<W: Write>(panel: &mut Panel<W>) -> Outcome<()> {
+    fn refuse<W: Write>(panel: &mut Panel<W>, error: String) -> &'static str {
         panel.emit(json!({"type":"note","text":error}));
-        "Agen tidak dijalankan di folder ini."
-    };
-    let folder = std::env::current_dir().map_err(|_| "Folder kerja tidak tersedia.")?;
+        t!(
+            "Agen tidak dijalankan di folder ini.",
+            "The agent was not started in this folder."
+        )
+    }
+    let folder = std::env::current_dir().map_err(|_| {
+        t!(
+            "Folder kerja tidak tersedia.",
+            "The working folder is not available."
+        )
+    })?;
     let project = Project::open(&folder, &home()?).map_err(|e| refuse(panel, e))?;
     let api = Arc::new(Api::new()?);
-    let token = match current(&api)? {
-        Some((token, _)) => token,
-        None => {
-            panel.emit(json!({"type":"signin","version":VERSION}));
-            loop {
-                match panel.wait() {
-                    Message::Login => break,
-                    Message::Close => return Ok(()),
-                    _ => {}
-                }
-            }
-            // The editor ends this process to cancel a pending code.
-            connect(&api, |code| {
-                panel.emit(json!({"type":"code","code":code,"url":CONFIRM}))
-            })?
-            .0
-        }
+    let Some(token) = panel_token(&api, panel)? else {
+        return Ok(());
     };
     trust(&project, false, panel)?;
     let shell = Shell::new(&project.root, &home()?).map_err(|e| refuse(panel, e))?;
@@ -141,21 +177,81 @@ fn attached(panel: &mut Panel<io::Stdout>) -> Outcome<()> {
     let mut agent = Agent::new(project, shell, Mode::Ask, &STOP);
     serve(&mut agent, &brain, panel, &STOP, &WORKING)
 }
+/// Questions without a project. Each one is a new temporary conversation.
+fn questions<W: Write>(panel: &mut Panel<W>) -> Outcome<()> {
+    let api = Arc::new(Api::new()?);
+    let Some(token) = panel_token(&api, panel)? else {
+        return Ok(());
+    };
+    panel.emit(json!({"type":"ready","version":VERSION,"mode":"chat"}));
+    loop {
+        match panel.wait() {
+            Message::Close => return Ok(()),
+            Message::Task(text) => {
+                panel.begin(&STOP);
+                WORKING.store(true, Ordering::SeqCst);
+                let result = prompt(&text, None).and_then(|question| {
+                    let (api, token) = (api.clone(), token.clone());
+                    watched(move |show| api.ask(&token, &question, show), &mut |text| {
+                        panel.text(text)
+                    })
+                });
+                WORKING.store(false, Ordering::SeqCst);
+                panel.text_end();
+                panel.emit(
+                    json!({"type":"done","ok":result.is_ok(),"message":result.err().map(nurza_cli::lang::tr),
+                    "changed":[],"mode":"chat"}),
+                );
+                if result == Err(LOGIN) {
+                    return result;
+                }
+            }
+            _ => {}
+        }
+    }
+}
+/// Open the full-screen view on top of the same agent.
+fn full_screen(start: Mode, task: String, project: bool) -> Outcome<()> {
+    signals(t!("Menghentikan.", "Stopping."))?;
+    let folder = std::env::current_dir().map_err(|_| {
+        t!(
+            "Folder kerja tidak tersedia.",
+            "The working folder is not available."
+        )
+    })?;
+    let (control, inbox) = pair(&STOP);
+    crate::tui::run(control, start, task, &folder, project, move |events| {
+        let mut panel = Panel::new(events, inbox);
+        let _ = if project {
+            report(&mut panel, attached)
+        } else {
+            report(&mut panel, questions)
+        };
+    })
+}
+pub fn chat() -> Outcome<()> {
+    full_screen(Mode::Ask, String::new(), false)
+}
 
 pub fn agent(args: &[String]) -> Outcome<()> {
     if args == ["--bridge"] {
         return bridge();
     }
-    let (mut mode, mut yes, mut options, mut words) = (Mode::Ask, false, true, Vec::new());
+    let (mut mode, mut yes, mut plain) = (Mode::Ask, false, false);
+    let (mut options, mut words) = (true, Vec::new());
     for arg in args {
         match arg.as_str() {
             "--auto" if options => mode = Mode::Auto,
             "--edit" if options => mode = Mode::Edit,
             "--plan" if options => mode = Mode::Plan,
             "--yes" if options => yes = true,
+            "--plain" if options => plain = true,
             "--" if options => options = false,
             option if options && option.starts_with('-') => {
-                return Err("Opsi tidak dikenal. Lihat 'nurza --help'.");
+                return Err(t!(
+                    "Opsi tidak dikenal. Lihat 'nurza --help'.",
+                    "Unknown option. See 'nurza --help'."
+                ));
             }
             _ => words.push(arg.as_str()),
         }
@@ -163,7 +259,13 @@ pub fn agent(args: &[String]) -> Outcome<()> {
     let task = words.join(" ");
     let interactive = attended() && io::stdout().is_terminal();
     if !interactive && (task.trim().is_empty() || !yes || mode == Mode::Ask) {
-        return Err("Tanpa terminal interaktif, pakai: nurza agent --auto --yes \"tugas\".");
+        return Err(t!(
+            "Tanpa terminal interaktif, pakai: nurza agent --auto --yes \"tugas\".",
+            "Without an interactive terminal, use: nurza agent --auto --yes \"task\"."
+        ));
+    }
+    if interactive && !plain && !yes && crate::tui::supported() {
+        return full_screen(mode, task, true);
     }
     let project = open()?;
     let api = Arc::new(Api::new()?);
@@ -179,10 +281,17 @@ pub fn agent(args: &[String]) -> Outcome<()> {
     );
     if !shell.sandboxed() {
         println!(
-            "Sandbox perintah tidak tersedia di sistem ini. Setiap perintah tetap meminta izin."
+            "{}",
+            t!(
+                "Sandbox perintah tidak tersedia di sistem ini. Setiap perintah tetap meminta izin.",
+                "There is no command sandbox on this system. Every command still asks."
+            )
         );
     }
-    signals("\nMenghentikan. Tekan Enter jika sedang ditanya, atau Ctrl+C lagi untuk keluar.")?;
+    signals(t!(
+        "\nMenghentikan. Tekan Enter jika sedang ditanya, atau Ctrl+C lagi untuk keluar.",
+        "\nStopping. Press Enter if a question is open, or Ctrl+C again to leave."
+    ))?;
     project.tidy();
     let brain = Remote { api, token };
     let mut agent = Agent::new(project, shell, mode, &STOP);
@@ -191,41 +300,45 @@ pub fn agent(args: &[String]) -> Outcome<()> {
         finish(&agent, &screen);
         return result;
     }
-    println!("{HELP}\n");
+    let help = t!(
+        HELP,
+        "Commands: /auto  /edit  /ask  /plan  /undo  /new  /help  /exit\nCtrl+C stops the current step."
+    );
+    println!("{help}\n");
     loop {
-        let prompt = screen.paint("1", "agen › ");
+        let prompt = screen.paint("1", t!("agen › ", "agent › "));
         let Some(line) = screen.read(&prompt) else {
             break;
         };
         match line.trim() {
             "" => {}
             "/exit" | "/keluar" => break,
-            "/bantuan" | "/help" => println!("{HELP}"),
-            "/baru" => {
+            "/bantuan" | "/help" => println!("{help}"),
+            "/baru" | "/new" => {
                 agent.forget();
-                println!("Percakapan baru.")
+                println!("{}", t!("Percakapan baru.", "New conversation."))
             }
             "/undo" => {
                 if let Err(e) = restore(&mut agent.project, &mut screen, false) {
                     println!("{e}")
                 }
             }
-            command @ ("/auto" | "/edit" | "/tanya" | "/rencana") => {
+            command @ ("/auto" | "/edit" | "/tanya" | "/rencana" | "/ask" | "/plan") => {
                 agent.mode = match command {
                     "/auto" => Mode::Auto,
                     "/edit" => Mode::Edit,
-                    "/tanya" => Mode::Ask,
+                    "/tanya" | "/ask" => Mode::Ask,
                     _ => Mode::Plan,
                 };
                 println!("Mode {}", screen.mode(agent.mode))
             }
-            other if other.starts_with('/') && !other.contains(' ') => println!("{HELP}"),
+            other if other.starts_with('/') && !other.contains(' ') => println!("{help}"),
             task => match work(&mut agent, task, &brain, &mut screen) {
                 Err(LOGIN) => {
                     finish(&agent, &screen);
                     return Err(LOGIN);
                 }
-                Err(error) => println!("{error}"),
+                Err(error) => println!("{}", nurza_cli::lang::tr(error)),
                 Ok(()) => {}
             },
         }
@@ -245,9 +358,31 @@ fn finish(agent: &Agent, screen: &Terminal) {
     let changed = agent.project.changed();
     if !changed.is_empty() {
         println!(
-            "{}\n  {}\nTinjau dengan git diff. Kembalikan dengan 'nurza undo'.",
-            screen.paint("1", &format!("{} berkas berubah", changed.len())),
-            changed.join("\n  ")
+            "{}",
+            t!(
+                format!(
+                    "{}\n  {}\nTinjau dengan git diff. Kembalikan dengan 'nurza undo'.",
+                    screen.paint(
+                        "1",
+                        &t!(
+                            format!("{} berkas berubah", changed.len()),
+                            format!("Files changed: {}", changed.len())
+                        )
+                    ),
+                    changed.join("\n  ")
+                ),
+                format!(
+                    "{}\n  {}\nReview with git diff. Restore with 'nurza undo'.",
+                    screen.paint(
+                        "1",
+                        &t!(
+                            format!("{} berkas berubah", changed.len()),
+                            format!("Files changed: {}", changed.len())
+                        )
+                    ),
+                    changed.join("\n  ")
+                )
+            )
         );
     }
 }
@@ -262,12 +397,17 @@ fn trust(project: &Project, yes: bool, screen: &mut dyn Screen) -> Outcome<()> {
     if yes || known.contains(&name) {
         return Ok(());
     }
-    screen.text(&format!(
+    screen.text(&t!(format!(
         "Folder: {name}\nNURZA akan membaca berkas di folder ini dan mengirim bagian yang diperlukan ke layanan NURZA dan penyedia modelnya. Berkas .env, kunci dan kredensial dilewati. Penyaring tidak sempurna, jadi pakai hanya untuk kode yang boleh dibagikan."
-    ));
+    ), format!(
+        "Folder: {name}\nNURZA will read files in this folder and send the parts it needs to the NURZA service and its model provider. It skips .env files, keys and credentials. The filter is not perfect, so use it only for code you may share."
+    )));
     screen.text_end();
-    if screen.ask("Percayai folder ini?", None) != Choice::Yes {
-        return Err("Dibatalkan. Tidak ada berkas yang dibaca.");
+    if screen.ask(t!("Percayai folder ini?", "Trust this folder?"), None) != Choice::Yes {
+        return Err(t!(
+            "Dibatalkan. Tidak ada berkas yang dibaca.",
+            "Canceled. No files were read."
+        ));
     }
     known.push(name);
     let saved = list
@@ -276,25 +416,52 @@ fn trust(project: &Project, yes: bool, screen: &mut dyn Screen) -> Outcome<()> {
         .and_then(|_| serde_json::to_vec(&known).ok())
         .is_some_and(|bytes| fs::write(&list, bytes).is_ok());
     if !saved {
-        screen.note("Pilihan ini tidak tersimpan dan akan ditanya lagi.");
+        screen.note(t!(
+            "Pilihan ini tidak tersimpan dan akan ditanya lagi.",
+            "This choice was not saved and will be asked again."
+        ));
     }
     Ok(())
 }
 fn restore(project: &mut Project, screen: &mut Terminal, yes: bool) -> Outcome<()> {
     let names = project.last_changes();
     if names.is_empty() {
-        return Err("Belum ada perubahan agen yang bisa dikembalikan.");
+        return Err(t!(
+            "Belum ada perubahan agen yang bisa dikembalikan.",
+            "There are no agent changes to undo."
+        ));
     }
-    println!("Sesi terakhir mengubah:\n  {}", names.join("\n  "));
-    if !yes && screen.ask("Kembalikan semuanya?", None) != Choice::Yes {
-        return Err("Dibatalkan.");
+    println!(
+        "{}",
+        t!(
+            format!("Sesi terakhir mengubah:\n  {}", names.join("\n  ")),
+            format!("The latest session changed:\n  {}", names.join("\n  "))
+        )
+    );
+    if !yes && screen.ask(t!("Kembalikan semuanya?", "Restore everything?"), None) != Choice::Yes {
+        return Err(t!("Dibatalkan.", "Canceled."));
     }
     let (restored, skipped) = project.undo().map_err(show)?;
-    println!("{} berkas dikembalikan.", restored.len());
+    println!(
+        "{}",
+        t!(
+            format!("{} berkas dikembalikan.", restored.len()),
+            format!("{} file(s) restored.", restored.len())
+        )
+    );
     if !skipped.is_empty() {
         println!(
-            "Dilewati karena sudah berubah lagi:\n  {}",
-            skipped.join("\n  ")
+            "{}",
+            t!(
+                format!(
+                    "Dilewati karena sudah berubah lagi:\n  {}",
+                    skipped.join("\n  ")
+                ),
+                format!(
+                    "Skipped because they changed again:\n  {}",
+                    skipped.join("\n  ")
+                )
+            )
         );
     }
     Ok(())
@@ -303,7 +470,12 @@ pub fn undo(args: &[String]) -> Outcome<()> {
     let yes = match args {
         [] => false,
         [one] if one == "--yes" => true,
-        _ => return Err("Gunakan 'nurza undo' di folder proyek."),
+        _ => {
+            return Err(t!(
+                "Gunakan 'nurza undo' di folder proyek.",
+                "Use 'nurza undo' in the project folder."
+            ));
+        }
     };
     restore(&mut open()?, &mut Terminal::default(), yes)
 }

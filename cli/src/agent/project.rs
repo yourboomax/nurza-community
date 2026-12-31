@@ -1,5 +1,6 @@
 //! Project files plus a journal that can put every recorded change back.
 use super::guard::{MARK, private, redact, resolve, shorten};
+use crate::t;
 use regex::RegexBuilder;
 use serde_json::{Value, json};
 use std::{
@@ -37,7 +38,12 @@ fn mark(bytes: &[u8]) -> String {
     format!("{:016x}{:x}", h.finish(), bytes.len())
 }
 fn failed(action: &str) -> impl Fn(std::io::Error) -> String {
-    move |e| format!("{action} gagal: {}", e.kind())
+    move |e| {
+        t!(
+            format!("{action} gagal: {}", e.kind()),
+            format!("{action} failed: {}", e.kind())
+        )
+    }
 }
 fn private_dir(path: &Path) -> std::io::Result<()> {
     fs::create_dir_all(path)?;
@@ -181,16 +187,27 @@ pub struct Pending {
 
 impl Project {
     pub fn open(root: &Path, home: &Path) -> Done<Self> {
-        let root = root.canonicalize().map_err(failed("Membuka folder"))?;
-        let home_real = home
+        let root = root
             .canonicalize()
-            .map_err(failed("Membuka folder pengguna"))?;
+            .map_err(failed(t!("Membuka folder", "Opening the folder")))?;
+        let home_real = home.canonicalize().map_err(failed(t!(
+            "Membuka folder pengguna",
+            "Opening the user folder"
+        )))?;
         // A second Windows drive does not contain the home folder.
         if root.parent().is_none() || home_real.starts_with(&root) {
-            return Err("Buka folder proyek, bukan folder pengguna atau folder sistem.".into());
+            return Err(t!(
+                "Buka folder proyek, bukan folder pengguna atau folder sistem.",
+                "Open a project folder, not your user folder or a system folder."
+            )
+            .into());
         }
         if private(root.strip_prefix(&home_real).unwrap_or(&root)) {
-            return Err("Folder ini privat. Pilih folder proyek.".into());
+            return Err(t!(
+                "Folder ini privat. Pilih folder proyek.",
+                "This folder is private. Choose a project folder."
+            )
+            .into());
         }
         let store = home_real
             .join(".nurza/undo")
@@ -233,7 +250,7 @@ impl Project {
     pub fn list(&self, path: Option<&str>) -> Done<String> {
         let names = self.within(path)?;
         if names.is_empty() {
-            return Ok("Tidak ada berkas.".into());
+            return Ok(t!("Tidak ada berkas.", "No files.").into());
         }
         let shown = names
             .iter()
@@ -242,9 +259,15 @@ impl Project {
             .collect::<Vec<_>>()
             .join("\n");
         Ok(if names.len() > 800 {
-            format!(
-                "{shown}\n… {} berkas lain. Pilih folder.",
-                names.len() - 800
+            t!(
+                format!(
+                    "{shown}\n… {} berkas lain. Pilih folder.",
+                    names.len() - 800
+                ),
+                format!(
+                    "{shown}\n… {} more files. Choose a folder.",
+                    names.len() - 800
+                )
             )
         } else {
             shown
@@ -254,7 +277,12 @@ impl Project {
         let expression = RegexBuilder::new(pattern)
             .size_limit(2_000_000)
             .build()
-            .map_err(|_| "Pola pencarian tidak valid.")?;
+            .map_err(|_| {
+                t!(
+                    "Pola pencarian tidak valid.",
+                    "The search pattern is not valid."
+                )
+            })?;
         let mut found = Vec::new();
         'files: for name in self.within(path)? {
             let Ok(text) = self.text(&self.root.join(&name)) else {
@@ -268,31 +296,38 @@ impl Project {
                         line.trim().chars().take(240).collect::<String>()
                     ));
                     if found.len() >= 120 {
-                        found.push("… Hasil dibatasi. Persempit pola atau folder.".into());
+                        found.push(
+                            t!(
+                                "… Hasil dibatasi. Persempit pola atau folder.",
+                                "… Results are limited. Narrow the pattern or folder."
+                            )
+                            .into(),
+                        );
                         break 'files;
                     }
                 }
             }
         }
         Ok(if found.is_empty() {
-            "Tidak ditemukan.".into()
+            t!("Tidak ditemukan.", "Not found.").into()
         } else {
             found.join("\n")
         })
     }
     fn text(&self, path: &Path) -> Done<String> {
-        let info = fs::metadata(path).map_err(failed("Membaca berkas"))?;
+        let info = fs::metadata(path).map_err(failed(t!("Membaca berkas", "Reading the file")))?;
         if !info.is_file() {
-            return Err("Bukan berkas biasa.".into());
+            return Err(t!("Bukan berkas biasa.", "Not a regular file.").into());
         }
         if info.len() > FILE {
-            return Err("Berkas lebih dari 2 MB.".into());
+            return Err(t!("Berkas lebih dari 2 MB.", "The file is larger than 2 MB.").into());
         }
-        let bytes = fs::read(path).map_err(failed("Membaca berkas"))?;
+        let bytes = fs::read(path).map_err(failed(t!("Membaca berkas", "Reading the file")))?;
         if bytes.contains(&0) {
-            return Err("Berkas biner tidak dibaca.".into());
+            return Err(t!("Berkas biner tidak dibaca.", "Binary files are not read.").into());
         }
-        String::from_utf8(bytes).map_err(|_| "Berkas bukan teks UTF-8.".into())
+        String::from_utf8(bytes)
+            .map_err(|_| t!("Berkas bukan teks UTF-8.", "The file is not UTF-8 text.").into())
     }
     pub fn read(&mut self, raw: &str, offset: usize, limit: usize) -> Done<String> {
         let (path, name) = resolve(&self.root, raw)?;
@@ -310,14 +345,20 @@ impl Project {
             .collect();
         let end = start - 1 + lines.len();
         let mut out = if lines.is_empty() {
-            "(kosong)".into()
+            t!("(kosong)", "(empty)").into()
         } else {
             shorten(&lines.join("\n"), 48_000)
         };
         if end < total {
-            out.push_str(&format!(
-                "\n… Baris {start}–{end} dari {total}. Lanjutkan dengan offset {}.",
-                end + 1
+            out.push_str(&t!(
+                format!(
+                    "\n… Baris {start}–{end} dari {total}. Lanjutkan dengan offset {}.",
+                    end + 1
+                ),
+                format!(
+                    "\n… Lines {start}–{end} of {total}. Continue with offset {}.",
+                    end + 1
+                )
             ));
         }
         Ok(out)
@@ -327,13 +368,14 @@ impl Project {
         let (path, name) = resolve(&self.root, raw)?;
         let text = self.text(&path)?;
         if old.is_empty() {
-            return Err("old_text kosong.".into());
+            return Err(t!("old_text kosong.", "old_text is empty.").into());
         }
         if new.contains(MARK) || old.contains(MARK) {
-            return Err(
-                "Bagian ini memuat rahasia yang disembunyikan. Pilih teks di luar bagian itu."
-                    .into(),
-            );
+            return Err(t!(
+                "Bagian ini memuat rahasia yang disembunyikan. Pilih teks di luar bagian itu.",
+                "This part has a hidden secret. Choose text outside of it."
+            )
+            .into());
         }
         let (old, new) = if text.contains("\r\n") && !old.contains("\r\n") {
             (
@@ -345,18 +387,21 @@ impl Project {
         };
         let count = text.matches(&old).count();
         if count == 0 {
-            return Err(
-                "old_text tidak ditemukan. Baca ulang berkas lalu salin teks persisnya.".into(),
-            );
+            return Err(t!(
+                "old_text tidak ditemukan. Baca ulang berkas lalu salin teks persisnya.",
+                "old_text was not found. Read the file again and copy the exact text."
+            )
+            .into());
         }
         if count > 1 && !all {
-            return Err(format!(
-                "old_text muncul {count} kali. Tambahkan konteks atau pakai all."
+            return Err(t!(
+                format!("old_text muncul {count} kali. Tambahkan konteks atau pakai all."),
+                format!("old_text appears {count} times. Add context or use all.")
             ));
         }
         let growth = new.len().saturating_sub(old.len()).saturating_mul(count);
         if text.len().saturating_add(growth) as u64 > FILE {
-            return Err("Hasil lebih dari 2 MB.".into());
+            return Err(t!("Hasil lebih dari 2 MB.", "The result is larger than 2 MB.").into());
         }
         let after = text.replace(&old, &new);
         self.pending(path, name, Some(text), Some(after))
@@ -364,14 +409,28 @@ impl Project {
     pub fn plan_write(&self, raw: &str, content: &str) -> Done<Pending> {
         let (path, name) = resolve(&self.root, raw)?;
         if content.contains(MARK) {
-            return Err("Isi memuat penanda rahasia. Gunakan edit_file pada bagian lain.".into());
+            return Err(t!(
+                "Isi memuat penanda rahasia. Gunakan edit_file pada bagian lain.",
+                "The content has a secret marker. Use edit_file on another part."
+            )
+            .into());
         }
         let before = if path.exists() {
             let text = self.text(&path)?;
             match self.seen.get(&name) {
-                None => return Err("Baca berkas ini dulu sebelum menggantinya.".into()),
+                None => {
+                    return Err(t!(
+                        "Baca berkas ini dulu sebelum menggantinya.",
+                        "Read this file before replacing it."
+                    )
+                    .into());
+                }
                 Some(old) if *old != mark(text.as_bytes()) => {
-                    return Err("Berkas berubah sejak dibaca. Baca ulang dulu.".into());
+                    return Err(t!(
+                        "Berkas berubah sejak dibaca. Baca ulang dulu.",
+                        "The file changed after it was read. Read it again."
+                    )
+                    .into());
                 }
                 _ => Some(text),
             }
@@ -393,10 +452,14 @@ impl Project {
         after: Option<String>,
     ) -> Done<Pending> {
         if after.as_ref().is_some_and(|t| t.len() as u64 > FILE) {
-            return Err("Hasil lebih dari 2 MB.".into());
+            return Err(t!("Hasil lebih dari 2 MB.", "The result is larger than 2 MB.").into());
         }
         if before == after {
-            return Err("Tidak ada perbedaan dengan isi sekarang.".into());
+            return Err(t!(
+                "Tidak ada perbedaan dengan isi sekarang.",
+                "No difference from the current content."
+            )
+            .into());
         }
         Ok(Pending {
             path,
@@ -413,15 +476,21 @@ impl Project {
             .then(|| self.text(&change.path))
             .transpose()?;
         if current != change.before || resolve(&self.root, &change.name)?.0 != change.path {
-            return Err("Berkas berubah saat menunggu persetujuan. Tidak ada yang ditulis.".into());
+            return Err(t!(
+                "Berkas berubah saat menunggu persetujuan. Tidak ada yang ditulis.",
+                "The file changed while waiting for approval. Nothing was written."
+            )
+            .into());
         }
         let before = change.before.as_deref().map(str::as_bytes);
         let after = change.after.as_deref().map(str::as_bytes);
         // Save the way back first. Without it, leave the file alone.
         self.record(&change.name, before, after)?;
         match after {
-            Some(bytes) => replace(&change.path, bytes).map_err(failed("Menulis berkas"))?,
-            None => fs::remove_file(&change.path).map_err(failed("Menghapus berkas"))?,
+            Some(bytes) => replace(&change.path, bytes)
+                .map_err(failed(t!("Menulis berkas", "Writing the file")))?,
+            None => fs::remove_file(&change.path)
+                .map_err(failed(t!("Menghapus berkas", "Deleting the file")))?,
         }
         match after {
             Some(bytes) => self.seen.insert(change.name, mark(bytes)),
@@ -431,7 +500,7 @@ impl Project {
     }
 
     fn record(&mut self, name: &str, before: Option<&[u8]>, after: Option<&[u8]>) -> Done<()> {
-        let fail = failed("Menyimpan cadangan");
+        let fail = failed(t!("Menyimpan cadangan", "Saving the backup"));
         private_dir(&self.session).map_err(&fail)?;
         let after = after.map(mark);
         match self.changes.get_mut(name) {
@@ -495,12 +564,16 @@ impl Project {
     }
     /// Bring edits made in the project into the disposable copy.
     pub fn send(&mut self, copy: &Path) -> Done<()> {
-        let fail = failed("Menyiapkan salinan uji");
+        let fail = failed(t!("Menyiapkan salinan uji", "Preparing the test copy"));
         for (name, known) in &self.copies {
             let path = copy.join(name);
             if fs::read(&path).ok().as_ref() != Some(&known.bytes) {
                 if path.symlink_metadata().is_ok_and(|m| !m.is_file()) {
-                    return Err("Salinan uji tidak cocok. Coba lagi.".into());
+                    return Err(t!(
+                        "Salinan uji tidak cocok. Coba lagi.",
+                        "The test copy does not match. Try again."
+                    )
+                    .into());
                 }
                 replace(&path, &known.bytes).map_err(&fail)?;
                 if let Ok(info) = fs::metadata(self.root.join(name)) {
@@ -541,7 +614,9 @@ impl Project {
                     skipped.push(name);
                     continue;
                 }
-                Some(_) => Some(fs::read(&from).map_err(failed("Membaca hasil"))?),
+                Some(_) => Some(
+                    fs::read(&from).map_err(failed(t!("Membaca hasil", "Reading the result")))?,
+                ),
                 None => None,
             };
             let before = self.copies.get(&name).map(|c| c.bytes.clone());
@@ -567,19 +642,20 @@ impl Project {
             .exists()
             .then(|| fs::read(&path))
             .transpose()
-            .map_err(failed("Membaca berkas"))?;
+            .map_err(failed(t!("Membaca berkas", "Reading the file")))?;
         if real != item.name || current != item.before {
             return Ok(false);
         }
         self.record(&item.name, item.before.as_deref(), item.after.as_deref())?;
         match item.after {
             Some(bytes) => {
-                replace(&path, &bytes).map_err(failed("Menulis berkas"))?;
+                replace(&path, &bytes).map_err(failed(t!("Menulis berkas", "Writing the file")))?;
                 if let Ok(info) = fs::metadata(&item.from) {
                     let _ = fs::set_permissions(&path, info.permissions());
                 }
             }
-            None => fs::remove_file(&path).map_err(failed("Menghapus berkas"))?,
+            None => fs::remove_file(&path)
+                .map_err(failed(t!("Menghapus berkas", "Deleting the file")))?,
         }
         Ok(true)
     }
@@ -637,12 +713,19 @@ impl Project {
     }
     /// Restore the latest session. Files edited afterwards are left alone.
     pub fn undo(&mut self) -> Done<(Vec<String>, Vec<String>)> {
-        let session = self
-            .sessions()
-            .pop()
-            .ok_or("Belum ada perubahan agen yang bisa dikembalikan.")?;
-        let broken = || "Catatan perubahan rusak. Tidak ada yang dikembalikan.".to_string();
-        let raw = fs::read(session.join("changes.json")).map_err(failed("Membaca cadangan"))?;
+        let session = self.sessions().pop().ok_or(t!(
+            "Belum ada perubahan agen yang bisa dikembalikan.",
+            "There are no agent changes to undo."
+        ))?;
+        let broken = || {
+            t!(
+                "Catatan perubahan rusak. Tidak ada yang dikembalikan.",
+                "The change record is damaged. Nothing was restored."
+            )
+            .to_string()
+        };
+        let raw = fs::read(session.join("changes.json"))
+            .map_err(failed(t!("Membaca cadangan", "Reading the backup")))?;
         let list: Vec<Value> = serde_json::from_slice(&raw).map_err(|_| broken())?;
         let (mut restored, mut skipped, mut left) = (Vec::new(), Vec::new(), Vec::new());
         for item in list {
@@ -653,19 +736,19 @@ impl Project {
                     .is_file()
                     .then(|| fs::read(&path))
                     .transpose()
-                    .map_err(failed("Membaca berkas"))?;
+                    .map_err(failed(t!("Membaca berkas", "Reading the file")))?;
                 if current.as_deref().map(mark).as_deref() != item["after"].as_str() {
                     return Ok(false);
                 }
                 match item["before"].as_str() {
                     Some(file) => {
-                        let bytes =
-                            fs::read(session.join(file)).map_err(failed("Membaca cadangan"))?;
-                        replace(&path, &bytes).map_err(failed("Mengembalikan berkas"))?;
+                        let bytes = fs::read(session.join(file))
+                            .map_err(failed(t!("Membaca cadangan", "Reading the backup")))?;
+                        replace(&path, &bytes)
+                            .map_err(failed(t!("Mengembalikan berkas", "Restoring the file")))?;
                     }
-                    None if path.is_file() => {
-                        fs::remove_file(&path).map_err(failed("Menghapus berkas"))?
-                    }
+                    None if path.is_file() => fs::remove_file(&path)
+                        .map_err(failed(t!("Menghapus berkas", "Deleting the file")))?,
                     None => {}
                 }
                 Ok(true)
@@ -684,7 +767,7 @@ impl Project {
                 &session.join("changes.json"),
                 Value::from(left).to_string().as_bytes(),
             )
-            .map_err(failed("Menyimpan cadangan"))?;
+            .map_err(failed(t!("Menyimpan cadangan", "Saving the backup")))?;
         }
         self.changes.clear();
         self.seen.clear();

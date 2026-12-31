@@ -1,5 +1,6 @@
 use super::{Choice, Mode, Screen, project::Pending};
 use crate::clean;
+use crate::t;
 use similar::{ChangeTag, TextDiff};
 use std::io::{self, IsTerminal, Write};
 
@@ -8,7 +9,13 @@ pub fn lines(before: &str, after: &str) -> Vec<(char, String)> {
     let diff = TextDiff::from_lines(before, after);
     let mut lines = Vec::new();
     for group in diff.grouped_ops(3) {
-        lines.push(('@', format!("baris {}", group[0].new_range().start + 1)));
+        lines.push((
+            '@',
+            t!(
+                format!("baris {}", group[0].new_range().start + 1),
+                format!("line {}", group[0].new_range().start + 1)
+            ),
+        ));
         for part in group.iter().flat_map(|op| diff.iter_changes(op)) {
             let sign = match part.tag() {
                 ChangeTag::Delete => '-',
@@ -60,9 +67,9 @@ impl Terminal {
     }
     fn diff(&mut self, name: &str, before: Option<&str>, after: Option<&str>, limit: usize) {
         let action = match (before, after) {
-            (None, _) => "Buat",
-            (_, None) => "Hapus",
-            _ => "Ubah",
+            (None, _) => t!("Buat", "Create"),
+            (_, None) => t!("Hapus", "Delete"),
+            _ => t!("Ubah", "Edit"),
         };
         let title = self.paint("1", &format!("{action} {}", clean(name)));
         self.line(&title);
@@ -79,7 +86,10 @@ impl Terminal {
             println!("{line}");
         }
         if lines.len() > limit {
-            let more = format!("  … {} baris lagi", lines.len() - limit);
+            let more = t!(
+                format!("  … {} baris lagi", lines.len() - limit),
+                format!("  … {} more lines", lines.len() - limit)
+            );
             println!("{}", self.paint("2", &more));
         }
     }
@@ -96,17 +106,26 @@ impl Terminal {
     }
     pub fn mode(&self, mode: Mode) -> &'static str {
         match mode {
-            Mode::Plan => "rencana, hanya membaca",
-            Mode::Ask => "tanya sebelum mengubah atau menjalankan",
-            Mode::Edit => "edit otomatis, perintah ditanya",
-            Mode::Auto => "otomatis, perintah berjalan di salinan uji",
+            Mode::Plan => t!("rencana, hanya membaca", "plan, read only"),
+            Mode::Ask => t!(
+                "tanya sebelum mengubah atau menjalankan",
+                "ask before changing or running"
+            ),
+            Mode::Edit => t!(
+                "edit otomatis, perintah ditanya",
+                "automatic edits, commands ask"
+            ),
+            Mode::Auto => t!(
+                "otomatis, perintah berjalan di salinan uji",
+                "automatic, commands run in a test copy"
+            ),
         }
     }
 }
 pub fn answer(line: &str, always: bool) -> Option<Choice> {
     match line.trim().to_lowercase().as_str() {
         "y" | "ya" | "yes" => Some(Choice::Yes),
-        "s" | "semua" if always => Some(Choice::Always),
+        "s" | "semua" | "all" if always => Some(Choice::Always),
         "" | "t" | "tidak" | "n" | "no" => Some(Choice::No),
         _ => None,
     }
@@ -151,12 +170,15 @@ impl Screen for Terminal {
             (Ok(before), Ok(after)) => {
                 self.diff(name, before.as_deref(), after.as_deref(), 60);
             }
-            _ => self.note(&format!("Berkas biner {name}")),
+            _ => self.note(&t!(
+                format!("Berkas biner {name}"),
+                format!("Binary file {name}")
+            )),
         }
     }
     fn command(&mut self, command: &str, reason: &str, elevated: bool) {
         let label = if elevated {
-            self.paint("33", "$ [akses penuh]")
+            self.paint("33", t!("$ [akses penuh]", "$ [full access]"))
         } else {
             self.paint("36", "$")
         };
@@ -172,7 +194,16 @@ impl Screen for Terminal {
         let lines: Vec<&str> = text.lines().collect();
         let skipped = lines.len().saturating_sub(if good { 6 } else { 20 });
         if skipped > 0 {
-            println!("{}", self.paint("2", &format!("  … {skipped} baris")));
+            println!(
+                "{}",
+                self.paint(
+                    "2",
+                    &t!(
+                        format!("  … {skipped} baris"),
+                        format!("  … {skipped} lines")
+                    )
+                )
+            );
         }
         for line in &lines[skipped..] {
             println!("{}", self.paint("2", &format!("  {line}")));
@@ -183,7 +214,7 @@ impl Screen for Terminal {
         );
     }
     fn plan(&mut self, steps: &[(String, String)]) {
-        let title = self.paint("1", "Rencana");
+        let title = self.paint("1", t!("Rencana", "Plan"));
         self.line(&title);
         for (text, status) in steps {
             let sign = match status.as_str() {
@@ -197,12 +228,24 @@ impl Screen for Terminal {
     fn ask(&mut self, question: &str, always: Option<&str>) -> Choice {
         self.text_end();
         if !self.interactive {
-            println!("{question} Tidak, terminal ini tidak interaktif.");
+            println!(
+                "{}",
+                t!(
+                    format!("{question} Tidak, terminal ini tidak interaktif."),
+                    format!("{question} No, this terminal is not interactive.")
+                )
+            );
             return Choice::No;
         }
         let more = always.map(|a| format!(" / s = {a}")).unwrap_or_default();
         loop {
-            let prompt = self.paint("1", &format!("{question} [y = ya / T = tidak{more}] "));
+            let prompt = self.paint(
+                "1",
+                &t!(
+                    format!("{question} [y = ya / T = tidak{more}] "),
+                    format!("{question} [y = yes / N = no{more}] ")
+                ),
+            );
             match self.read(&prompt) {
                 None => return Choice::No,
                 Some(line) => {

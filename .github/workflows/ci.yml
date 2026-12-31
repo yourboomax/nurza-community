@@ -23,6 +23,33 @@ jobs:
       - run: cargo fmt --manifest-path cli/Cargo.toml --check
       - run: cargo clippy --manifest-path cli/Cargo.toml --locked --all-targets -- -D warnings
       - run: cargo test --manifest-path cli/Cargo.toml --locked
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $env:NURZA_INSTALL_DIR = Join-Path $env:RUNNER_TEMP 'nurza preview'
+          $env:NURZA_NO_MODIFY_PATH = '1'
+          foreach ($lang in 'id','en') {
+            $env:NURZA_LANG = $lang
+            $log = & ./public/install.ps1 6>&1 | Out-String
+            $expected = if ($lang -eq 'id') { 'Terpasang: nurza' } else { 'Installed: nurza' }
+            if ($log -notlike "*$expected*") { throw "Missing $expected" }
+          }
+  # macOS ships an old shell that reads some scripts differently.
+  installer-look:
+    strategy: { matrix: { os: [macos-15, ubuntu-24.04] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
+      - name: Install the latest release with this script, in a terminal and through a pipe
+        run: |
+          export NURZA_INSTALL_DIR="$PWD/out" TERM=xterm-256color NURZA_NO_MODIFY_PATH=1
+          python3 -c 'import os, pty, sys; sys.exit(os.waitstatus_to_exitcode(pty.spawn(["/bin/sh", "public/install.sh"])))'
+          NURZA_LANG=id /bin/sh < public/install.sh | tee result
+          grep -q "Terpasang: nurza" result
+          NURZA_LANG=en /bin/sh < public/install.sh | grep 'Installed: nurza'
+          ! grep -q "$(printf '\033')" result
   installers:
     runs-on: ubuntu-24.04
     timeout-minutes: 5

@@ -1,0 +1,1282 @@
+//! State and drawing. Knows nothing about threads or the real terminal, so
+//! tests can press keys and read the screen.
+use super::{
+    input::Input,
+    text::{ACCENT, BAD, GOOD, WARN, bold, dim, markdown, plain, width, wrap},
+};
+use nurza_cli::agent::{Choice, Mode, bridge::Message};
+use nurza_cli::t;
+use ratatui::{
+    Frame,
+    crossterm::event::{KeyCode, KeyEvent, KeyModifiers},
+    layout::{Constraint, Layout, Position, Rect},
+    style::{Modifier, Style},
+    text::{Line, Span, Text},
+    widgets::{Block, BorderType, Borders, Paragraph},
+};
+use serde_json::Value;
+use std::time::{Duration, Instant};
+
+pub const LOGO: [&str; 3] = ["██▄  ██", "██▀█▄██", "██  ▀██"];
+const SPIN: [&str; 6] = ["·", "✢", "✳", "✶", "✳", "✢"];
+/// Keys pressed before a question could be read must not answer it.
+const READ: Duration = Duration::from_millis(350);
+const MODES: [Mode; 4] = [Mode::Ask, Mode::Edit, Mode::Auto, Mode::Plan];
+const COMMANDS: [(&str, &str); 9] = [
+    ("/auto", "Kerja sendiri, perintah di salinan uji"),
+    ("/edit", "Edit otomatis, perintah ditanya"),
+    ("/tanya", "Tanya sebelum mengubah atau menjalankan"),
+    ("/rencana", "Hanya membaca dan menyusun rencana"),
+    ("/undo", "Kembalikan perubahan sesi agen terakhir"),
+    ("/baru", "Mulai percakapan baru"),
+    ("/salin", "Keluar sebentar supaya teks bisa disalin"),
+    ("/bantuan", "Pintasan keyboard"),
+    ("/exit", "Keluar"),
+];
+
+const EN_COMMANDS: [(&str, &str); 9] = [
+    ("/auto", "Edit automatically and run sandboxed commands"),
+    ("/edit", "Edit automatically, ask before commands"),
+    ("/ask", "Ask before edits and commands"),
+    ("/plan", "Read and plan only"),
+    ("/undo", "Restore the latest agent session"),
+    ("/new", "Start a new conversation"),
+    ("/copy", "Show the conversation for copying"),
+    ("/help", "Keyboard shortcuts"),
+    ("/exit", "Exit"),
+];
+
+enum Item {
+    User(String),
+    Answer(String),
+    Note(String),
+    Problem(String),
+    Change {
+        name: String,
+        action: String,
+        lines: Vec<(char, String)>,
+        more: u64,
+        full: bool,
+    },
+    Command {
+        text: String,
+        reason: String,
+        elevated: bool,
+    },
+    Output {
+        text: String,
+        summary: String,
+        good: bool,
+    },
+    Plan(Vec<(String, String)>),
+    Help,
+}
+struct Question {
+    /// None asks about undo, which this view confirms itself.
+    id: Option<u64>,
+    text: String,
+    options: Vec<(String, Choice)>,
+    chosen: usize,
+    since: Instant,
+}
+enum Stage {
+    Start,
+    SignIn,
+    Code(String),
+    Ready,
+    /// The agent ended. Nothing more can be sent.
+    Ended,
+}
+/// What the terminal loop has to do for the app.
+#[derive(Debug, PartialEq)]
+pub enum Action {
+    Send(Message),
+    Browser(String),
+    /// Leave the full screen until Enter, so the text can be selected.
+    Copy(String),
+    Quit,
+}
+pub struct App {
+    folder: String,
+    project: bool,
+    mode: Mode,
+    sandbox: bool,
+    stage: Stage,
+    items: Vec<Item>,
+    /// Lines per item for the current width.
+    drawn: Vec<Option<Vec<Line<'static>>>>,
+    room: usize,
+    pub input: Input,
+    question: Option<Question>,
+    busy: Option<Instant>,
+    doing: &'static str,
+    queued: Option<String>,
+    /// Lines above the bottom. Zero follows new text.
+    scroll: usize,
+    view: usize,
+    total: usize,
+    all: bool,
+    menu: usize,
+    flash: Option<(String, Instant)>,
+    leaving: Option<Instant>,
+    pub changed: Vec<String>,
+    pub ended: Option<String>,
+}
+
+fn label(mode: Mode) -> (&'static str, Style) {
+    match mode {
+        Mode::Ask => (t!("tanya dulu", "ask first"), dim()),
+        Mode::Edit => (
+            t!("edit otomatis", "automatic edits"),
+            Style::new().fg(ACCENT),
+        ),
+        Mode::Auto => (t!("otomatis", "automatic"), Style::new().fg(WARN)),
+        Mode::Plan => (t!("rencana saja", "plan only"), Style::new().fg(GOOD)),
+    }
+}
+fn text(value: &Value) -> String {
+    value.as_str().unwrap_or_default().to_owned()
+}
+impl App {
+    pub fn new(folder: String, project: bool, mode: Mode, task: String) -> Self {
+        Self {
+            folder,
+            project,
+            mode,
+            sandbox: false,
+            stage: Stage::Start,
+            items: Vec::new(),
+            drawn: Vec::new(),
+            room: 0,
+            input: Input::default(),
+            question: None,
+            busy: None,
+            doing: t!("Berpikir", "Thinking"),
+            queued: (!task.trim().is_empty()).then_some(task),
+            scroll: 0,
+            view: 0,
+            total: 0,
+            all: false,
+            menu: 0,
+            flash: None,
+            leaving: None,
+            changed: Vec::new(),
+            ended: None,
+        }
+    }
+    fn add(&mut self, item: Item) {
+        self.items.push(item);
+        self.drawn.push(None);
+    }
+    fn tell(&mut self, text: &str) {
+        self.flash = Some((text.into(), Instant::now()));
+    }
+    pub fn moving(&self) -> bool {
+        self.busy.is_some()
+            || !matches!(self.stage, Stage::Ready | Stage::SignIn | Stage::Ended)
+            || self.flash.is_some()
+    }
+
+    /// An event from the agent.
+    pub fn event(&mut self, event: Value) -> Vec<Action> {
+        match event["type"].as_str().unwrap_or_default() {
+            "signin" => self.stage = Stage::SignIn,
+            "code" => {
+                let code = text(&event["code"]);
+                self.stage = Stage::Code(code.clone());
+                return vec![Action::Browser(code)];
+            }
+            "ready" => {
+                self.stage = Stage::Ready;
+                self.sandbox = event["sandbox"] == true;
+                self.busy = None;
+                // The agent starts by asking. Apply the mode chosen here.
+                let mut actions = vec![];
+                if self.project {
+                    actions.push(Action::Send(Message::Mode(self.mode)));
+                }
+                actions.extend(self.next());
+                return actions;
+            }
+            "text" => {
+                let new = text(&event["text"]);
+                self.doing = t!("Menulis", "Writing");
+                match self.items.last_mut() {
+                    Some(Item::Answer(all)) => {
+                        all.push_str(&new);
+                        *self.drawn.last_mut().unwrap() = None;
+                    }
+                    _ if new.trim().is_empty() => {}
+                    _ => self.add(Item::Answer(new.trim_start().into())),
+                }
+            }
+            // The next text belongs to a new step.
+            "text_end" if matches!(self.items.last(), Some(Item::Answer(_))) => {
+                self.doing = t!("Berpikir", "Thinking");
+                self.add(Item::Note(String::new()));
+            }
+            "note" => {
+                self.doing = t!("Berpikir", "Thinking");
+                self.add(Item::Note(text(&event["text"])));
+            }
+            "change" => {
+                let lines = event["lines"].as_array().into_iter().flatten();
+                self.add(Item::Change {
+                    name: text(&event["name"]),
+                    action: text(&event["action"]),
+                    lines: lines
+                        .map(|l| {
+                            (
+                                l[0].as_str().and_then(|s| s.chars().next()).unwrap_or(' '),
+                                text(&l[1]),
+                            )
+                        })
+                        .collect(),
+                    more: event["more"].as_u64().unwrap_or(0),
+                    full: false,
+                });
+            }
+            "command" => {
+                self.doing = t!("Menjalankan perintah", "Running a command");
+                self.add(Item::Command {
+                    text: text(&event["command"]),
+                    reason: text(&event["reason"]),
+                    elevated: event["elevated"] == true,
+                });
+            }
+            "output" => {
+                self.doing = t!("Berpikir", "Thinking");
+                self.add(Item::Output {
+                    text: text(&event["text"]),
+                    summary: text(&event["summary"]),
+                    good: event["good"] == true,
+                });
+            }
+            "plan" => {
+                let steps = event["steps"].as_array().into_iter().flatten();
+                let steps = steps
+                    .map(|s| (text(&s["text"]), text(&s["status"])))
+                    .collect();
+                // One plan per task that moves along, instead of many copies.
+                let since = self
+                    .items
+                    .iter()
+                    .rposition(|i| matches!(i, Item::User(_)))
+                    .unwrap_or(0);
+                if let Some(n) = self.items[since..]
+                    .iter()
+                    .position(|i| matches!(i, Item::Plan(_)))
+                {
+                    self.items.remove(since + n);
+                    self.drawn.remove(since + n);
+                }
+                self.add(Item::Plan(steps));
+            }
+            "ask" => {
+                if !matches!(self.stage, Stage::Ready) {
+                    self.stage = Stage::Start;
+                }
+                let elevated = matches!(
+                    self.items.last(),
+                    Some(Item::Command { elevated: true, .. })
+                );
+                // Everything that is being approved must be visible.
+                for (i, item) in self.items.iter_mut().enumerate().rev().take(12) {
+                    if let Item::Change { full, .. } = item {
+                        *full = true;
+                        self.drawn[i] = None;
+                    }
+                }
+                let mut options = vec![(t!("Izinkan", "Allow").to_string(), Choice::Yes)];
+                if let Some(always) = event["always"].as_str() {
+                    options.push((
+                        t!(format!("Izinkan {always}"), format!("Allow {always}")),
+                        Choice::Always,
+                    ));
+                }
+                options.push((t!("Tolak", "Refuse").into(), Choice::No));
+                self.question = Some(Question {
+                    id: event["id"].as_u64(),
+                    text: text(&event["question"]),
+                    // Full access should never be one careless Enter away.
+                    chosen: if elevated { options.len() - 1 } else { 0 },
+                    options,
+                    since: Instant::now(),
+                });
+                self.scroll = 0;
+            }
+            "mode" => {}
+            "done" => {
+                self.leaving = None;
+                self.busy = None;
+                self.question = None;
+                self.mode = match event["mode"].as_str() {
+                    Some("plan") => Mode::Plan,
+                    Some("ask") => Mode::Ask,
+                    Some("edit") => Mode::Edit,
+                    Some("auto") => Mode::Auto,
+                    _ => self.mode,
+                };
+                if let Some(message) = event["message"].as_str() {
+                    self.add(Item::Problem(message.into()));
+                }
+                self.changed = event["changed"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .map(text)
+                    .collect();
+                return self.next();
+            }
+            "undone" => {
+                let count = |v: &Value| v.as_array().map_or(0, Vec::len);
+                self.add(Item::Note(t!(
+                    format!("{} berkas dikembalikan", count(&event["restored"])),
+                    format!("{} file(s) restored", count(&event["restored"]))
+                )));
+                if count(&event["skipped"]) > 0 {
+                    let names: Vec<_> = event["skipped"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .map(text)
+                        .collect();
+                    self.add(Item::Problem(t!(
+                        format!("Dilewati karena sudah berubah lagi: {}", names.join(", ")),
+                        format!("Skipped because they changed again: {}", names.join(", "))
+                    )));
+                }
+                self.changed.clear();
+            }
+            "new" => {
+                self.input = Input::default();
+                self.items.clear();
+                self.drawn.clear();
+                self.scroll = 0;
+            }
+            "failed" => {
+                self.busy = None;
+                self.question = None;
+                self.stage = Stage::Ended;
+                let message = text(&event["message"]);
+                self.ended = Some(message.clone());
+                self.add(Item::Problem(message));
+            }
+            _ => {}
+        }
+        vec![]
+    }
+    /// Start the waiting task, if there is one.
+    fn next(&mut self) -> Vec<Action> {
+        self.queued
+            .take()
+            .map(|task| self.start(task))
+            .into_iter()
+            .collect()
+    }
+    fn start(&mut self, task: String) -> Action {
+        self.add(Item::User(task.trim().into()));
+        self.scroll = 0;
+        self.doing = t!("Berpikir", "Thinking");
+        self.busy = Some(Instant::now());
+        Action::Send(Message::Task(task))
+    }
+
+    pub fn paste(&mut self, text: &str) {
+        if self.question.is_none() && matches!(self.stage, Stage::Ready | Stage::Start) {
+            if text.len() > 100_000 || self.input.value().len() + text.len() > 100_000 {
+                self.tell(t!("Tempelan terlalu panjang.", "Paste too long."));
+                return;
+            }
+            self.input.insert(text);
+        }
+    }
+    pub fn key(&mut self, key: KeyEvent) -> Vec<Action> {
+        let control = key.modifiers.contains(KeyModifiers::CONTROL);
+        let alt = key.modifiers.contains(KeyModifiers::ALT);
+        if control && key.code == KeyCode::Char('c') {
+            return self.interrupt();
+        }
+        if control && key.code == KeyCode::Char('d') && self.input.is_empty() {
+            return vec![Action::Quit];
+        }
+        self.leaving = None;
+        match key.code {
+            KeyCode::PageUp => self.scroll += (self.view / 2).max(1),
+            KeyCode::PageDown => self.scroll = self.scroll.saturating_sub((self.view / 2).max(1)),
+            KeyCode::Char('o') if control => {
+                self.all = !self.all;
+                self.drawn.iter_mut().for_each(|d| *d = None);
+            }
+            _ if self.question.is_some() => return self.reply(key.code),
+            _ => return self.write(key.code, control, alt),
+        }
+        vec![]
+    }
+    fn interrupt(&mut self) -> Vec<Action> {
+        if self.busy.is_some() {
+            if self
+                .leaving
+                .is_some_and(|t| t.elapsed() < Duration::from_secs(3))
+            {
+                return vec![Action::Quit];
+            }
+            self.leaving = Some(Instant::now());
+            self.question = None;
+            self.queued = None;
+            self.doing = t!("Menghentikan", "Stopping");
+            return vec![Action::Send(Message::Stop)];
+        }
+        if let Some(question) = self.question.take() {
+            return question
+                .id
+                .map(|id| Action::Send(Message::Answer(id, Choice::No)))
+                .into_iter()
+                .collect();
+        }
+        if !self.input.is_empty() {
+            self.input.clear();
+            return vec![];
+        }
+        if matches!(self.stage, Stage::Ended)
+            || self
+                .leaving
+                .is_some_and(|t| t.elapsed() < Duration::from_secs(3))
+        {
+            return vec![Action::Quit];
+        }
+        self.leaving = Some(Instant::now());
+        self.tell(t!(
+            "Tekan Ctrl+C sekali lagi untuk keluar",
+            "Press Ctrl+C again to leave"
+        ));
+        vec![]
+    }
+    fn reply(&mut self, code: KeyCode) -> Vec<Action> {
+        let Some(question) = &mut self.question else {
+            return vec![];
+        };
+        let count = question.options.len();
+        let pick = match code {
+            KeyCode::Up => {
+                question.chosen = (question.chosen + count - 1) % count;
+                return vec![];
+            }
+            KeyCode::Down | KeyCode::Tab => {
+                question.chosen = (question.chosen + 1) % count;
+                return vec![];
+            }
+            KeyCode::Enter => question.chosen,
+            KeyCode::Char('t' | 'n') | KeyCode::Esc => count - 1,
+            KeyCode::Char(c @ '1'..='9') if (c as usize - '1' as usize) < count => {
+                c as usize - '1' as usize
+            }
+            _ => return vec![],
+        };
+        if question.since.elapsed() < READ {
+            return vec![];
+        }
+        let question = self.question.take().unwrap();
+        let (name, choice) = &question.options[pick];
+        let Some(id) = question.id else {
+            return if *choice == Choice::Yes {
+                vec![Action::Send(Message::Undo)]
+            } else {
+                vec![]
+            };
+        };
+        let sign = if *choice == Choice::No { "✗" } else { "✓" };
+        self.add(Item::Note(format!("{sign} {name}")));
+        if matches!(self.stage, Stage::Ready) {
+            self.doing = t!("Bekerja", "Working");
+        }
+        vec![Action::Send(Message::Answer(id, *choice))]
+    }
+    fn matches(&self) -> Vec<(&'static str, &'static str)> {
+        let typed = self.input.value();
+        if !typed.starts_with('/') || typed.contains([' ', '\n']) {
+            return vec![];
+        }
+        let useful = |name: &str| {
+            self.project
+                || matches!(
+                    name,
+                    "/baru" | "/salin" | "/bantuan" | "/exit" | "/new" | "/copy" | "/help"
+                )
+        };
+        t!(COMMANDS, EN_COMMANDS)
+            .into_iter()
+            .filter(|(name, _)| name.starts_with(&typed) && useful(name))
+            .collect()
+    }
+    fn write(&mut self, code: KeyCode, control: bool, alt: bool) -> Vec<Action> {
+        let menu = self.matches();
+        let room = self.room.saturating_sub(4);
+        match (&self.stage, code) {
+            (Stage::SignIn, KeyCode::Enter) => return vec![Action::Send(Message::Login)],
+            (Stage::Code(code), KeyCode::Enter) => return vec![Action::Browser(code.clone())],
+            (Stage::SignIn | Stage::Code(_), KeyCode::Esc) => return vec![Action::Quit],
+            (Stage::Ended, KeyCode::Enter | KeyCode::Esc) => return vec![Action::Quit],
+            (Stage::SignIn | Stage::Code(_) | Stage::Ended, _) => return vec![],
+            _ => {}
+        }
+        match code {
+            KeyCode::Enter if alt => self.input.insert("\n"),
+            KeyCode::Char('j') if control => self.input.insert("\n"),
+            KeyCode::Enter => {
+                if self.input.value() == "/" {
+                    return vec![];
+                }
+                if let Some((name, _)) = menu.get(self.menu.min(menu.len().saturating_sub(1))) {
+                    self.input.clear();
+                    return self.command(name);
+                }
+                return self.submit();
+            }
+            KeyCode::Tab if !menu.is_empty() => {
+                let name = menu[self.menu.min(menu.len() - 1)].0;
+                self.input.set(name);
+            }
+            KeyCode::BackTab => return self.turn(),
+            KeyCode::Esc if self.busy.is_some() => return self.interrupt(),
+            KeyCode::Esc => self.input.clear(),
+            KeyCode::Up if !menu.is_empty() => {
+                self.menu = self
+                    .menu
+                    .min(menu.len() - 1)
+                    .checked_sub(1)
+                    .unwrap_or(menu.len() - 1)
+            }
+            KeyCode::Down if !menu.is_empty() => self.menu = (self.menu + 1) % menu.len(),
+            // The mouse wheel arrives as arrow keys. Without text, scroll.
+            KeyCode::Up if self.input.is_empty() => self.scroll += 1,
+            KeyCode::Down if self.input.is_empty() => self.scroll = self.scroll.saturating_sub(1),
+            KeyCode::Up if !self.input.vertical(false, room) => self.input.earlier(),
+            KeyCode::Down if !self.input.vertical(true, room) => self.input.later(),
+            KeyCode::Char('p') if control => self.input.earlier(),
+            KeyCode::Char('n') if control => self.input.later(),
+            KeyCode::Left if control || alt => self.input.word_left(),
+            KeyCode::Right if control || alt => self.input.word_right(),
+            KeyCode::Char('b') if alt => self.input.word_left(),
+            KeyCode::Char('f') if alt => self.input.word_right(),
+            KeyCode::Left => self.input.left(),
+            KeyCode::Right => self.input.right(),
+            KeyCode::Home => self.input.home(),
+            KeyCode::End => self.input.end(),
+            KeyCode::Char('a') if control => self.input.home(),
+            KeyCode::Char('e') if control => self.input.end(),
+            KeyCode::Char('u') if control => self.input.delete_to_start(),
+            KeyCode::Char('w') if control => self.input.delete_word(),
+            KeyCode::Backspace if control || alt => self.input.delete_word(),
+            KeyCode::Backspace => self.input.backspace(),
+            KeyCode::Delete => self.input.delete(),
+            KeyCode::Char(c) if !control && !alt => {
+                self.input.insert(&c.to_string());
+                self.menu = 0;
+            }
+            _ => {}
+        }
+        vec![]
+    }
+    fn submit(&mut self) -> Vec<Action> {
+        let value = self.input.value();
+        if value.trim().is_empty() {
+            return vec![];
+        }
+        if value.starts_with('/') && !value.trim().contains([' ', '\n']) {
+            if let Some((name, _)) = COMMANDS.into_iter().chain(EN_COMMANDS).find(|(n, _)| {
+                *n == value
+                    && (self.project
+                        || matches!(
+                            *n,
+                            "/help" | "/bantuan" | "/new" | "/baru" | "/copy" | "/salin" | "/exit"
+                        ))
+            }) {
+                self.input.clear();
+                return self.command(name);
+            }
+            self.tell(t!(
+                "Perintah tidak dikenal. Ketik / untuk melihat daftar",
+                "Unknown command. Type / to see the list"
+            ));
+            return vec![];
+        }
+        let limit = if self.project { 20_000 } else { 1_000 };
+        if value.encode_utf16().count() > limit {
+            self.tell(&t!(
+                format!("Terlalu panjang. Maksimal {limit} karakter"),
+                format!("Too long. Limit: {limit} characters")
+            ));
+            return vec![];
+        }
+        let task = self.input.take();
+        if self.busy.is_some() || !matches!(self.stage, Stage::Ready) {
+            self.queued = Some(match self.queued.take() {
+                Some(first) => format!("{first}\n{task}"),
+                None => task,
+            });
+            return vec![];
+        }
+        vec![self.start(task)]
+    }
+    /// Shift+Tab: the next mode.
+    fn turn(&mut self) -> Vec<Action> {
+        let now = MODES.iter().position(|m| *m == self.mode).unwrap_or(0);
+        self.switch(MODES[(now + 1) % MODES.len()])
+    }
+    fn switch(&mut self, mode: Mode) -> Vec<Action> {
+        if !self.project {
+            return vec![];
+        }
+        if self.busy.is_some() {
+            self.tell(t!(
+                "Ganti mode setelah tugas ini selesai",
+                "Change the mode after this task"
+            ));
+            return vec![];
+        }
+        self.mode = mode;
+        if matches!(self.stage, Stage::Ready) {
+            vec![Action::Send(Message::Mode(mode))]
+        } else {
+            vec![]
+        }
+    }
+    fn command(&mut self, name: &str) -> Vec<Action> {
+        let name = match name {
+            "/help" => "/bantuan",
+            "/copy" => "/salin",
+            "/new" => "/baru",
+            "/ask" => "/tanya",
+            "/plan" => "/rencana",
+            _ => name,
+        };
+        match name {
+            "/exit" => return vec![Action::Quit],
+            "/bantuan" => {
+                self.add(Item::Help);
+                self.scroll = 0;
+            }
+            "/salin" => return vec![Action::Copy(self.transcript())],
+            "/auto" => return self.switch(Mode::Auto),
+            "/edit" => return self.switch(Mode::Edit),
+            "/tanya" => return self.switch(Mode::Ask),
+            "/rencana" => return self.switch(Mode::Plan),
+            _ if self.busy.is_some() => self.tell(t!(
+                "Tunggu tugas ini selesai, atau tekan Esc untuk berhenti",
+                "Wait for this task, or press Esc to stop"
+            )),
+            "/baru" if self.project => return vec![Action::Send(Message::Forget)],
+            "/baru" => {
+                self.input = Input::default();
+                self.items.clear();
+                self.drawn.clear();
+            }
+            "/undo" => {
+                self.question = Some(Question {
+                    id: None,
+                    text: t!("Kembalikan perubahan sesi agen terakhir? Percakapan dimulai lagi.", "Restore the changes of the latest agent session? The conversation starts over.")
+                        .into(),
+                    options: vec![
+                        (t!("Kembalikan", "Restore").into(), Choice::Yes),
+                        (t!("Batal", "Cancel").into(), Choice::No),
+                    ],
+                    chosen: 1,
+                    since: Instant::now(),
+                });
+            }
+            _ => {}
+        }
+        vec![]
+    }
+    fn transcript(&mut self) -> String {
+        let mut out = String::new();
+        for item in &self.items {
+            for line in draw_item(item, 100, true) {
+                out.push_str(line.to_string().trim_end());
+                out.push('\n');
+            }
+        }
+        out
+    }
+
+    pub fn draw(&mut self, frame: &mut Frame) {
+        let area = frame.area();
+        let room = area.width as usize;
+        if room != self.room {
+            self.room = room;
+            self.drawn.iter_mut().for_each(|d| *d = None);
+        }
+        if self
+            .flash
+            .as_ref()
+            .is_some_and(|(_, t)| t.elapsed() > Duration::from_secs(3))
+        {
+            self.flash = None;
+        }
+        let lower = self.lower(room);
+        // Keep some of the conversation visible, whatever is being asked.
+        let height = (lower.lines.len() as u16).min(area.height.saturating_sub(4).max(1));
+        let writing = matches!(self.stage, Stage::Start | Stage::Ready) && self.question.is_none();
+        let (rows, at) = self.input.rows(room.saturating_sub(4));
+        let tall = if writing {
+            rows.len().clamp(1, 8) as u16 + 2
+        } else {
+            0
+        };
+        let [top, middle, field, status] = Layout::vertical([
+            Constraint::Min(0),
+            Constraint::Length(height),
+            Constraint::Length(tall.min(area.height / 2)),
+            Constraint::Length(1),
+        ])
+        .areas(area);
+
+        self.draw_talk(frame, top);
+        frame.render_widget(Paragraph::new(lower), middle);
+        if tall > 0 {
+            let border = Style::new().fg(if self.busy.is_some() {
+                ratatui::style::Color::DarkGray
+            } else {
+                ACCENT
+            });
+            let block = Block::new()
+                .borders(Borders::TOP | Borders::BOTTOM)
+                .border_type(BorderType::Rounded)
+                .border_style(border);
+            let inside = block.inner(field);
+            frame.render_widget(block, field);
+            let shown = inside.height as usize;
+            let skip = (at.1 + 1).saturating_sub(shown);
+            let mut lines: Vec<Line> = rows
+                .iter()
+                .skip(skip)
+                .take(shown)
+                .enumerate()
+                .map(|(i, row)| {
+                    let lead = if i + skip == 0 {
+                        Span::styled("› ", bold().fg(ACCENT))
+                    } else {
+                        Span::raw("  ")
+                    };
+                    Line::from(vec![lead, Span::raw(row.clone())])
+                })
+                .collect();
+            if self.input.is_empty() {
+                let hint = match (self.project, self.busy.is_some()) {
+                    (_, true) => t!(
+                        "Tulis pesan berikutnya, dikirim setelah tugas ini selesai",
+                        "Write the next message. It is sent after this task"
+                    ),
+                    (true, _) => t!(
+                        "Tulis tugas, misalnya: perbaiki tes yang gagal",
+                        "Write a task, for example: fix the failing test"
+                    ),
+                    (false, _) => t!("Tulis pertanyaan", "Write a question"),
+                };
+                lines = vec![Line::from(vec![
+                    Span::styled("› ", bold().fg(ACCENT)),
+                    Span::styled(hint, dim()),
+                ])];
+            }
+            frame.render_widget(Paragraph::new(lines), inside);
+            if inside.height > 0 {
+                let x = (inside.x + 2 + at.0 as u16).min(area.width.saturating_sub(1));
+                frame.set_cursor_position(Position::new(x, inside.y + (at.1 - skip) as u16));
+            }
+        }
+        self.draw_status(frame, status);
+    }
+    fn draw_talk(&mut self, frame: &mut Frame, area: Rect) {
+        let mut lines = self.welcome(area.width as usize);
+        let mut tight = false;
+        for (i, item) in self.items.iter().enumerate() {
+            let drawn = self.drawn[i].get_or_insert_with(|| draw_item(item, self.room, self.all));
+            let detail = matches!(item, Item::Note(_) | Item::Output { .. });
+            if tight && !detail {
+                lines.push(Line::default());
+            }
+            lines.extend(drawn.iter().cloned());
+            tight = match item {
+                Item::Note(text) => tight || !text.is_empty(),
+                Item::Command { .. } => true,
+                _ => false,
+            };
+        }
+        self.total = lines.len();
+        self.view = area.height as usize;
+        self.scroll = self.scroll.min(self.total.saturating_sub(self.view));
+        let start = self.total.saturating_sub(self.view + self.scroll);
+        let shown: Vec<Line> = lines.into_iter().skip(start).take(self.view).collect();
+        frame.render_widget(Paragraph::new(shown), area);
+    }
+    fn welcome(&self, room: usize) -> Vec<Line<'static>> {
+        let about = [
+            Line::from(vec![
+                Span::styled("NURZA", bold()),
+                Span::styled(concat!("  v", env!("CARGO_PKG_VERSION")), dim()),
+            ]),
+            Line::styled(
+                if self.project {
+                    t!(
+                        "Agen pemrograman · UNH IT Center",
+                        "Coding agent · UNH IT Center"
+                    )
+                } else {
+                    t!("Tanya jawab · UNH IT Center", "Questions · UNH IT Center")
+                },
+                dim(),
+            ),
+            Line::styled(self.folder.clone(), dim()),
+        ];
+        let mut lines = vec![Line::default()];
+        for (logo, about) in LOGO.iter().zip(about) {
+            let mut spans = vec![
+                Span::raw("  "),
+                Span::styled(*logo, Style::new().fg(ACCENT)),
+                Span::raw("   "),
+            ];
+            spans.extend(about.spans.into_iter().map(|s| s.patch_style(about.style)));
+            lines.push(Line::from(spans));
+        }
+        lines.push(Line::default());
+        if self.items.is_empty() && matches!(self.stage, Stage::Ready | Stage::Start) {
+            let tips: &[&str] = if self.project {
+                &[
+                    t!(
+                        "Coba: jelaskan struktur proyek ini dan cara menjalankannya",
+                        "Try: explain how this project is organized and how to run it"
+                    ),
+                    t!(
+                        "Ketik / untuk perintah, Shift+Tab untuk ganti mode",
+                        "Type / for commands, Shift+Tab to change the mode"
+                    ),
+                    t!(
+                        "Simpan pekerjaan di Git sebelum agen mengubah kode",
+                        "Commit your work before the agent changes code"
+                    ),
+                ]
+            } else {
+                &[
+                    t!(
+                        "Ini bukan folder proyek, jadi NURZA tidak membaca berkas",
+                        "This is not a project folder, so NURZA reads no files"
+                    ),
+                    t!(
+                        "Untuk agen: /exit, cd ke folder proyek, lalu nurza",
+                        "For the agent: /exit, cd to a project folder, then nurza"
+                    ),
+                    t!(
+                        "Setiap pertanyaan berdiri sendiri",
+                        "Each question stands on its own"
+                    ),
+                ]
+            };
+            for tip in tips {
+                lines.extend(plain(
+                    tip,
+                    dim(),
+                    room,
+                    Span::styled("  · ", dim()),
+                    Span::raw("    "),
+                ));
+            }
+            lines.push(Line::default());
+        }
+        lines
+    }
+    /// What sits between the conversation and the text field.
+    fn lower(&self, room: usize) -> Text<'static> {
+        let mut lines: Vec<Line> = Vec::new();
+        let raw = Span::raw("  ");
+        if let Some(q) = &self.question {
+            lines.push(Line::styled("─".repeat(room), Style::new().fg(ACCENT)));
+            lines.extend(plain(&q.text, bold(), room, raw.clone(), raw.clone()));
+            for (i, (name, _)) in q.options.iter().enumerate() {
+                let on = i == q.chosen;
+                let style = if on {
+                    Style::new().fg(ACCENT)
+                } else {
+                    Style::new()
+                };
+                let lead = Span::styled(if on { "  › " } else { "    " }, style);
+                lines.extend(plain(
+                    &format!("{}. {name}", i + 1),
+                    style,
+                    room,
+                    lead,
+                    Span::raw("       "),
+                ));
+            }
+            lines.push(Line::styled(
+                t!(
+                    "  ↑↓ pilih · Enter · Esc tolak · PgUp lihat perubahan",
+                    "  ↑↓ choose · Enter · Esc refuse · PgUp view changes"
+                ),
+                dim(),
+            ));
+            return Text::from(lines);
+        }
+        match &self.stage {
+            Stage::SignIn => {
+                lines.push(Line::styled("─".repeat(room), Style::new().fg(ACCENT)));
+                lines.push(Line::styled(
+                    t!("  Masuk ke NURZA", "  Sign in to NURZA"),
+                    bold(),
+                ));
+                lines.extend(plain(t!("Pakai akun nurza.ai.id kamu. Belum punya? Bisa daftar gratis di halaman yang sama.", "Use your nurza.ai.id account. New here? Create one for free on the same page."), Style::new(), room, raw.clone(), raw.clone()));
+                lines.push(Line::default());
+                lines.push(Line::styled(
+                    t!(
+                        "  › Enter untuk membuka browser",
+                        "  › Enter to open your browser"
+                    ),
+                    Style::new().fg(ACCENT),
+                ));
+                lines.push(Line::styled(
+                    t!("    Esc untuk keluar", "    Esc to leave"),
+                    dim(),
+                ));
+            }
+            Stage::Code(code) => {
+                lines.push(Line::styled("─".repeat(room), Style::new().fg(ACCENT)));
+                lines.push(Line::from(vec![
+                    Span::raw(t!(
+                        "  Cocokkan kode ini di browser, lalu klik ",
+                        "  Compare this code in your browser, then choose "
+                    )),
+                    Span::styled(t!("Izinkan", "Izinkan (Allow)"), bold()),
+                ]));
+                lines.push(Line::default());
+                lines.push(Line::styled(format!("      {code}"), bold().fg(ACCENT)));
+                lines.push(Line::default());
+                lines.extend(plain(
+                    &format!("{}/{code}", nurza_cli::CONFIRM),
+                    dim(),
+                    room,
+                    raw.clone(),
+                    raw.clone(),
+                ));
+                lines.extend(plain(
+                    t!("Berlaku 5 menit. Jangan bagikan. Enter membuka browser lagi, Esc keluar.", "Valid for 5 minutes. Do not share it. Enter opens the browser again, Esc leaves."),
+                    dim(),
+                    room,
+                    raw.clone(),
+                    raw,
+                ));
+            }
+            Stage::Start => {
+                lines.push(Line::styled(t!("  Menghubungkan…", "  Connecting…"), dim()))
+            }
+            Stage::Ended => lines.push(Line::styled(
+                t!("  Tekan Enter untuk keluar", "  Press Enter to leave"),
+                bold(),
+            )),
+            Stage::Ready => {
+                if let Some(since) = self.busy {
+                    let sign = SPIN[(since.elapsed().as_millis() / 160) as usize % SPIN.len()];
+                    lines.push(Line::from(vec![
+                        Span::styled(format!("{sign} {}…", self.doing), Style::new().fg(ACCENT)),
+                        Span::styled(
+                            t!(
+                                format!("  {} dtk · Esc berhenti", since.elapsed().as_secs()),
+                                format!("  {} s · Esc to stop", since.elapsed().as_secs())
+                            ),
+                            dim(),
+                        ),
+                    ]));
+                }
+            }
+        }
+        if let Some(task) = &self.queued {
+            let first = task.lines().next().unwrap_or_default();
+            lines.extend(
+                wrap(
+                    &[(first.into(), dim())],
+                    room,
+                    Span::styled(t!("  Berikutnya: ", "  Next: "), dim()),
+                    Span::raw("  "),
+                )
+                .into_iter()
+                .take(1),
+            );
+        }
+        let menu = self.matches();
+        for (i, (name, about)) in menu.iter().enumerate() {
+            let on = i == self.menu.min(menu.len() - 1);
+            let style = if on {
+                Style::new().fg(ACCENT).add_modifier(Modifier::BOLD)
+            } else {
+                Style::new()
+            };
+            lines.push(Line::from(vec![
+                Span::styled(format!("{} {name:<10}", if on { "›" } else { " " }), style),
+                Span::styled(format!(" {about}"), dim()),
+            ]));
+        }
+        Text::from(lines)
+    }
+    fn draw_status(&self, frame: &mut Frame, area: Rect) {
+        let mut spans = vec![Span::raw("  ")];
+        let mut right = String::new();
+        if let Some((text, _)) = &self.flash {
+            spans.push(Span::styled(text.clone(), Style::new().fg(WARN)));
+        } else if self.scroll > 0 {
+            spans.push(Span::styled(
+                t!(
+                    format!("↑ {} baris di atas · PgDn kembali ke bawah", self.scroll),
+                    format!("↑ {} lines up · PgDn to return", self.scroll)
+                ),
+                dim(),
+            ));
+        } else if self.project {
+            let (name, style) = label(self.mode);
+            spans.push(Span::styled(name, style));
+            spans.push(Span::styled(
+                t!(" · Shift+Tab ganti", " · Shift+Tab changes"),
+                dim(),
+            ));
+            if matches!(self.stage, Stage::Ready) && !self.sandbox {
+                spans.push(Span::styled(
+                    t!(" · tanpa sandbox", " · no sandbox"),
+                    Style::new().fg(WARN),
+                ));
+            }
+            if !self.changed.is_empty() {
+                right = t!(
+                    format!("{} berkas berubah · ", self.changed.len()),
+                    format!("Files changed: {} · ", self.changed.len())
+                );
+            }
+        } else {
+            spans.push(Span::styled(t!("tanya jawab", "questions"), dim()));
+        }
+        right.push_str(t!("/ perintah  ", "/ commands  "));
+        let used: usize = spans.iter().map(|s| width(&s.content)).sum();
+        let gap = (area.width as usize).saturating_sub(used + width(&right));
+        if gap > 0 {
+            spans.push(Span::raw(" ".repeat(gap)));
+            spans.push(Span::styled(right, dim()));
+        }
+        frame.render_widget(Paragraph::new(Line::from(spans)), area);
+    }
+}
+
+fn draw_item(item: &Item, room: usize, all: bool) -> Vec<Line<'static>> {
+    let dot = |style: Style| Span::styled("● ", style);
+    let under = Span::styled("  ⎿ ", dim());
+    let deep = Span::raw("    ");
+    let mut lines = match item {
+        Item::User(text) => plain(
+            text,
+            bold(),
+            room,
+            Span::styled("› ", bold().fg(ACCENT)),
+            Span::raw("  "),
+        ),
+        Item::Answer(text) => markdown(text, room),
+        // An empty note only separates two answers.
+        Item::Note(text) if text.is_empty() => return vec![],
+        Item::Note(text) => return plain(text, dim(), room, under, deep),
+        Item::Problem(text) => plain(
+            text,
+            Style::new().fg(BAD),
+            room,
+            dot(Style::new().fg(BAD)),
+            Span::raw("  "),
+        ),
+        Item::Change {
+            name,
+            action,
+            lines,
+            more,
+            full,
+        } => {
+            let count = |sign| lines.iter().filter(|(s, _)| *s == sign).count();
+            let verb = match action.as_str() {
+                "create" => t!("Buat", "Create"),
+                "delete" => t!("Hapus", "Delete"),
+                _ => t!("Ubah", "Edit"),
+            };
+            let title = [
+                (format!("{verb} "), bold()),
+                (name.clone(), Style::new()),
+                (format!("  +{}", count('+')), Style::new().fg(GOOD)),
+                (format!(" -{}", count('-')), Style::new().fg(BAD)),
+            ];
+            let mut out = wrap(&title, room, dot(Style::new().fg(GOOD)), Span::raw("  "));
+            let limit = if all || *full { usize::MAX } else { 24 };
+            for (sign, text) in lines.iter().take(limit) {
+                let style = match sign {
+                    '+' => Style::new().fg(GOOD),
+                    '-' => Style::new().fg(BAD),
+                    _ => dim(),
+                };
+                let sign = if *sign == '@' { ' ' } else { *sign };
+                out.extend(wrap(
+                    &[(text.clone(), style)],
+                    room,
+                    Span::styled(format!("    {sign} "), style),
+                    Span::raw("      "),
+                ));
+            }
+            let hidden = lines.len().saturating_sub(limit) as u64;
+            if hidden + more > 0 {
+                let hint = if hidden > 0 {
+                    t!(" · Ctrl+O lihat semua", " · Ctrl+O shows all")
+                } else {
+                    ""
+                };
+                out.push(Line::styled(
+                    t!(
+                        format!("    … {} baris lagi{hint}", hidden + more),
+                        format!("    … {} more lines{hint}", hidden + more)
+                    ),
+                    dim(),
+                ));
+            }
+            out
+        }
+        Item::Command {
+            text,
+            reason,
+            elevated,
+        } => {
+            let color = Style::new().fg(if *elevated { WARN } else { ACCENT });
+            let mut out = plain(
+                &format!("$ {text}"),
+                Style::new(),
+                room,
+                dot(color),
+                Span::raw("    "),
+            );
+            if *elevated {
+                out.push(Line::styled(
+                    t!(
+                        "  ⎿ Akses penuh ke proyek asli dan akunmu",
+                        "  ⎿ Full access to the real project and your account"
+                    ),
+                    Style::new().fg(WARN),
+                ));
+            }
+            if !reason.is_empty() {
+                out.extend(plain(reason, dim(), room, under, deep));
+            }
+            // The result follows directly.
+            return out;
+        }
+        Item::Output {
+            text,
+            summary,
+            good,
+        } => {
+            let rows: Vec<&str> = text.lines().collect();
+            let limit = if all {
+                usize::MAX
+            } else if *good {
+                5
+            } else {
+                16
+            };
+            let hidden = rows.len().saturating_sub(limit);
+            let mut out = Vec::new();
+            if hidden > 0 {
+                out.push(Line::styled(
+                    t!(
+                        format!("    … {hidden} baris · Ctrl+O lihat semua"),
+                        format!("    … {hidden} lines · Ctrl+O to expand")
+                    ),
+                    dim(),
+                ));
+            }
+            for row in &rows[hidden..] {
+                out.extend(wrap(
+                    &[((*row).into(), dim())],
+                    room,
+                    deep.clone(),
+                    deep.clone(),
+                ));
+            }
+            let style = Style::new().fg(if *good { GOOD } else { BAD });
+            out.extend(plain(
+                summary,
+                style,
+                room,
+                Span::styled("  ⎿ ", style),
+                deep,
+            ));
+            out
+        }
+        Item::Plan(steps) => {
+            let mut out = vec![Line::from(vec![
+                dot(Style::new().fg(ACCENT)),
+                Span::styled(t!("Rencana", "Plan"), bold()),
+            ])];
+            for (text, status) in steps {
+                let (sign, style) = match status.as_str() {
+                    "done" => ("  ✓ ", Style::new().fg(GOOD)),
+                    "active" => ("  › ", bold().fg(ACCENT)),
+                    _ => ("  ○ ", dim()),
+                };
+                let body = if status == "active" { bold() } else { dim() };
+                out.extend(plain(
+                    text,
+                    body,
+                    room,
+                    Span::styled(sign, style),
+                    deep.clone(),
+                ));
+            }
+            out
+        }
+        Item::Help => {
+            let mut out = vec![Line::styled(t!("  Pintasan", "  Shortcuts"), bold())];
+            for (key, what) in [
+                ("Enter", t!("Kirim", "Send")),
+                ("Ctrl+J, Alt+Enter", t!("Baris baru", "New line")),
+                ("Shift+Tab", t!("Ganti mode", "Change the mode")),
+                (
+                    "Esc",
+                    t!(
+                        "Hentikan tugas, atau tolak izin",
+                        "Stop the task, or refuse a request"
+                    ),
+                ),
+                (
+                    "Ctrl+C",
+                    t!("Hentikan. Dua kali untuk keluar", "Stop. Twice to leave"),
+                ),
+                (
+                    t!("PgUp, PgDn, roda", "PgUp, PgDn, wheel"),
+                    t!("Gulir percakapan", "Scroll the conversation"),
+                ),
+                (
+                    "Ctrl+O",
+                    t!("Tampilkan keluaran lengkap", "Show full output"),
+                ),
+                (
+                    "Ctrl+P, Ctrl+N",
+                    t!(
+                        "Pesan sebelumnya dan berikutnya",
+                        "Previous and next message"
+                    ),
+                ),
+                (
+                    t!("/salin", "/copy"),
+                    t!(
+                        "Tampilkan percakapan untuk disalin",
+                        "Show the conversation so you can copy it"
+                    ),
+                ),
+            ] {
+                out.push(Line::from(vec![
+                    Span::raw(format!("  {key:<20}")),
+                    Span::styled(what, dim()),
+                ]));
+            }
+            out
+        }
+    };
+    lines.push(Line::default());
+    lines
+}

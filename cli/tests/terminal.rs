@@ -149,3 +149,39 @@ fn unknown_words_do_not_start_the_agent() {
         assert!(out.stdout.is_empty() && !out.stderr.is_empty(), "{args:?}");
     }
 }
+
+#[test]
+fn language_options_are_offline_and_do_not_change_code() {
+    let sample = "fn harga() -> i32 { 50 }";
+    for (lang, heading) in [("id", "Agen pemrograman"), ("en", "Terminal coding agent")] {
+        let help = run(&["--lang", lang, "--help"], "");
+        assert!(help.status.success());
+        assert!(String::from_utf8(help.stdout).unwrap().contains(heading));
+        let preview = run(&["--lang", lang, "ask", "--preview", "Test"], sample);
+        assert!(String::from_utf8(preview.stdout).unwrap().contains(sample));
+    }
+    assert!(!run(&["--lang", "xx", "--help"], "").status.success());
+}
+
+#[cfg(unix)]
+#[test]
+fn saved_language_can_be_overridden_and_reset() {
+    let home = tempfile::tempdir().unwrap();
+    let check = |args: &[&str], expected: &str| {
+        let result = Command::new(env!("CARGO_BIN_EXE_nurza"))
+            .env("HOME", home.path())
+            .env_remove("NURZA_LANG")
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(result.status.success());
+        assert!(String::from_utf8(result.stdout).unwrap().contains(expected));
+    };
+    check(&["lang", "id"], "Indonesia");
+    check(&["--lang", "en", "--help"], "Terminal coding agent");
+    check(&["--help"], "Agen pemrograman");
+    check(&["lang", "en"], "English");
+    check(&["--help"], "Terminal coding agent");
+    check(&["lang", "auto"], "(");
+    assert!(!home.path().join(".nurza/language").exists());
+}
