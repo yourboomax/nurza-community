@@ -13,3 +13,5 @@ Before tagging a CLI release, include a block like this in `docs/releases/vX.Y.Z
 ```
 
 Run `node scripts/release-notes.mjs vX.Y.Z` with Node 24. Titles are limited to 100 characters, descriptions to 500. Use plain text without markup. The page links directly to the corresponding public release.
+
+For an offline CLI summary, copy the validated note from the stable release and use its GitHub tag and UTC publication time. The page groups dates in Jakarta time and shows each product version once. The API base URL and copy buttons come from [the local CLI constants](../src/guide/cli.ts). Check these against the [CLI client](../cli/src/api.rs) and the [installers](../public/) whenever setup changes. Release notes only supply display text.

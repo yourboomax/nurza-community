@@ -1,20 +1,147 @@
 import { useEffect, useState } from "react";
-import { ArrowUpRight, Globe2, SquareTerminal, CodeXml } from "lucide-react";
+import {
+  BookOpen,
+  ChevronRight,
+  Globe2,
+  SquareTerminal,
+  CodeXml,
+  FileCode2,
+  History,
+} from "lucide-react";
 import type { Session } from "../chat/useSession";
 import { Reader, CopyButton } from "../guide/Reader";
 import type { ReaderLanguage } from "../guide/language";
+import { cli } from "../guide/cli";
 import { published } from "../guide/updates";
 import {
   isUpdate,
   products,
   timeline,
   type Product,
+  type Update,
 } from "../../shared/updates.ts";
 import "../guide/updates.css";
 
 const repo = "https://github.com/yourboomax/nurza-community/releases";
 const icons = { web: Globe2, cli: SquareTerminal, vscode: CodeXml };
-const labels = { web: "Web", cli: "Terminal", vscode: "VS Code" };
+const labels = { web: "Web", cli: "NURZA CLI", vscode: "VS Code" };
+
+type Translate = (id: string, en: string) => string;
+
+function TerminalPanel({
+  model,
+  version,
+  t,
+}: {
+  model: Session;
+  version?: string;
+  t: Translate;
+}) {
+  const [choice, choose] = useState<"unix" | "windows" | "update">(() =>
+    /Windows/i.test(navigator.userAgent) ? "windows" : "unix",
+  );
+  const options = {
+    unix: "macOS / Linux",
+    windows: "Windows",
+    update: t("Perbarui", "Update"),
+  };
+  const shell = choice === "windows" ? "PowerShell" : "Terminal";
+  return (
+    <aside className="updates-cli" aria-label="NURZA CLI">
+      <div className="cli-title">
+        <SquareTerminal aria-hidden="true" size={22} />
+        <h2>
+          NURZA CLI <small>Beta</small>
+        </h2>
+        {version && <span>v{version}</span>}
+      </div>
+      <div
+        className="cli-options"
+        role="group"
+        aria-label={t("Cara memasang CLI", "CLI installation")}
+      >
+        {(["unix", "windows", "update"] as const).map((key) => (
+          <button
+            key={key}
+            type="button"
+            aria-pressed={choice === key}
+            onClick={() => choose(key)}
+          >
+            {options[key]}
+          </button>
+        ))}
+      </div>
+      <div className="cli-shell">
+        <div>
+          <span>{shell}</span>
+          <CopyButton
+            key={choice}
+            model={model}
+            text={cli[choice]}
+            label={t("Salin perintah", "Copy command")}
+          />
+        </div>
+        <code dir="ltr">{cli[choice]}</code>
+      </div>
+      <p className="cli-after">
+        {choice === "update" ? (
+          <>
+            {t(
+              "Setelah diperbarui, periksa versi dengan",
+              "After updating, check the installed version with",
+            )}{" "}
+            <code>{cli.version}</code>.
+          </>
+        ) : (
+          <>
+            {t(
+              "Buka terminal baru dan jalankan",
+              "Open a new terminal and run",
+            )}{" "}
+            <code>nurza login</code>.{" "}
+            {t(
+              "Cocokkan kode di browser, pilih Izinkan, lalu jalankan",
+              "Match the code in your browser, approve it, then run",
+            )}{" "}
+            <code>nurza chat</code>.
+          </>
+        )}
+      </p>
+      <div className="cli-base">
+        <div>
+          <h3>Base URL</h3>
+          <CopyButton
+            model={model}
+            text={cli.baseURL}
+            label={t("Salin alamat", "Copy URL")}
+          />
+        </div>
+        <code dir="ltr">{cli.baseURL}</code>
+        <p>
+          {t(
+            "CLI menggunakan alamat ini secara otomatis.",
+            "The CLI uses this address automatically.",
+          )}
+        </p>
+      </div>
+      <a className="cli-docs" href="/docs/terminal#dasar-cli">
+        <BookOpen size={17} aria-hidden="true" />
+        {t("Perintah dasar CLI", "CLI basics")}
+        <ChevronRight size={16} aria-hidden="true" />
+      </a>
+      <a
+        className="cli-docs"
+        href="https://github.com/yourboomax/nurza-community/tree/main/cli"
+        target="_blank"
+        rel="noreferrer"
+      >
+        <FileCode2 size={17} aria-hidden="true" />
+        {t("Kode sumber CLI (Rust)", "CLI source code in Rust")}
+        <ChevronRight size={16} aria-hidden="true" />
+      </a>
+    </aside>
+  );
+}
 
 export default function Updates({
   model,
@@ -31,8 +158,8 @@ export default function Updates({
   const t = (id: string, en: string) => (lang === "id" ? id : en);
   const title = t("Pembaruan NURZA", "NURZA updates");
   const description = t(
-    "Fitur baru dan perbaikan di web, terminal, dan VS Code.",
-    "New features and fixes for the web, terminal and VS Code.",
+    "Riwayat rilis web, CLI, dan VS Code.",
+    "Release notes for the web, NURZA CLI and the VS Code extension.",
   );
   const date = new Intl.DateTimeFormat(lang === "id" ? "id-ID" : "en-GB", {
     dateStyle: "long",
@@ -60,12 +187,24 @@ export default function Updates({
       .catch(() => {
         if (active) setOffline(true);
       });
-    return () => { active = false; window.clearTimeout(timer); controller.abort(); };
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+      controller.abort();
+    };
   }, [attempt]);
   const shown = entries.filter(
     (entry) => filter === "all" || entry.product === filter,
   );
   const latestCLI = entries.find((entry) => entry.product === "cli");
+  const dates = new Map<string, Update[]>();
+  for (const entry of shown) {
+    const label = date.format(new Date(entry.date));
+    const group = dates.get(label) ?? [];
+    group.push(entry);
+    dates.set(label, group);
+  }
+  const showCLI = filter === "all" || filter === "cli";
   return (
     <Reader
       model={model}
@@ -77,8 +216,14 @@ export default function Updates({
     >
       <main id="isi" tabIndex={-1} className="updates">
         <header>
-          <h1 tabIndex={-1}>{title}</h1>
-          <p>{description}</p>
+          <div>
+            <h1 tabIndex={-1}>{title}</h1>
+            <p>{description}</p>
+          </div>
+          <a href={repo} target="_blank" rel="noreferrer">
+            <History size={17} aria-hidden="true" />
+            {t("Rilis di GitHub", "GitHub releases")}
+          </a>
         </header>
         <div
           className="update-filter"
@@ -92,7 +237,11 @@ export default function Updates({
               aria-pressed={filter === product}
               onClick={() => select(product)}
             >
-              {product === "all" ? t("Semua", "All") : labels[product]}
+              {product === "all"
+                ? t("Semua", "All")
+                : product === "cli"
+                  ? "CLI"
+                  : labels[product]}
             </button>
           ))}
         </div>
@@ -107,55 +256,68 @@ export default function Updates({
             </button>
           </p>
         )}
-        <div className="update-list">
-          {shown.map((entry) => {
-            const Icon = icons[entry.product];
-            const note = entry[lang];
-            return (
-              <article key={`${entry.product}:${entry.version ?? entry.date}`}>
-                <div className="update-meta">
-                  <time dateTime={entry.date}>
-                    {date.format(new Date(entry.date))}
-                  </time>
-                  <span>
-                    <Icon size={16} aria-hidden="true" />
-                    {labels[entry.product]} {entry.version}
-                  </span>
-                </div>
-                <div className="update-content">
-                  <h2>{note.title}</h2>
-                  <p>{note.detail}</p>
-                  {entry === latestCLI && (
-                    <div className="update-command">
-                      <code>nurza update</code>
-                      <CopyButton
-                        model={model}
-                        text="nurza update"
-                        label={t("Salin perintah", "Copy command")}
-                      />
-                    </div>
-                  )}
-                  {entry.tag && (
-                    <a
-                      href={`${repo}/tag/${entry.tag}`}
-                      target="_blank"
-                      rel="noreferrer"
+        <div className={showCLI ? "updates-layout" : "updates-layout filtered"}>
+          {showCLI && (
+            <TerminalPanel model={model} version={latestCLI?.version} t={t} />
+          )}
+          <div className="update-list">
+            {Array.from(dates, ([day, notes]) => (
+              <section className="update-day" key={day}>
+                <h2>
+                  <time dateTime={notes[0].date}>{day}</time>
+                </h2>
+                {notes.map((entry) => {
+                  const Icon = icons[entry.product];
+                  const note = entry[lang];
+                  return (
+                    <article
+                      key={entry.product + ":" + (entry.version ?? entry.date)}
                     >
-                      {t("Lihat rilis", "View release")} {entry.tag}
-                      <ArrowUpRight size={16} aria-hidden="true" />
-                    </a>
-                  )}
-                </div>
-              </article>
-            );
-          })}
+                      <div className="update-meta">
+                        <Icon size={16} aria-hidden="true" />
+                        <span>
+                          {labels[entry.product]} {entry.version}
+                        </span>
+                      </div>
+                      <h3>{note.title}</h3>
+                      <p>
+                        {note.detail
+                          .split(
+                            /(\/(?:usage|folder|effort|exit|preview(?: stop)?)\b|\bnurza (?:update|lang|usage|chat|login)\b|Shift\+Tab|Ctrl\+C|index\.html|\b(?:Enter|Esc|Tab)\b|\/(?!\S))/g,
+                          )
+                          .map((part, i) =>
+                            i % 2 ? <code key={i}>{part}</code> : part,
+                          )}
+                      </p>
+                      {entry.tag && (
+                        <a
+                          href={repo + "/tag/" + entry.tag}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          {t("Lihat rilis", "View release")} {entry.tag}
+                          <ChevronRight size={16} aria-hidden="true" />
+                        </a>
+                      )}
+                    </article>
+                  );
+                })}
+              </section>
+            ))}
+          </div>
         </div>
         <footer>
-          <a href="/pasang">{language.labels.install}<ArrowUpRight size={16} aria-hidden="true"/></a>
-          <a href="/docs/terminal">{t('Panduan terminal dan VS Code','Terminal and VS Code guide')}<ArrowUpRight size={16} aria-hidden="true"/></a>
+          <a href="/pasang">
+            {language.labels.install}
+            <ChevronRight size={16} aria-hidden="true" />
+          </a>
+          <a href="/docs/terminal">
+            {t("Panduan terminal dan VS Code", "Terminal and VS Code guide")}
+            <ChevronRight size={16} aria-hidden="true" />
+          </a>
           <a href={repo} target="_blank" rel="noreferrer">
             {t("Semua rilis di GitHub", "All releases on GitHub")}
-            <ArrowUpRight size={16} aria-hidden="true" />
+            <ChevronRight size={16} aria-hidden="true" />
           </a>
         </footer>
       </main>

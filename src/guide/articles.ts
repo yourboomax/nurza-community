@@ -15,6 +15,7 @@ import {
   UserRound,
   type LucideIcon,
 } from 'lucide-react'
+import { cli } from './cli'
 import type { Language } from './language'
 import type { Example } from './Reader'
 
@@ -523,11 +524,27 @@ function content(language: Language) {
         {
           id: 'pasang', heading: t('Pasang atau perbarui CLI', 'Install or update the CLI'),
           body: t('Pilih satu perintah sesuai sistem Anda. Installer mengambil program dari rilis GitHub resmi dan memeriksa checksum. Buka terminal baru setelah pemasangan. Jika sudah terpasang, cukup gunakan perintah pembaruan.', 'Choose the command for your system. The installer downloads the official GitHub release and checks its checksum. Open a new terminal after installing. Already installed? Use the update command instead.'),
-          commands: [['macOS / Linux','curl -fsSL https://nurza.ai.id/install.sh | sh'],['Windows PowerShell','irm https://nurza.ai.id/install.ps1 | iex'],[t('Perbarui', 'Update'),'nurza update'],[t('Periksa versi', 'Check version'),'nurza --version']],
+          commands: [['macOS / Linux',cli.unix],['Windows PowerShell',cli.windows],[t('Perbarui', 'Update'),cli.update],[t('Periksa versi', 'Check version'),cli.version]],
         },
         {
           id: 'sambungkan', heading: t('Masuk dengan akun terdaftar', 'Sign in with a registered account'),
           steps: [t('Ketik nurza login. Untuk SSH gunakan nurza login --no-browser, lalu buka alamat yang muncul.', 'Run nurza login. For SSH, run nurza login --no-browser and open the address shown.'),t('Masuk atau daftar di nurza.ai.id. Cocokkan delapan karakter di browser dengan terminal sebelum memilih Izinkan. Kode berlaku lima menit. Tolak tautan dari orang lain.', 'Sign in or register at nurza.ai.id. Compare the eight characters shown in the browser and terminal before selecting Izinkan (Allow). Codes expire in five minutes. Reject links sent by others.'), t('Periksa sambungan dengan nurza status. Gunakan nurza logout atau cabut perangkat di pengaturan web. Sambungan berlaku maksimal 30 hari dan berakhir lebih awal jika sesi web berakhir.', 'Check the connection with nurza status. Run nurza logout or revoke the device in web settings. Access lasts up to 30 days or until the approving web session ends, whichever comes first.')],
+        },
+        {
+          id: 'dasar-cli', heading: t('Perintah dasar dan alamat API', 'Basic commands and API address'),
+          body: t('NURZA CLI ditulis dalam Rust. Alamat dasar API sudah diatur di dalam aplikasi. Anda cukup masuk dengan akun NURZA melalui browser. Gunakan perintah berikut di terminal. Setelah layar NURZA terbuka, ketik / untuk melihat perintah dalam sesi.', 'NURZA CLI is written in Rust. The API base URL is built in. Sign in with your NURZA account in the browser. Run these commands in your shell. Once NURZA opens, type / to see in-session commands.'),
+          items: [['Base URL', cli.baseURL], ['nurza chat', t('Mulai chat tanpa membaca folder.', 'Start a chat without reading the folder.')],['nurza', t('Buka agen dari folder proyek.', 'Open the agent from a project folder.')],['nurza usage', t('Periksa token dan batas akun.', 'Check token usage and account limits.')],['nurza --help', t('Tampilkan daftar perintah.', 'Show available commands.')]],
+        },
+        {
+          id: 'menu-cli', heading: t('Menu perintah dan pemakaian', 'Command menu and usage'),
+          body: t('Di NURZA CLI 0.6.1, ketik / lalu tekan Enter untuk membuka pemakaian akun. Panel ini tetap bisa dibuka saat agen bekerja. Gunakan panah untuk menggulir, lalu Esc untuk menutup panel. Di menu perintah, tombol panah memilih perintah dan Tab melengkapi namanya.', 'In NURZA CLI 0.6.1, type / and press Enter to open account usage, even while the agent is working. Scroll with the arrow keys and press Esc to close the panel. In the command menu, the arrow keys select a command and Tab completes its name.'),
+          commands: [[t('Di dalam NURZA', 'Inside NURZA'),'/usage'],[t('Di terminal biasa', 'In your shell'),'nurza usage']],
+        },
+        {
+          id: 'preview', heading: t('Melihat situs lokal dengan /preview', 'Preview a local site with /preview'),
+          body: t('Di NURZA CLI 0.6.1, buka agen di folder proyek yang berisi index.html. Ketik /preview dan buka alamat 127.0.0.1 beserta nomor port yang muncul. Anda bisa langsung memberi tugas berikutnya. Untuk melihat hasil edit, jalankan /preview lagi dan muat ulang browser.', 'In NURZA CLI 0.6.1, open the agent in a folder with an index.html. Type /preview and open the 127.0.0.1 address with the displayed port. You can give the agent another task right away. To see changes, run /preview again and refresh your browser.'),
+          commands: [[t('Buka atau perbarui', 'Open or refresh'),'/preview'],[t('Hentikan', 'Stop'),'/preview stop']],
+          steps: [t('Pratinjau menyajikan HTML dan aset statis hingga 64 MiB. Gunakan berkas tepercaya yang aman ditampilkan di browser. Aplikasi lain di komputer ini dapat mengaksesnya.', 'The preview serves up to 64 MiB of static HTML and web assets. Use trusted files intended for the browser. Other apps on this computer can access it.'),t('Jika agen mengusulkan server Python sederhana, periksa permintaan izin pratinjau. NURZA memilih port lain jika port tujuan sudah terpakai. Pindah proyek atau keluar dari CLI juga menghentikan pratinjau.', 'If the agent suggests a simple Python file server, review the preview permission request. NURZA picks a different port if the requested one is busy. Changing projects or exiting the CLI also stops the preview.')],
         },
         {
           id: 'proyek', heading: t('Dari chat ke folder proyek', 'From chat to a project folder'),
