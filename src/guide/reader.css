@@ -168,6 +168,11 @@
 .drawer-links { margin-top: 12px; padding-inline: 10px }
 .reader-drawer[open] { animation: drawer-appear .2s ease-out }
 @keyframes drawer-appear { from { transform: translateX(-20px); opacity: .5 } }
+@media (min-width: 881px) and (max-width: 1020px) {
+  .reader .reader-bar nav { gap: 14px; margin-left: 20px }
+  .reader .reader-actions { gap: 5px }
+  .reader-bar nav a { font-size: .82rem }
+}
 @media (max-width: 880px) {
   .reader { --bar: 62px }
   .reader-bar nav { display: none }

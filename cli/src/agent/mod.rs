@@ -2,6 +2,7 @@
 //! when needed, runs it and returns the result until the task is finished.
 pub mod bridge;
 pub mod guard;
+pub mod mcp;
 pub mod project;
 pub mod shell;
 pub mod ui;
@@ -99,7 +100,36 @@ pub enum Choice {
     Always,
     No,
 }
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Effort {
+    Low,
+    Medium,
+    High,
+}
+impl Effort {
+    pub fn parse(name: &str) -> Option<Self> {
+        match name {
+            "low" => Some(Self::Low),
+            "medium" => Some(Self::Medium),
+            "high" => Some(Self::High),
+            _ => None,
+        }
+    }
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Low => "low",
+            Self::Medium => "medium",
+            Self::High => "high",
+        }
+    }
+}
+
 pub trait Brain {
+    fn usage(&self) -> Outcome<String> {
+        Err(crate::PROTOCOL)
+    }
+    fn set_effort(&self, _: Effort) {}
+
     fn step(&self, body: Value, update: &mut dyn FnMut(&str)) -> Outcome<Reply>;
 }
 pub trait Screen {
@@ -120,6 +150,7 @@ pub struct Agent<'a> {
     pub project: Project,
     pub shell: Shell,
     pub mode: Mode,
+    pub mcp: mcp::Catalog,
     history: Vec<Value>,
     commands: HashSet<String>,
     stop: &'a AtomicBool,
@@ -128,6 +159,7 @@ pub struct Agent<'a> {
 impl<'a> Agent<'a> {
     pub fn new(project: Project, shell: Shell, mode: Mode, stop: &'a AtomicBool) -> Self {
         Self {
+            mcp: mcp::Catalog::default(),
             project,
             shell,
             mode,
@@ -220,7 +252,11 @@ impl<'a> Agent<'a> {
         }
     }
     fn think(&self, brain: &dyn Brain, screen: &mut dyn Screen) -> Outcome<Reply> {
-        let body = json!({"project":self.project.context(),"readonly":self.mode == Mode::Plan,"messages":self.history});
+        let mut body = json!({"project":self.project.context(),"readonly":self.mode == Mode::Plan,"messages":self.history});
+        let names = self.mcp.names();
+        if self.mode != Mode::Plan && !names.is_empty() {
+            body["mcp"] = json!(names);
+        }
         let mut wait = self.pause;
         for attempt in 0.. {
             let result = brain.step(body.clone(), &mut |text| screen.text(text));
@@ -298,12 +334,13 @@ impl<'a> Agent<'a> {
         let number = |name: &str, other: u64| input[name].as_u64().unwrap_or(other);
         let changes = matches!(
             call.name.as_str(),
-            "edit_file" | "write_file" | "delete_file" | "run_command"
+            "edit_file" | "write_file" | "delete_file" | "run_command" | "mcp"
         );
         if changes && self.mode == Mode::Plan {
             return Err(t!("Mode rencana hanya membaca.", "Plan mode only reads.").into());
         }
         match call.name.as_str() {
+            "mcp" => self.mcp.invoke(&input, screen, self.stop),
             "list_files" => {
                 screen.note(&t!(
                     format!(

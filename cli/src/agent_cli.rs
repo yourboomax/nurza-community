@@ -9,7 +9,7 @@ use nurza_cli::t;
 use nurza_cli::{
     CONFIRM, LOGIN, Outcome,
     agent::{
-        Agent, Brain, Choice, Mode, Reply, STOPPED, Screen,
+        Agent, Brain, Choice, Effort, Mode, Reply, STOPPED, Screen,
         bridge::{Message, Panel, VERSION, listen, pair, serve},
         project::Project,
         shell::Shell,
@@ -19,6 +19,7 @@ use nurza_cli::{
 };
 use serde_json::{Value, json};
 use std::{
+    cell::Cell,
     fs,
     io::{self, IsTerminal, Write},
     path::PathBuf,
@@ -35,6 +36,7 @@ static STOP: AtomicBool = AtomicBool::new(false);
 static WORKING: AtomicBool = AtomicBool::new(false);
 
 struct Remote {
+    effort: Cell<Effort>,
     api: Arc<Api>,
     token: String,
 }
@@ -65,7 +67,17 @@ fn watched<T: Send + 'static>(
     }
 }
 impl Brain for Remote {
-    fn step(&self, body: Value, update: &mut dyn FnMut(&str)) -> Outcome<Reply> {
+    fn set_effort(&self, level: Effort) {
+        self.effort.set(level);
+    }
+    fn usage(&self) -> Outcome<String> {
+        self.api.usage(&self.token)
+    }
+    fn step(&self, mut body: Value, update: &mut dyn FnMut(&str)) -> Outcome<Reply> {
+        // Klien lama dan server lama sama-sama memakai medium untuk agen.
+        if self.effort.get() != Effort::Medium {
+            body["effort"] = self.effort.get().name().into();
+        }
         let (api, token) = (self.api.clone(), self.token.clone());
         watched(move |show| api.step(&token, body, show), update)
     }
@@ -117,7 +129,7 @@ fn bridge() -> Outcome<()> {
     signals(t!("Menghentikan.", "Stopping."))?;
     report(
         &mut Panel::new(io::stdout(), listen(io::stdin(), &STOP)),
-        attached,
+        |panel| attached(panel, None),
     )
 }
 /// Tell the other side why the work ended.
@@ -151,7 +163,7 @@ fn panel_token<W: Write>(api: &Api, panel: &mut Panel<W>) -> Outcome<Option<Stri
     })?;
     Ok(Some(token))
 }
-fn attached<W: Write>(panel: &mut Panel<W>) -> Outcome<()> {
+fn attached<W: Write>(panel: &mut Panel<W>, selected: Option<PathBuf>) -> Outcome<()> {
     fn refuse<W: Write>(panel: &mut Panel<W>, error: String) -> &'static str {
         panel.emit(json!({"type":"note","text":error}));
         t!(
@@ -165,7 +177,8 @@ fn attached<W: Write>(panel: &mut Panel<W>) -> Outcome<()> {
             "The working folder is not available."
         )
     })?;
-    let project = Project::open(&folder, &home()?).map_err(|e| refuse(panel, e))?;
+    let project = Project::open(selected.as_deref().unwrap_or(&folder), &home()?)
+        .map_err(|e| refuse(panel, e))?;
     let api = Arc::new(Api::new()?);
     let Some(token) = panel_token(&api, panel)? else {
         return Ok(());
@@ -173,8 +186,13 @@ fn attached<W: Write>(panel: &mut Panel<W>) -> Outcome<()> {
     trust(&project, false, panel)?;
     let shell = Shell::new(&project.root, &home()?).map_err(|e| refuse(panel, e))?;
     project.tidy();
-    let brain = Remote { api, token };
+    let brain = Remote {
+        api,
+        token,
+        effort: Cell::new(Effort::Medium),
+    };
     let mut agent = Agent::new(project, shell, Mode::Ask, &STOP);
+    agent.mcp = nurza_cli::agent::mcp::Catalog::load(&agent.project.root);
     serve(&mut agent, &brain, panel, &STOP, &WORKING)
 }
 /// Questions without a project. Each one is a new temporary conversation.
@@ -183,18 +201,22 @@ fn questions<W: Write>(panel: &mut Panel<W>) -> Outcome<()> {
     let Some(token) = panel_token(&api, panel)? else {
         return Ok(());
     };
+    let mut effort = Effort::Low;
     panel.emit(json!({"type":"ready","version":VERSION,"mode":"chat"}));
     loop {
         match panel.wait() {
             Message::Close => return Ok(()),
+            Message::Usage => panel.usage(api.usage(&token)),
+            Message::Effort(level) => effort = level,
             Message::Task(text) => {
                 panel.begin(&STOP);
                 WORKING.store(true, Ordering::SeqCst);
                 let result = prompt(&text, None).and_then(|question| {
                     let (api, token) = (api.clone(), token.clone());
-                    watched(move |show| api.ask(&token, &question, show), &mut |text| {
-                        panel.text(text)
-                    })
+                    watched(
+                        move |show| api.ask_with_effort(&token, &question, effort, show),
+                        &mut |text| panel.text(text),
+                    )
                 });
                 WORKING.store(false, Ordering::SeqCst);
                 panel.text_end();
@@ -219,15 +241,26 @@ fn full_screen(start: Mode, task: String, project: bool) -> Outcome<()> {
             "The working folder is not available."
         )
     })?;
-    let (control, inbox) = pair(&STOP);
-    crate::tui::run(control, start, task, &folder, project, move |events| {
-        let mut panel = Panel::new(events, inbox);
-        let _ = if project {
-            report(&mut panel, attached)
-        } else {
-            report(&mut panel, questions)
-        };
-    })
+    let (mut folder, mut project, mut mode, mut task) = (folder, project, start, task);
+    loop {
+        STOP.store(false, Ordering::SeqCst);
+        let (control, inbox) = pair(&STOP);
+        let selected = folder.clone();
+        let next = crate::tui::run(control, mode, task, &folder, project, move |events| {
+            let mut panel = Panel::new(events, inbox);
+            let _ = if project {
+                report(&mut panel, |panel| attached(panel, Some(selected)))
+            } else {
+                report(&mut panel, questions)
+            };
+        })?;
+        let Some(next) = next else { return Ok(()) };
+        // Jangan bawa izin otomatis atau percakapan ke proyek lain.
+        folder = next;
+        project = true;
+        mode = Mode::Ask;
+        task = String::new();
+    }
 }
 pub fn chat() -> Outcome<()> {
     full_screen(Mode::Ask, String::new(), false)
@@ -293,8 +326,13 @@ pub fn agent(args: &[String]) -> Outcome<()> {
         "\nStopping. Press Enter if a question is open, or Ctrl+C again to leave."
     ))?;
     project.tidy();
-    let brain = Remote { api, token };
+    let brain = Remote {
+        api,
+        token,
+        effort: Cell::new(Effort::Medium),
+    };
     let mut agent = Agent::new(project, shell, mode, &STOP);
+    agent.mcp = nurza_cli::agent::mcp::Catalog::load(&agent.project.root);
     if !task.trim().is_empty() {
         let result = work(&mut agent, &task, &brain, &mut screen);
         finish(&agent, &screen);
@@ -313,6 +351,21 @@ pub fn agent(args: &[String]) -> Outcome<()> {
         match line.trim() {
             "" => {}
             "/exit" | "/keluar" => break,
+            "/mcp" => println!("{}", agent.mcp.status()),
+            "/usage" => println!(
+                "{}",
+                brain
+                    .usage()
+                    .unwrap_or_else(|e| nurza_cli::lang::tr(e).into())
+            ),
+            "/effort" => println!("Effort: {}", brain.effort.get().name()),
+            cmd if cmd.starts_with("/effort ") => match Effort::parse(cmd[8..].trim()) {
+                Some(level) => {
+                    brain.set_effort(level);
+                    println!("Effort: {}", level.name());
+                }
+                None => println!("/effort low | medium | high"),
+            },
             "/bantuan" | "/help" => println!("{help}"),
             "/baru" | "/new" => {
                 agent.forget();
@@ -332,7 +385,7 @@ pub fn agent(args: &[String]) -> Outcome<()> {
                 };
                 println!("Mode {}", screen.mode(agent.mode))
             }
-            other if other.starts_with('/') && !other.contains(' ') => println!("{help}"),
+            other if other.starts_with('/') => println!("{help}"),
             task => match work(&mut agent, task, &brain, &mut screen) {
                 Err(LOGIN) => {
                     finish(&agent, &screen);

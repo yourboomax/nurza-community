@@ -65,6 +65,23 @@ Over SSH, open the address shown on any device. `nurza login --no-browser` never
 
 The sign-in is stored in the macOS Keychain, Windows Credential Manager, or on Linux in `~/.nurza/credentials`, readable only by your user.
 
+## Local commands and account usage
+
+- `/folder ~/work/shop` opens one project from chat or a different project. Use a path without shell quotes, including for spaces. The agent starts fresh in ask mode. A new folder needs approval before its contents are read. Your home directory and drive roots cannot be projects.
+- `/usage` or `nurza usage` reads the signed-in account’s totals today and over 30 calendar days (Jakarta time), agent step limits and reset times. The limits are 300 steps in one hour and 1,200 in 24 hours per account. Each window starts at its first step. Reported tokens, estimates and requests without token data are separate. You and authorized administrators can see account aggregates, not prompts or file names in the report. [Usage on the web](https://nurza.ai.id/settings/usage). A single task may use many steps; these numbers are not a bill. Historical data starts when the service enables accounting.
+- `/effort low`, `/effort medium`, `/effort high` select the requested reasoning level for subsequent turns in the current session. Model support varies. This never changes file or command permissions.
+- `/status` and `/permissions` show the current mode, folder, and command restrictions. `/mcp` shows the local configuration, not a list of running processes.
+
+## Optional local MCP tools
+
+The agent supports local stdio MCP tools. Only add servers you trust to `~/.nurza/mcp.json` yourself. For example, replace the path below with an installed standalone program outside the project:
+
+```json
+{"mcpServers":{"docs":{"command":"/absolute/path/to/docs-server","args":[]}}}
+```
+
+Restart the agent to reload the file. Each discovery or call asks first, even in automatic mode. Plan mode cannot run an MCP server. A server runs as your user, outside the command sandbox, in an empty temporary directory with a minimal environment. Configured aliases, tool schemas and filtered text results can reach the model. Do not include secrets in names or arguments. This preview does not support remote HTTP servers, OAuth, persistent sessions, resources or prompts.
+
 ## Let the agent work on a project
 
 ```sh

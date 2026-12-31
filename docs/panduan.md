@@ -82,9 +82,35 @@ Wilayah Indonesia memakai bahasa Indonesia. Wilayah lain memakai bahasa Inggris.
 
 ### Agen di proyek
 
-Buka folder proyek lalu jalankan `nurza agent`. Tulis tugasnya, periksa perbedaan yang ditampilkan, lalu jawab `y` untuk menerapkan. `nurza agent --auto "tugas"` mengedit dan menguji tanpa bertanya. Di macOS, perintahnya berjalan di salinan sementara tanpa internet. `nurza agent --plan` hanya membaca dan menyusun rencana.
+Buka folder proyek lalu jalankan `nurza agent`. Tulis tugasnya, periksa perbedaan yang ditampilkan, lalu pilih **Izinkan** dengan panah dan Enter untuk menerapkan. `nurza agent --auto "tugas"` mengedit dan menguji tanpa bertanya. Di macOS, perintahnya berjalan di salinan sementara tanpa internet. `nurza agent --plan` hanya membaca dan menyusun rencana.
 
 `nurza undo` mengembalikan perubahan sesi terakhir. Simpan pekerjaan di Git lebih dulu, karena berkas besar dan berkas yang diabaikan Git tidak ikut dipulihkan. Agen mengirim bagian kode yang dibacanya ke layanan NURZA dan penyedia modelnya. Berkas `.env` dan kunci dilewati, tetapi penyaring tidak sempurna. Pakai hanya untuk kode yang boleh dibagikan. [Batas akses lengkap](../cli/README.md#what-it-can-access).
+
+### Perintah sesi dan penggunaan akun
+
+Mulai dari versi 0.6.0, ketik `/folder ~/Projects/shop` di layar penuh atau `/folder C:\Projects\shop` di Windows. Ganti jalur dengan direktori proyek tanpa tanda kutip. Sesi baru dimulai dalam mode tanya dulu, tanpa membawa percakapan dan izin otomatis sebelumnya. Di folder pengguna, `nurza` membuka chat saja. Untuk terminal lama jalankan `cd` ke proyek, lalu `nurza`.
+
+| Perintah | Kegunaan |
+| --- | --- |
+| `/status` dan `/permissions` | Lihat versi, folder, mode, effort dan batas perintah. |
+| `/usage` atau `nurza usage` dari shell | Lihat langkah terpakai, sisa, waktu reset dan token akun. |
+| `/effort low`, `/effort medium`, `/effort high` | Minta penalaran ringan, sedang atau mendalam untuk giliran berikutnya. Chat mulai dari low, agen dari medium. Dukungan model bervariasi. Tidak menambah izin. |
+| `/rencana`, `/tanya`, `/edit`, `/auto` | Hanya baca, minta izin, terapkan edit otomatis, atau jalankan juga perintah dalam sandbox macOS. Di Windows dan Linux setiap perintah tetap perlu izin. |
+| `/baru`, `/salin`, `/undo`, `/exit` | Bersihkan percakapan, tampilkan untuk disalin, pulihkan sesi terakhir, atau keluar. |
+
+Buka [Pengaturan → Penggunaan](https://nurza.ai.id/settings/usage). Batas agen adalah 300 permintaan per jam dan 1.200 per 24 jam per akun, bukan jumlah percakapan. Setiap periode dimulai dari permintaan pertama setelah reset. Satu tugas bisa memerlukan beberapa langkah. Ringkasan harian mencakup hari ini dan 29 hari sebelumnya (WIB), mulai sejak fitur diaktifkan. Token yang dilaporkan, estimasi, dan permintaan tanpa laporan dipisahkan. Ini bukan tagihan. Pemilik dan pengelola berwenang bisa melihat ringkasan, tanpa isi percakapan, kode, atau nama berkas.
+
+### Alat MCP lokal
+
+Opsional: buat `~/.nurza/mcp.json` di direktori pengguna, bukan di proyek. Ganti jalur contoh dengan program stdio yang tepercaya dan terpasang di luar proyek. Di Windows, gunakan jalur lengkap seperti `C:\\Tools\\docs.exe` dalam string JSON.
+
+```json
+{"mcpServers":{"docs":{"command":"/absolute/path/to/docs-server","args":[]}}}
+```
+
+Buka ulang agen lalu ketik `/mcp`. Nama yang terlihat adalah konfigurasi, bukan proses aktif. Setiap pencarian dan panggilan alat meminta izin, juga di `/auto`. Mode rencana tidak menjalankan MCP. Program berjalan di luar sandbox dengan akses akun sistem Anda. Nama server, skema alat dan hasil teks dapat dikirim ke model. Jangan masukkan kredensial. Belum mendukung HTTP jarak jauh, OAuth, sesi persisten, resource atau prompt MCP.
+
+Lihat [panduan interaktif](https://nurza.ai.id/docs/terminal) dan [catatan pembaruan](https://nurza.ai.id/pembaruan). Jika perintah tidak ditemukan, buka terminal baru, jalankan `nurza --version`, lalu `nurza update` bila perlu.
 
 ## Melaporkan masalah
 

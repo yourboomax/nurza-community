@@ -4,7 +4,7 @@ use super::{
     input::Input,
     text::{ACCENT, BAD, GOOD, WARN, bold, dim, markdown, plain, width, wrap},
 };
-use nurza_cli::agent::{Choice, Mode, bridge::Message};
+use nurza_cli::agent::{Choice, Effort, Mode, bridge::Message};
 use nurza_cli::t;
 use ratatui::{
     Frame,
@@ -22,7 +22,13 @@ const SPIN: [&str; 6] = ["·", "✢", "✳", "✶", "✳", "✢"];
 /// Keys pressed before a question could be read must not answer it.
 const READ: Duration = Duration::from_millis(350);
 const MODES: [Mode; 4] = [Mode::Ask, Mode::Edit, Mode::Auto, Mode::Plan];
-const COMMANDS: [(&str, &str); 9] = [
+const COMMANDS: [(&str, &str); 15] = [
+    ("/usage", "Pemakaian akun, jatah langkah dan reset"),
+    ("/effort", "Tingkat penalaran: low, medium, high"),
+    ("/status", "Versi, sesi, folder dan mode"),
+    ("/folder", "Pilih folder proyek di perangkat ini"),
+    ("/permissions", "Periksa akses dan persetujuan"),
+    ("/mcp", "Status koneksi MCP"),
     ("/auto", "Kerja sendiri, perintah di salinan uji"),
     ("/edit", "Edit otomatis, perintah ditanya"),
     ("/tanya", "Tanya sebelum mengubah atau menjalankan"),
@@ -34,7 +40,13 @@ const COMMANDS: [(&str, &str); 9] = [
     ("/exit", "Keluar"),
 ];
 
-const EN_COMMANDS: [(&str, &str); 9] = [
+const EN_COMMANDS: [(&str, &str); 15] = [
+    ("/usage", "Account usage, step limits and resets"),
+    ("/effort", "Reasoning effort: low, medium, high"),
+    ("/status", "Version, session, folder and mode"),
+    ("/folder", "Select a local project folder"),
+    ("/permissions", "Check access and approvals"),
+    ("/mcp", "MCP connection status"),
     ("/auto", "Edit automatically and run sandboxed commands"),
     ("/edit", "Edit automatically, ask before commands"),
     ("/ask", "Ask before edits and commands"),
@@ -94,10 +106,12 @@ pub enum Action {
     Browser(String),
     /// Leave the full screen until Enter, so the text can be selected.
     Copy(String),
+    Folder(String),
     Quit,
 }
 pub struct App {
     folder: String,
+    effort: Effort,
     project: bool,
     mode: Mode,
     sandbox: bool,
@@ -141,6 +155,7 @@ impl App {
     pub fn new(folder: String, project: bool, mode: Mode, task: String) -> Self {
         Self {
             folder,
+            effort: if project { Effort::Medium } else { Effort::Low },
             project,
             mode,
             sandbox: false,
@@ -304,6 +319,16 @@ impl App {
                     since: Instant::now(),
                 });
                 self.scroll = 0;
+            }
+            "usage" => {
+                self.busy = None;
+                let message = text(&event["text"]);
+                self.add(if event["failed"] == true {
+                    Item::Problem(message)
+                } else {
+                    Item::Answer(message)
+                });
+                return self.next();
             }
             "mode" => {}
             "done" => {
@@ -501,7 +526,19 @@ impl App {
             self.project
                 || matches!(
                     name,
-                    "/baru" | "/salin" | "/bantuan" | "/exit" | "/new" | "/copy" | "/help"
+                    "/baru"
+                        | "/salin"
+                        | "/bantuan"
+                        | "/exit"
+                        | "/new"
+                        | "/copy"
+                        | "/help"
+                        | "/usage"
+                        | "/effort"
+                        | "/status"
+                        | "/folder"
+                        | "/permissions"
+                        | "/mcp"
                 )
         };
         t!(COMMANDS, EN_COMMANDS)
@@ -583,7 +620,31 @@ impl App {
         if value.trim().is_empty() {
             return vec![];
         }
-        if value.starts_with('/') && !value.trim().contains([' ', '\n']) {
+        if let Some((name, arg)) = value.trim().split_once(' ')
+            && matches!(name, "/folder" | "/effort")
+        {
+            if self.busy.is_some() || !matches!(self.stage, Stage::Ready) {
+                self.tell(t!("Tunggu hingga siap.", "Wait until ready."));
+                return vec![];
+            }
+            if name == "/folder" {
+                if arg.chars().any(char::is_control) {
+                    self.tell(t!("Jalur tidak valid.", "Invalid path."));
+                    return vec![];
+                }
+                self.input.clear();
+                return vec![Action::Folder(arg.trim().into())];
+            }
+            if let Some(level) = Effort::parse(arg.trim()) {
+                self.input.clear();
+                self.effort = level;
+                self.add(Item::Note(format!("Effort: {}", level.name())));
+                return vec![Action::Send(Message::Effort(level))];
+            }
+            self.tell("/effort low | medium | high");
+            return vec![];
+        }
+        if value.trim_start().starts_with('/') {
             if let Some((name, _)) = COMMANDS.into_iter().chain(EN_COMMANDS).find(|(n, _)| {
                 *n == value
                     && (self.project
@@ -653,6 +714,60 @@ impl App {
         };
         match name {
             "/exit" => return vec![Action::Quit],
+            "/status" | "/permissions" => {
+                let access = if self.project {
+                    label(self.mode).0
+                } else {
+                    t!(
+                        "Chat tanpa akses berkas. Gunakan /folder untuk memilih proyek.",
+                        "Chat has no file access. Use /folder to select a project."
+                    )
+                };
+                let folder = if self.project {
+                    self.folder.as_str()
+                } else {
+                    "—"
+                };
+                let sandbox = if self.project && self.sandbox {
+                    t!("salinan uji", "test copy")
+                } else if self.project {
+                    t!("izin tiap perintah", "ask for each command")
+                } else {
+                    "—"
+                };
+                self.add(Item::Note(format!("NURZA {} · {}\nFolder: {folder}\nMode: {access}\nEffort: {} · Sandbox: {sandbox}",env!("CARGO_PKG_VERSION"),if matches!(self.stage,Stage::Ready){t!("terhubung","connected")}else{t!("menunggu","waiting")},self.effort.name())));
+                self.scroll = 0;
+            }
+            "/mcp" if !self.project => self.add(Item::Note(
+                t!(
+                    "MCP hanya di agen. Gunakan /folder jalur-proyek.",
+                    "MCP is available in agent mode. Use /folder path-to-project."
+                )
+                .into(),
+            )),
+            "/mcp" if self.busy.is_none() && matches!(self.stage, Stage::Ready) => {
+                return vec![Action::Send(Message::Mcp)];
+            }
+            "/usage" if self.busy.is_none() && matches!(self.stage, Stage::Ready) => {
+                self.scroll = 0;
+                self.busy = Some(Instant::now());
+                self.doing = t!("Memuat pemakaian", "Loading usage");
+                return vec![Action::Send(Message::Usage)];
+            }
+            "/effort" => {
+                self.add(Item::Note(format!(
+                    "Effort: {} · /effort low | medium | high",
+                    self.effort.name()
+                )));
+                self.input.set("/effort ");
+            }
+            "/folder" if self.busy.is_none() => {
+                self.input.set("/folder ");
+                self.tell(t!(
+                    "Tulis jalur folder, lalu Enter.",
+                    "Enter the folder path, then press Enter."
+                ));
+            }
             "/bantuan" => {
                 self.add(Item::Help);
                 self.scroll = 0;
@@ -714,7 +829,7 @@ impl App {
         {
             self.flash = None;
         }
-        let lower = self.lower(room);
+        let lower = self.lower(room, area.height as usize);
         // Keep some of the conversation visible, whatever is being asked.
         let height = (lower.lines.len() as u16).min(area.height.saturating_sub(4).max(1));
         let writing = matches!(self.stage, Stage::Start | Stage::Ready) && self.question.is_none();
@@ -863,8 +978,8 @@ impl App {
                         "This is not a project folder, so NURZA reads no files"
                     ),
                     t!(
-                        "Untuk agen: /exit, cd ke folder proyek, lalu nurza",
-                        "For the agent: /exit, cd to a project folder, then nurza"
+                        "Untuk membaca kode: /folder jalur-proyek",
+                        "To read files: /folder path-to-project"
                     ),
                     t!(
                         "Setiap pertanyaan berdiri sendiri",
@@ -886,7 +1001,7 @@ impl App {
         lines
     }
     /// What sits between the conversation and the text field.
-    fn lower(&self, room: usize) -> Text<'static> {
+    fn lower(&self, room: usize, height: usize) -> Text<'static> {
         let mut lines: Vec<Line> = Vec::new();
         let raw = Span::raw("  ");
         if let Some(q) = &self.question {
@@ -1002,8 +1117,11 @@ impl App {
             );
         }
         let menu = self.matches();
-        for (i, (name, about)) in menu.iter().enumerate() {
-            let on = i == self.menu.min(menu.len() - 1);
+        let selected = self.menu.min(menu.len().saturating_sub(1));
+        let visible = height.saturating_sub(7 + lines.len()).max(1);
+        let offset = (selected + 1).saturating_sub(visible);
+        for (i, (name, about)) in menu.iter().enumerate().skip(offset).take(visible) {
+            let on = i == selected;
             let style = if on {
                 Style::new().fg(ACCENT).add_modifier(Modifier::BOLD)
             } else {
@@ -1051,6 +1169,7 @@ impl App {
         } else {
             spans.push(Span::styled(t!("tanya jawab", "questions"), dim()));
         }
+        right.push_str(&format!("effort {} · ", self.effort.name()));
         right.push_str(t!("/ perintah  ", "/ commands  "));
         let used: usize = spans.iter().map(|s| width(&s.content)).sum();
         let gap = (area.width as usize).saturating_sub(used + width(&right));

@@ -191,6 +191,8 @@ fn commands_menu_and_editing() {
     let mut a = app(true);
     all(&mut a, &[ready()]);
     write(&mut a, "/");
+    assert!(screen(&mut a, 80, 30).contains("/usage"));
+    press(&mut a, KeyCode::Up);
     assert!(screen(&mut a, 80, 30).contains("/undo"));
     write(&mut a, "au");
     assert_eq!(
@@ -416,4 +418,60 @@ fn terminal_opens_resizes_accepts_enter_and_exits() {
     assert!(child.wait().unwrap().success());
     #[cfg(unix)]
     assert!(data.windows(8).any(|w| w == b"\x1b[?1049l"));
+}
+
+#[test]
+fn slash_commands_are_local_and_do_not_leak_paths_or_change_permissions() {
+    use nurza_cli::agent::Effort;
+    for project in [false, true] {
+        let mut a = app(project);
+        all(&mut a, &[ready()]);
+        write(&mut a, "/status");
+        assert!(press(&mut a, KeyCode::Enter).is_empty());
+        let info = screen(&mut a, 100, 30);
+        assert!(info.contains(if project {
+            "tanya dulu"
+        } else {
+            "Chat tanpa akses berkas"
+        }));
+        write(&mut a, "/effort high");
+        assert_eq!(
+            press(&mut a, KeyCode::Enter),
+            [Action::Send(Message::Effort(Effort::High))]
+        );
+        write(&mut a, "/usage");
+        assert_eq!(
+            press(&mut a, KeyCode::Enter),
+            [Action::Send(Message::Usage)]
+        );
+        all(&mut a, &[json!({"type":"usage","text":"Sisa 299"})]);
+        assert!(screen(&mut a, 100, 28).contains("Sisa 299"));
+        write(&mut a, "/folder ~/Contoh Toko");
+        assert_eq!(
+            press(&mut a, KeyCode::Enter),
+            [Action::Folder("~/Contoh Toko".into())]
+        );
+        write(&mut a, "/effort max");
+        assert!(press(&mut a, KeyCode::Enter).is_empty());
+        assert_eq!(a.input.value(), "/effort max");
+        a.input.clear();
+        write(&mut a, "/folder\nsecret");
+        assert!(press(&mut a, KeyCode::Enter).is_empty());
+    }
+}
+
+#[test]
+fn selecting_a_folder_rejects_home_private_paths_and_files() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap();
+    std::fs::create_dir(root.join("sample")).unwrap();
+    std::fs::create_dir(root.join(".ssh")).unwrap();
+    std::fs::write(root.join("a.txt"), "example").unwrap();
+    assert_eq!(
+        super::project_folder("sample", &root).unwrap(),
+        root.join("sample")
+    );
+    for name in ["~/", ".ssh", "a.txt", "missing", ""] {
+        assert!(super::project_folder(name, &root).is_err());
+    }
 }

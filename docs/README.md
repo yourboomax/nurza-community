@@ -14,6 +14,10 @@ Open **Guides** (`/docs`) to browse topics. Select the search button or press Ct
 
 [Home on a phone](assets/beranda-ponsel.png) · [Guides on desktop](assets/panduan.png)
 
+## Terminal, usage and MCP
+
+Read the [complete terminal reference](../cli/README.md) or [interactive web guide](https://nurza.ai.id/docs/terminal). In full-screen chat, select a project with `/folder ~/work/shop`. Check permissions with `/permissions`, then use `/usage` and `/effort medium` separately. Account usage is also in [Settings](https://nurza.ai.id/settings/usage). Local MCP tool calls need individual approval. See [release history](https://nurza.ai.id/pembaruan) for supported versions.
+
 ## Find the project
 
 Choose **Pengaturan → NURZA Community** to open the [public repository](https://github.com/yourboomax/nurza-community) in a new tab. The link includes no chat content. Keep personal information out of public issues and pull requests.

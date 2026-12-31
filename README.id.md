@@ -19,6 +19,8 @@
 
 **Kembangkan fitur langsung di sini.** Kode [web React dan TypeScript](src/App.tsx), [desktop Rust](desktop/src-tauri/src/main.rs), [CLI Rust](cli/src/main.rs), serta [ekstensi VS Code TypeScript](extensions/vscode/src/extension.ts) berada di repo ini. Buat fork, lalu ajukan [pull request](docs/kontribusi.md) ke `main` di NURZA Community.
 
+[Panduan terminal dan VS Code](https://nurza.ai.id/docs/terminal) · [Pembaruan](https://nurza.ai.id/pembaruan) · [Penggunaan akun](https://nurza.ai.id/settings/usage) · [MCP dan izin](docs/panduan.md#alat-mcp-lokal)
+
 ## Pilih aplikasi
 
 | Aplikasi | Kegunaan | Mulai |

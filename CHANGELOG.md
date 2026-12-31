@@ -4,6 +4,9 @@
 
 ### Client previews
 
+- CLI 0.6.0: switch folders from full-screen chat, check account usage and permissions, select reasoning effort, and approve optional local MCP tools. See [the guide](https://nurza.ai.id/docs/terminal).
+- [Updates](https://nurza.ai.id/pembaruan) collects public web changes and stable releases in English and Indonesian.
+
 - CLI 0.5.0 adds a full-screen agent and chat, a plain fallback and Indonesian or English based on your region. Use `nurza lang` to check.
 
 - CLI 0.4.2 keeps Enter and Ctrl+C working in a terminal that another program left in raw mode.

@@ -97,6 +97,7 @@ export function Workspace({model:m,modal,embed=false,en=false}:Common&{embed?:bo
        <button title={tr('Lainnya','More')} aria-label={tr('Lainnya','More')} aria-expanded={menu?.kind==='more-tools'} onClick={()=>drop(menu?.kind==='more-tools'?null:{kind:'more-tools'})}><Grid2X2/><span>{tr('Lainnya','More')}</span></button>
        {menu?.kind==='more-tools'&&<div className="popup">
           <button onClick={()=>{drawer(false);drop({kind:'mode'})}}>{tr('Pilih mode chat','Choose chat mode')}</button>
+          <a href="/pembaruan" target={m.data.files.length?'_blank':undefined} rel="noreferrer" onClick={()=>drop(null)}>{tr('Pembaruan','Updates')}</a>
           <a href="/docs" target={m.data.files.length?'_blank':undefined} rel="noreferrer" onClick={()=>drop(null)}>{tr('Bantuan','Help')}</a>
           <button onClick={()=>overlay('shortcuts')}>{tr('Pintasan keyboard','Keyboard shortcuts')}</button>
           <button onClick={()=>overlay('settings')}>{tr('Pengaturan','Settings')}</button>

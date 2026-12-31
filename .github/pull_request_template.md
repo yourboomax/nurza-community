@@ -2,6 +2,10 @@
 
 What does this change let someone do? Link a related issue if there is one.
 
+## Public updates
+
+For user-facing web changes add a dated Indonesian and English entry to `src/guide/updates.ts`. For versioned releases include both summaries in the [release notes](../docs/updates.md). If no user-visible behavior changed, explain why no entry is needed.
+
 ## Evidence
 
 | Case | Before | After | How to verify |

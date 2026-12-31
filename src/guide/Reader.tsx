@@ -106,6 +106,7 @@ export function Reader({
     ['/fitur', labels.features],
     ['/#cerita', labels.story],
     ['/docs', labels.guides],
+    ['/pembaruan', labels.updates],
     ['/#kampus', labels.about],
   ].map(([href, name]) => (
     <a

@@ -3,6 +3,7 @@ mod api;
 mod screen;
 mod store;
 mod tui;
+mod usage;
 use api::{Api, Link};
 use nurza_cli::{CANCEL, OUTPUT, lang, t};
 use nurza_cli::{CONFIRM, LOGIN, Outcome, SIZE, keys, prompt};
@@ -35,6 +36,7 @@ Inisiatif UNH IT Center, Universitas Nurdin Hamzah
   nurza edit                 Ubah kode yang disorot di VS Code
 
   nurza login                Masuk lewat browser (--no-browser untuk SSH)
+  nurza usage                Pemakaian, token dan batas langkah akun
   nurza status               Periksa sambungan
   nurza logout               Keluar dan cabut akses perangkat ini
   nurza update               Pasang versi terbaru
@@ -63,6 +65,7 @@ UNH IT Center initiative, Universitas Nurdin Hamzah
   nurza ask --preview "…"    Preview without sending
   nurza edit                 Edit a selection in VS Code
   nurza login                Sign in via browser (--no-browser for SSH)
+  nurza usage                Account usage, tokens and step limits
   nurza status               Check your connection
   nurza logout               Sign out and revoke access
   nurza update               Install the latest version
@@ -408,6 +411,21 @@ fn chat(plain: bool) -> Outcome<()> {
         if s.trim().is_empty() {
             continue;
         }
+        if s.trim().starts_with('/') {
+            match s.trim() {
+                "/usage" => {
+                    let api = Api::new()?;
+                    let token = store::load()?.ok_or(LOGIN)?;
+                    println!("{}", api.usage(&token)?);
+                }
+                "/status" => status()?,
+                _ => tell(t!(
+                    "Mode teks: /usage, /status, /exit. Jalankan nurza untuk menu lengkap.",
+                    "Plain chat: /usage, /status, /exit. Run nurza for the full menu."
+                )),
+            }
+            continue;
+        }
         match prompt(s.trim(), None).and_then(|q| send(&q)) {
             Err(err) if err == LOGIN => return Err(err),
             Err(err) => tell(lang::tr(err)),
@@ -469,6 +487,12 @@ fn run() -> Outcome<()> {
                 "Use 'nurza login' or 'nurza login --no-browser'."
             )),
         },
+        Some("usage") if rest.is_empty() => {
+            let api = Api::new()?;
+            let token = store::load()?.ok_or(LOGIN)?;
+            println!("{}", api.usage(&token)?);
+            Ok(())
+        }
         Some("status") if rest.is_empty() => status(),
         Some("logout") if rest.is_empty() => logout(),
         Some("update") if rest.is_empty() => update(),

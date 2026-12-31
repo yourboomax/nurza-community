@@ -21,6 +21,8 @@
 
 **Build here.** This is the home of the [React and TypeScript web app](src/App.tsx), [Rust desktop client](desktop/src-tauri/src/main.rs), [Rust CLI](cli/src/main.rs), and [TypeScript VS Code extension](extensions/vscode/src/extension.ts). Fork this repository and send your [pull request](CONTRIBUTING.md) directly to `main`.
 
+[Terminal and VS Code guide](https://nurza.ai.id/docs/terminal) · [Updates](https://nurza.ai.id/pembaruan) · [Account usage](https://nurza.ai.id/settings/usage) · [MCP and permissions](cli/README.md#optional-local-mcp-tools)
+
 ## Choose a client
 
 | Client | What you can do | Where to start |

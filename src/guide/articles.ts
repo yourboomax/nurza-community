@@ -11,6 +11,7 @@ import {
   PenLine,
   ShieldCheck,
   SlidersHorizontal,
+  SquareTerminal,
   UserRound,
   type LucideIcon,
 } from 'lucide-react'
@@ -25,6 +26,7 @@ export type Section = {
   items?: [string, string][]
   example?: Example
   related?: string[]
+  commands?: [string, string][]
 }
 
 export type Guide = {
@@ -508,6 +510,60 @@ function content(language: Language) {
               'If a claim lacks support, select the flag below the reply. Explain what needs correcting. Review any excerpt before sending the report.',
             ),
           ],
+        },
+      ],
+    },
+    {
+      path: '/docs/terminal',
+      group: practice,
+      title: t('Terminal dan VS Code', 'Terminal and VS Code'),
+      icon: SquareTerminal,
+      lead: t('Mulai dengan satu folder dan satu tugas. NURZA bisa membaca kode proyek, mengusulkan perubahan, dan menjalankan tes. Gunakan hanya proyek yang boleh Anda bagikan.', 'Start with one folder and one task. NURZA can read project code, propose edits and run tests. Use only projects you are allowed to share.'),
+      sections: [
+        {
+          id: 'pasang', heading: t('Pasang atau perbarui CLI', 'Install or update the CLI'),
+          body: t('Pilih satu perintah sesuai sistem Anda. Installer mengambil program dari rilis GitHub resmi dan memeriksa checksum. Buka terminal baru setelah pemasangan. Jika sudah terpasang, cukup gunakan perintah pembaruan.', 'Choose the command for your system. The installer downloads the official GitHub release and checks its checksum. Open a new terminal after installing. Already installed? Use the update command instead.'),
+          commands: [['macOS / Linux','curl -fsSL https://nurza.ai.id/install.sh | sh'],['Windows PowerShell','irm https://nurza.ai.id/install.ps1 | iex'],[t('Perbarui', 'Update'),'nurza update'],[t('Periksa versi', 'Check version'),'nurza --version']],
+        },
+        {
+          id: 'sambungkan', heading: t('Masuk dengan akun terdaftar', 'Sign in with a registered account'),
+          steps: [t('Ketik nurza login. Untuk SSH gunakan nurza login --no-browser, lalu buka alamat yang muncul.', 'Run nurza login. For SSH, run nurza login --no-browser and open the address shown.'),t('Masuk atau daftar di nurza.ai.id. Cocokkan delapan karakter di browser dengan terminal sebelum memilih Izinkan. Kode berlaku lima menit. Tolak tautan dari orang lain.', 'Sign in or register at nurza.ai.id. Compare the eight characters shown in the browser and terminal before selecting Izinkan (Allow). Codes expire in five minutes. Reject links sent by others.'), t('Periksa sambungan dengan nurza status. Gunakan nurza logout atau cabut perangkat di pengaturan web. Sambungan berlaku maksimal 30 hari dan berakhir lebih awal jika sesi web berakhir.', 'Check the connection with nurza status. Run nurza logout or revoke the device in web settings. Access lasts up to 30 days or until the approving web session ends, whichever comes first.')],
+        },
+        {
+          id: 'proyek', heading: t('Dari chat ke folder proyek', 'From chat to a project folder'),
+          body: t('Di direktori pengguna, nurza membuka chat tanpa membaca berkas. Di folder proyek, nurza membuka agen. Dari layar chat versi 0.6.0 atau lebih baru, tulis /folder diikuti jalur proyek tanpa tanda kutip. Ganti contoh di bawah dengan lokasi folder Anda. Pergantian folder memulai sesi baru dalam mode tanya dulu.', 'At home, nurza opens chat without reading files. Inside a project, it opens the agent. In the full-screen chat from 0.6.0, type /folder followed by a project path without shell quotes. Replace the example with your own path. Switching folders starts a fresh session in ask mode.'),
+          commands: [['macOS / Linux','/folder ~/Projects/shop'],['Windows',String.raw`/folder C:\Projects\shop`],[t('Periksa akses', 'Check access'),'/permissions']],
+          steps:[t('Simpan pekerjaan di Git. Periksa lokasi yang ditampilkan sebelum mempercayai folder. Jangan gunakan direktori pengguna atau akar drive sebagai proyek.', 'Commit your work. Review the path before trusting the folder. Do not use your entire home folder or a drive root.'),t('Coba tugas “Jelaskan struktur proyek dan cara menjalankan tes”. Setelah itu minta perbaikan kecil dan periksa perbedaannya.', 'Try “Explain the project structure and how to run tests”. Then request a small fix and review the diff.')],
+        },
+        {
+          id: 'izin-agen', heading:t('Izin dan pembatalan', 'Permissions and undo'),
+          items:[['/status · /permissions',t('Lihat versi, folder, mode, dan batas perintah. Akses hanya untuk sesi yang dipilih, bukan seluruh komputer.', 'Check the version, folder, mode and command restrictions. Project access is not unrestricted computer access.')],['/rencana · /plan',t('Baca dan susun rencana tanpa mengubah berkas, menjalankan perintah, atau memanggil MCP.', 'Read and plan without edits, commands or MCP calls.')],['/tanya · /ask',t('Periksa perbedaan dan setujui tiap perubahan atau perintah. Pilih dengan panah, lalu Enter. Esc menolak.', 'Review the diff and approve each change or command. Use the arrows and Enter. Esc refuses.')],['/edit · /auto',t('Keduanya langsung mengedit. /edit menanyakan perintah. /auto dapat menjalankan perintah di salinan uji macOS. Perintah berakses penuh dan setiap perintah di Windows atau Linux selalu meminta izin.', 'Both apply edits immediately. /edit asks before commands. /auto can run commands in a macOS test copy. Full-access commands and every command on Windows or Linux still ask.')],['/undo · nurza undo',t('Pulihkan sesi terakhir dari folder yang sama. Berkas yang berubah lagi dilewati. Berkas besar, berkas yang diabaikan Git dan efek di luar kode tidak selalu bisa dikembalikan.', 'Restore the latest session from the same folder. Later edits are skipped. Large or ignored files and side effects outside the source tree may not be recoverable.')]],
+          body:t('Nama berkas, bagian kode dan keluaran alat yang diperlukan dapat dikirim ke NURZA dan penyedia model. Penyaring rahasia tidak sempurna. Jangan sertakan kredensial atau data pribadi.', 'File names, selected code and tool output may be sent to NURZA and the model provider. Secret filtering is not perfect. Do not include credentials or personal data.'),
+        },
+        {
+          id:'usaha', heading:t('Mengatur penalaran dengan /effort','Set reasoning effort with /effort'),
+          body:t('Tingkat ini berlaku untuk permintaan berikutnya di sesi yang sama, bukan untuk izin berkas. Chat terminal mulai dari low, agen dari medium. Dukungan dan kecepatan bergantung pada model.', 'The choice affects subsequent requests in this session, not file permissions. Terminal chat starts at low and the agent at medium. Support and speed depend on the model.'),
+          commands:[[t('Tugas singkat','Short tasks'),'/effort low'],[t('Pemrograman umum','Everyday coding'),'/effort medium'],[t('Analisis lebih mendalam','Deeper analysis'),'/effort high']],
+        },
+        {
+          id:'pemakaian',heading:t('Membaca laporan /usage','Read your /usage report'),
+          body:t('Ketik /usage di NURZA, nurza usage di shell, atau buka Pengaturan → Penggunaan. Laporan mencakup hari ini dan 30 hari kalender terakhir (WIB), sejak pencatatan diaktifkan. Satu tugas dapat memerlukan beberapa permintaan. Ini bukan tagihan.', 'Type /usage inside NURZA, run nurza usage in your shell, or open Settings → Usage. Reports cover today and the last 30 calendar days (Jakarta time), starting when accounting was enabled. A task can take multiple requests. This is not a bill.'),
+          items:[[t('Batas agen','Agent limits'),t('300 langkah per jam dan 1.200 per 24 jam untuk satu akun. Keduanya dimulai dari permintaan pertama dalam periode masing-masing. Periksa sisa dan jam reset sebelum melanjutkan.', '300 steps per hour and 1,200 per 24 hours per account. Each window starts at its first request. Check remaining steps and reset times before continuing.')],[t('Token','Tokens'),t('Token yang dilaporkan dipisahkan dari estimasi. Tanpa laporan berarti tidak ada jumlah yang bisa dipastikan, bukan berarti pemakaian nol.', 'Reported token counts are separate from estimates. Unreported means the count is unknown, not zero usage.')],[t('Privasi','Privacy'),t('Ringkasan per akun dapat dilihat pemilik akun dan pengelola berwenang. Ringkasan tidak memuat teks percakapan, nama berkas, atau kode proyek.', 'The account holder and authorized administrators can view aggregates, not chat text, file names or source code in the report.')]],
+        },
+        {
+          id:'editor',heading:t('Menggunakan VS Code','Use VS Code'),
+          steps:[t('Pasang CLI dan unduh nurza-vscode.vsix dari GitHub Releases. Di Extensions pilih Install from VSIX, lalu muat ulang jendela.', 'Install the CLI and download nurza-vscode.vsix from GitHub Releases. In Extensions select Install from VSIX and reload the window.'),t('Di folder lokal tepercaya, pilih ikon NURZA atau jalankan NURZA: Buka agen. Agen panel menggunakan login CLI. Periksa izin, lalu tinjau perubahan lewat Buka perbandingan.', 'In a trusted local folder, select the NURZA icon or run NURZA: Buka agen. The panel uses the CLI login. Review permissions and open the comparison before approving.'),t('Untuk satu cuplikan, gunakan NURZA: Masuk, sorot kode, lalu NURZA: Ubah kode pilihan. Sambungan ini terpisah dari CLI. Perintah garis miring di panduan ini ditujukan untuk terminal.', 'For one selection, use NURZA: Masuk, highlight code, then choose NURZA: Ubah kode pilihan. This connection is separate. The slash commands here are for the terminal.')],
+        },
+        {
+          id:'mcp',heading:t('Alat MCP lokal','Local MCP tools'),
+          body:t('Opsional, khusus agen. Buat ~/.nurza/mcp.json sendiri. Contoh berikut bukan perintah shell. Ganti jalurnya dengan program stdio tepercaya di luar proyek, lalu buka ulang agen dan periksa /mcp. Nama yang tercantum berarti tersedia, bukan sudah berjalan.', 'Optional, agent only. Create ~/.nurza/mcp.json yourself. The example is not a shell command. Replace the path with a trusted stdio executable outside the project, restart the agent and check /mcp. Listed names mean configured, not running.'),
+          commands:[['~/.nurza/mcp.json','{"mcpServers":{"docs":{"command":"/absolute/path/to/docs-server","args":[]}}}']],
+          items:[[t('Sebelum mengizinkan','Before approval'),t('Setiap pencarian dan panggilan alat memerlukan izin, termasuk di /auto. Program berjalan dengan hak pengguna di luar sandbox, dalam folder sementara. Nama server, skema alat dan hasil teks dapat dikirim ke model. Jangan simpan rahasia di argumen.', 'Every discovery and tool call requires permission, even in /auto. The executable runs as your user outside the sandbox in a temporary folder. Aliases, schemas and text results may reach the model. Never include secrets in arguments.')],[t('Batas dukungan','Supported scope'),t('Hanya alat stdio lokal. Belum mendukung HTTP jarak jauh, OAuth, sesi persisten, resource atau prompt MCP.', 'Local stdio tools only. Remote HTTP, OAuth, persistent sessions, resources and MCP prompts are not supported.')]],
+        },
+        {
+          id:'pintasan-terminal',heading:t('Pintasan dan pemecahan masalah','Shortcuts and troubleshooting'),
+          items:[['/ · /bantuan · /help',t('Tampilkan menu. Enter mengirim, Ctrl+J membuat baris baru, Shift+Tab mengganti mode, Esc menghentikan tugas, /exit keluar.', 'Open the menu. Enter sends, Ctrl+J inserts a newline, Shift+Tab switches mode, Esc stops work and /exit quits.')],['nurza lang id · en · auto',t('Jalankan nurza lang id atau nurza lang en di shell untuk menyimpan bahasa. nurza lang auto mengikuti wilayah perangkat tanpa GPS. Jika layar bermasalah, coba nurza --plain.', 'In your shell, run nurza lang id or nurza lang en to save a language. nurza lang auto uses local settings without GPS. Try nurza --plain for a simpler display.')],[t('Perintah tidak ditemukan','Command not found'),t('Buka terminal baru. Periksa lokasi dengan which -a nurza di macOS/Linux atau Get-Command nurza -All di PowerShell. Jika login berakhir, jalankan nurza login lagi.', 'Start a new terminal. Check which -a nurza on macOS/Linux or Get-Command nurza -All in PowerShell. Run nurza login again if your connection expired.')]],
+          related:['/docs/akun','/docs/privasi'],
         },
       ],
     },

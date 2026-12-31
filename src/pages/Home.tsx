@@ -227,6 +227,7 @@ export function Home({
           <h2>{t('Produk', 'Product')}</h2>
           <a href={chat}>Chat</a>
           <a href="/fitur">{labels.features}</a>
+          <a href="/pembaruan">{labels.updates}</a>
           {model.identity.accounts && !model.account && <a href="/masuk">{labels.login}</a>}
         </nav>
         <nav aria-label={labels.help}>

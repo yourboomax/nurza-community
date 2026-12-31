@@ -383,3 +383,7 @@
 @media (pointer: coarse) {
   .guide-find, .guide-topics a, .cover-content [role="group"] button { min-height: 44px }
 }
+
+.guide-command { margin: 14px 0; padding: 9px 16px 16px; border: 1px solid var(--line); background: var(--surface); border-radius: 12px; min-width: 0 }
+.guide-command > div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 12px; font-size: .86rem }
+.guide-command code { display: block; font: .875rem/1.6 ui-monospace,monospace; color: var(--ink); overflow-wrap: anywhere; white-space: pre-wrap; user-select: all }

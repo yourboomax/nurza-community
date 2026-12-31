@@ -1,7 +1,7 @@
 //! `nurza agent --bridge`. One JSON object per line lets an editor show the
 //! agent in its own panel. Every check stays in this process: the editor only
 //! displays steps and returns the user's answers.
-use super::{Agent, Brain, Choice, Mode, Screen, project::Pending, ui::lines};
+use super::{Agent, Brain, Choice, Effort, Mode, Screen, project::Pending, ui::lines};
 use crate::t;
 use crate::{Outcome, clean};
 use serde_json::{Value, json};
@@ -23,6 +23,9 @@ pub enum Message {
     Task(String),
     Answer(u64, Choice),
     Mode(Mode),
+    Effort(Effort),
+    Usage,
+    Mcp,
     Stop,
     Undo,
     Forget,
@@ -44,6 +47,8 @@ fn message(line: &str) -> Option<Message> {
             },
         ),
         "mode" => Message::Mode(mode(value["mode"].as_str()?)?),
+        "effort" => Message::Effort(Effort::parse(value["effort"].as_str()?)?),
+        "usage" => Message::Usage,
         "stop" => Message::Stop,
         "undo" => Message::Undo,
         "new" => Message::Forget,
@@ -138,6 +143,14 @@ impl<W: Write> Panel<W> {
             inbox,
             next: 0,
             closed: false,
+        }
+    }
+    pub fn usage(&mut self, result: Outcome<String>) {
+        match result {
+            Ok(text) => self.emit(json!({"type":"usage","text":text})),
+            Err(error) => {
+                self.emit(json!({"type":"usage","text":crate::lang::tr(error),"failed":true}))
+            }
         }
     }
     pub fn emit(&mut self, value: Value) {
@@ -282,6 +295,9 @@ pub fn serve<W: Write>(
                     return result;
                 }
             }
+            Message::Usage => panel.usage(brain.usage()),
+            Message::Mcp => panel.note(&agent.mcp.status()),
+            Message::Effort(level) => brain.set_effort(level),
             Message::Mode(mode) => {
                 agent.mode = mode;
                 panel.emit(json!({"type":"mode","mode":mode_name(mode)}));
