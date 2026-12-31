@@ -383,10 +383,16 @@ fn terminal_opens_resizes_accepts_enter_and_exits() {
     });
     let deadline = Instant::now() + Duration::from_secs(18);
     let mut data = Vec::new();
-    let mut wait = |word: &str| {
+    let mut wait = |word: &str, input: &mut dyn Write| {
         while !data.windows(word.len()).any(|w| w == word.as_bytes()) {
             if let Ok(bytes) = rx.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
+                // ConPTY meminta posisi kursor dari emulator saat memulai sesi.
+                let start = data.len().saturating_sub(3);
                 data.extend(bytes);
+                if data[start..].windows(4).any(|w| w == b"\x1b[6n") {
+                    input.write_all(b"\x1b[1;1R").unwrap();
+                    input.flush().unwrap();
+                }
             } else {
                 let _ = child.kill();
                 panic!(
@@ -399,14 +405,14 @@ fn terminal_opens_resizes_accepts_enter_and_exits() {
             }
         }
     };
-    wait("NURZA");
+    wait("NURZA", &mut writer);
     pair.master.resize(size(78)).unwrap();
     writer.write_all(b"test\r").unwrap();
     writer.flush().unwrap();
-    wait("PTY_OK");
+    wait("PTY_OK", &mut writer);
     writer.write_all(b"/exit\r").unwrap();
     writer.flush().unwrap();
-    wait("RESTORED");
+    wait("RESTORED", &mut writer);
     assert!(child.wait().unwrap().success());
     #[cfg(unix)]
     assert!(data.windows(8).any(|w| w == b"\x1b[?1049l"));

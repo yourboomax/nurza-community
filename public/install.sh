@@ -82,9 +82,9 @@ target() {
             if [ "$(sysctl -n hw.optional.arm64 2>/dev/null || true)" = 1 ]; then
                 machine=arm64
             fi
-            system=apple-darwin
+            system='apple-darwin'
             ;;
-        Linux) system=unknown-linux-musl ;;
+        Linux) system='unknown-linux-musl' ;;
         *) fail "$(msg "Sistem ini belum didukung. Di Windows, pakai PowerShell dan install.ps1." "Unsupported platform. On Windows, use PowerShell and install.ps1.")" ;;
     esac
     case "$machine" in
