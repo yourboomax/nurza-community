@@ -165,6 +165,10 @@ export function Home({
             {t('Hari ini, kita bahas apa?', 'What’s on your mind today?')}
           </h1>
           <p>{intro}</p>
+          <div className="landing-beta">
+            <strong className="beta-badge">Beta</strong>
+            {t('Masih dalam tahap pengembangan', 'Still in development')}
+          </div>
           <Composer model={model} modal={modal} empty home />
           {!model.data.draft && !model.data.files.length && <Suggestions model={model} />}
           <InstallLink label={labels.install} className="landing-install" />

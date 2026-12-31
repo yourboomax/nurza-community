@@ -189,6 +189,13 @@ export default function Install({
           <img src="/app-192.png" width="76" height="76" alt="" />
           <h1 tabIndex={-1}>{title}</h1>
           <p>{description}</p>
+          <div className="install-beta">
+            <strong className="beta-badge">Beta</strong>
+            {t(
+              'NURZA Desktop masih dalam tahap pengembangan. Saat ini Anda bisa memasang aplikasi web lewat browser.',
+              'NURZA Desktop is still in development. You can install the web app through your browser today.',
+            )}
+          </div>
           {(state === 'ready' || state === 'asking') && (
             <button
               type="button"
@@ -260,8 +267,8 @@ export default function Install({
             </summary>
             <p>
               {t(
-                'Ini aplikasi web yang dipasang lewat browser. NURZA Desktop versi native masih dalam tahap uji. Belum ada penginstal resmi untuk diunduh.',
-                'This is the web app installed through your browser. The native NURZA Desktop client is in testing. No official desktop installer is available yet.',
+                'Aplikasi web tidak mendapat akses ke folder proyek Anda. NURZA Desktop Beta tersedia sebagai kode sumber untuk diuji. Belum ada penginstal desktop resmi.',
+                'The web app does not get access to your project folders. NURZA Desktop Beta is available as source code for testing. No official desktop installer is available yet.',
               )}
             </p>
             <a

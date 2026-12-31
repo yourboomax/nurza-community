@@ -46,3 +46,18 @@ span.current,span.current canvas,.orb canvas{position:absolute;inset:0;width:100
 .orb{width:88px;aspect-ratio:1;position:relative;display:inline-block;flex:none;border-radius:50%;filter:drop-shadow(0 8px 16px #7224c324)}
 .orb canvas:not([data-ready]){border-radius:50%;background:radial-gradient(ellipse at 35% 25%,#fff,#d8a8ff 20%,#9141ee 49%,#521ba3 87%)}
 span.current canvas:not([data-ready]){background:radial-gradient(ellipse at 0% 115%,#671ac7 5%,#bc81f9 36%,transparent 63%),radial-gradient(ellipse at 100% 112%,#6320b8 7%,#daa2ff 40%,transparent 63%),linear-gradient(0deg,#872edb,transparent 58%)}
+
+.beta-badge {
+  display:inline-block;
+  vertical-align:middle;
+  padding:2px 7px;
+  border:1px solid color-mix(in srgb,currentColor 21%,transparent);
+  border-radius:6px;
+  font-size:.72rem;
+  line-height:1.15;
+  font-weight:640;
+  letter-spacing:.008em;
+  color:var(--lilac,var(--accent));
+  background:color-mix(in srgb,currentColor 8%,transparent);
+}
+.desk-foot .beta-badge {margin-inline-end:3px;font-size:.92em}
